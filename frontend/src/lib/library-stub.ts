@@ -9,7 +9,7 @@ const paper = (p: Partial<Paper>): Paper => ({
 });
 
 const papers: Paper[] = [
-	paper({ key: 'xie2024large', title: 'Can Large Language Model Agents Simulate Human Trust Behavior?', authors: ['Xie, Chengxing', 'Chen, Canyu', 'Jia, Feiran'], year: 2024, venue: 'NeurIPS', arxiv: '2402.04559', has_pdf: true, pages: 47, notes: 3, abstract: 'We study whether LLM agents can simulate human trust behaviour, using the Trust Game and related games from behavioural economics.' }),
+	paper({ key: 'xie2024large', title: 'Can Large Language Model Agents Simulate Human Trust Behavior?', authors: ['Xie, Chengxing', 'Chen, Canyu', 'Jia, Feiran'], year: 2024, venue: 'NeurIPS', arxiv: '2402.04559', has_pdf: true, pages: 47, notes: 3, abstract: 'We study whether LLM agents can simulate human trust behaviour, using the *Trust Game*. Agents send $x \\in [0, 10]$ and the trustee returns $\\alpha \\cdot 3x$.' }),
 	paper({ key: 'xie2024ai', title: 'AI Metropolis: Scaling Large Language Model-based Multi-Agent Simulation with Out-of-order Execution', authors: ['Xie, Zhiqiang', 'Kang, Hao'], year: 2024, venue: 'arXiv', arxiv: '2411.03519', has_pdf: true, pages: 14 }),
 	paper({ key: 'law2015simulation', title: 'Simulation Modeling and Analysis', authors: ['Law, Averill M.'], year: 2015, venue: 'McGraw-Hill', kind: 'book', source: 'bibtex' }),
 	paper({ key: 'gao2023large', title: 'Large Language Models Empowered Agent-based Modeling and Simulation: A Survey and Perspectives', authors: ['Gao, Chen', 'Lan, Xiaochong'], year: 2023, venue: 'arXiv', arxiv: '2312.11970', has_pdf: true, pages: 49, notes: 1, collections: [] })

@@ -5,7 +5,8 @@
 	import * as pdfjs from 'pdfjs-dist';
 	import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 	import { Button, Panel, Textarea } from '@cyberpunk-apps/neondeck';
-	import { library, authorsShort, describe, locate, highlight, type Paper, type Note } from '#lib';
+	import { Markdown } from '@cyberpunk-apps/markdown';
+	import { backend, library, authorsShort, describe, locate, highlight, type Paper, type Note } from '#lib';
 
 	pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -245,7 +246,7 @@
 						{#if pending.quote}
 							<blockquote>{pending.quote}</blockquote>
 						{/if}
-						<Textarea label={`Note on page ${pending.page}`} bind:value={body} rows={4} />
+						<Textarea label={`Note on page ${pending.page} (Markdown, $maths$)`} bind:value={body} rows={4} />
 						<div class="row">
 							<Button type="submit" size="sm">Save note</Button>
 							<Button size="sm" variant="ghost" onclick={() => (pending = null)}>Cancel</Button>
@@ -270,7 +271,7 @@
 									<Button size="sm" variant="ghost" onclick={() => (editing = null)}>Cancel</Button>
 								</div>
 							{:else}
-								{#if n.body}<p class="text">{n.body}</p>{/if}
+								{#if n.body}<div class="text"><Markdown source={n.body} onlink={backend.openURL} /></div>{/if}
 								<div class="row">
 									<Button size="sm" variant="ghost" onclick={() => { editing = n.id; draft = n.body; }}>Edit</Button>
 									<Button size="sm" variant="ghost" onclick={() => remove(n)}>Delete</Button>
@@ -308,7 +309,7 @@
 	.jump { all: unset; cursor: pointer; display: grid; gap: 2px; }
 	.jump:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
 	.quote { font-style: italic; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-	.text { margin: 0; white-space: pre-wrap; }
+	.text { margin: 0; }
 	.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.err { color: var(--nd-danger); padding: 0 var(--nd-gutter); }
 

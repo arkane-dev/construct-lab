@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SectionHeader, Panel, Button, Input, Tag, Tabs, Dialog, Textarea, Select } from '@cyberpunk-apps/neondeck';
+	import { Markdown } from '@cyberpunk-apps/markdown';
 	import { backend, workspace, service, library, authorsShort, type Paper, type Metadata } from '#lib';
 
 	let scope = $state('project');
@@ -244,7 +245,7 @@
 					{#if p.arxiv}{p.doi ? ' · ' : ''}arXiv <a href={'https://arxiv.org/abs/' + p.arxiv} onclick={(e) => { e.preventDefault(); backend.openURL('https://arxiv.org/abs/' + p.arxiv); }}>{p.arxiv}</a>{/if}
 				</p>
 				<p class="nd-meta">Metadata from {p.source || 'unknown'}.</p>
-				{#if p.abstract}<p class="abstract">{p.abstract}</p>{/if}
+				{#if p.abstract}<div class="abstract"><Markdown source={p.abstract} onlink={backend.openURL} /></div>{/if}
 				<div class="row-actions">
 					{#if p.has_pdf}<Button href={`#/library/read?key=${encodeURIComponent(p.key)}`}>Read</Button>
 					{:else}<Button variant="outline" onclick={() => attach(p)}>Attach PDF</Button>{/if}
