@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import httpx
-import pymupdf
+from reportlab.pdfgen import canvas
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,16 +17,20 @@ AUTH = {'Authorization': f'Bearer {TOKEN}'}
 
 
 def make_pdf(path: Path, title: str, body: str = 'Some text about agents.', meta: dict | None = None, pages: int = 2) -> Path:
-    doc = pymupdf.open()
+    """A small real PDF, made with reportlab (BSD). meta: title, author, subject, keywords."""
+    c = canvas.Canvas(str(path))
+    for k, v in (meta or {}).items():
+        getattr(c, 'set' + k.capitalize())(v)
     for n in range(pages):
-        page = doc.new_page()
         if n == 0:
-            page.insert_text((72, 90), title, fontsize=20)
-            page.insert_text((72, 130), 'A. Author, B. Writer', fontsize=10)
-        page.insert_text((72, 200), f'{body} Page {n + 1}.', fontsize=10)
-    if meta:
-        doc.set_metadata(meta)
-    doc.save(path)
+            c.setFont('Helvetica', 20)
+            c.drawString(72, 750, title)
+            c.setFont('Helvetica', 10)
+            c.drawString(72, 710, 'A. Author, B. Writer')
+        c.setFont('Helvetica', 10)
+        c.drawString(72, 640, f'{body} Page {n + 1}.')
+        c.showPage()
+    c.save()
     return path
 
 
@@ -205,3 +209,9 @@ def test_live_import_spike_papers(lib):
         ok += good
         print(f"{'ok ' if good else 'BAD'} {r.paper.key:32} {r.paper.source:8} {r.paper.title[:60]}")
     assert ok == len(pdfs)
+
+
+def test_clean_rejoins_split_words():
+    from rc_sidecar.library.pdf import clean
+    assert clean('Fig\ufffeure and In\ufffe\r\nnovation') == 'Figure and Innovation'
+    assert clean('LLM\ufffebased, Jean\ufffeBaptiste, MovieLens\ufffe32M') == 'LLM-based, Jean-Baptiste, MovieLens-32M'

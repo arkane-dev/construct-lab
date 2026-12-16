@@ -8,13 +8,17 @@ dependencies = [
   "fastapi>=0.115",
   "graspologic-native>=1.3.1",
   "httpx>=0.29.0",
-  "pymupdf>=2.2",
+  "pypdfium2>=5.15.2",
   "textblob>=0.20.1",
   "uvicorn>=0.30",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "reportlab>=5.1.3",
+]
 
 [tool.uv]
 # Not built as a package: the app runs it from source with PYTHONPATH=src.
