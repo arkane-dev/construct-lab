@@ -3,16 +3,22 @@ import hmac
 import os
 import platform
 import sys
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from . import __version__
+from .library.api import router as library_router
+from .library.store import Library
 
 
-def create_app(token: str) -> FastAPI:
+def create_app(token: str, library_root: str | None = None) -> FastAPI:
     app = FastAPI(title='rc-sidecar', version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     expected = f'Bearer {token}'.encode()
+    root = library_root or os.environ.get('RC_LIBRARY') or str(Path.home() / 'Research' / 'library')
+    app.state.library = Library(Path(root))
+    app.include_router(library_router)
 
     @app.middleware('http')
     async def require_token(request: Request, call_next):
