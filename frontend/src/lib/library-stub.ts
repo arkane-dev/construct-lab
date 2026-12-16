@@ -1,6 +1,6 @@
 // A small in-memory library for the browser preview (`npm run dev` without Wails), so the
 // Library view can be built, screenshot and accessibility-checked without the desktop app.
-import type { Paper } from './library';
+import type { Note, Paper } from './library';
 
 const now = Date.now() / 1000;
 const paper = (p: Partial<Paper>): Paper => ({
@@ -15,6 +15,9 @@ const papers: Paper[] = [
 	paper({ key: 'gao2023large', title: 'Large Language Models Empowered Agent-based Modeling and Simulation: A Survey and Perspectives', authors: ['Gao, Chen', 'Lan, Xiaochong'], year: 2023, venue: 'arXiv', arxiv: '2312.11970', has_pdf: true, pages: 49, notes: 1, collections: [] })
 ];
 
+const notes: Note[] = [];
+let lastNote = 0;
+
 export async function browserCall<T>(method: string, path: string, _body?: unknown): Promise<T> {
 	const url = new URL(path, 'http://stub');
 	if (method === 'GET' && url.pathname === '/library/papers') {
@@ -22,7 +25,25 @@ export async function browserCall<T>(method: string, path: string, _body?: unkno
 		const s = (url.searchParams.get('q') ?? '').toLowerCase();
 		return papers.filter((p) => (!c || p.collections.includes(c)) && (!s || (p.title + p.authors.join()).toLowerCase().includes(s))) as T;
 	}
-	if (method === 'GET' && url.pathname.startsWith('/library/papers/') && url.pathname.endsWith('/notes')) return [] as T;
+	const m = url.pathname.match(/^\/library\/papers\/([^/]+)(\/notes)?$/);
+	if (m && method === 'GET' && m[2]) return notes.filter((n) => n.key === m[1]) as T;
+	if (m && method === 'POST' && m[2]) {
+		const n = { id: ++lastNote, key: m[1], created: now, updated: now, ...(_body as object) } as Note;
+		notes.push(n);
+		return n as T;
+	}
+	if (m && method === 'GET') {
+		const p = papers.find((x) => x.key === decodeURIComponent(m[1]));
+		if (p) return p as T;
+		throw new Error(`no paper ${m[1]}`);
+	}
+	const nm = url.pathname.match(/^\/library\/notes\/(\d+)$/);
+	if (nm) {
+		const i = notes.findIndex((n) => n.id === Number(nm[1]));
+		if (method === 'DELETE') notes.splice(i, 1);
+		else if (method === 'PATCH') notes[i] = { ...notes[i], body: (_body as { body: string }).body };
+		return (notes[i] ?? { ok: true }) as T;
+	}
 	if (method === 'GET' && url.pathname === '/library/export/bibtex') return '@misc{stub,\n  title = {Browser preview}\n}\n' as T;
 	throw new Error('The library needs the desktop app.');
 }
