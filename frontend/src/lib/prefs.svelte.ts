@@ -9,8 +9,17 @@ export function apply(s: Settings) {
 	root.style.setProperty('--nd-glow-size', String(s.glowSize));
 }
 
+/** Go leaves empty provider fields out of the JSON. The forms bind to every field, so fill them. */
+function normalise(s: Settings): Settings {
+	s.providers = (s.providers ?? []).map((p) => ({ ...p, name: p.name ?? '', apiKey: p.apiKey ?? '', baseURL: p.baseURL ?? '', region: p.region ?? '', profile: p.profile ?? '' }) as typeof p);
+	s.recentProjects ??= [];
+	s.defaultProvider ??= '';
+	s.defaultModel ??= '';
+	return s;
+}
+
 export async function loadPrefs() {
-	prefs.value = await backend.getSettings();
+	prefs.value = normalise(await backend.getSettings());
 	prefs.path = await backend.settingsPath();
 	apply(prefs.value);
 }

@@ -1,0 +1,120 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func testApp(t *testing.T) *App {
+	t.Helper()
+	a := NewApp()
+	a.settings = &SettingsStore{path: filepath.Join(t.TempDir(), "settings.json")}
+	return a
+}
+
+func TestFolderName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Agent Sims 2026":      "agent-sims-2026",
+		"  LLM-agents: trust ": "llm-agents-trust",
+		"!!!":                  "",
+	} {
+		if got := folderName(in); got != want {
+			t.Errorf("folderName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestCreateAndOpenProject(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	// The test machine may have no git identity: give the commit one.
+	t.Setenv("GIT_AUTHOR_NAME", "Test")
+	t.Setenv("GIT_AUTHOR_EMAIL", "test@example.org")
+	t.Setenv("GIT_COMMITTER_NAME", "Test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "test@example.org")
+
+	a := testApp(t)
+	parent := t.TempDir()
+	p, err := a.CreateProject(parent, "Agent Sims 2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Path != filepath.Join(parent, "agent-sims-2026") || p.Meta.Name != "Agent Sims 2026" || !p.Git {
+		t.Fatalf("project %+v", p)
+	}
+	for _, d := range append(projectDirs, projectFile, ".gitignore", ".git") {
+		if _, err := os.Stat(filepath.Join(p.Path, d)); err != nil {
+			t.Errorf("missing %s", d)
+		}
+	}
+	out, _ := exec.Command("git", "-C", p.Path, "log", "--oneline").Output()
+	if !strings.Contains(string(out), "New research project") {
+		t.Errorf("no first commit: %q", out)
+	}
+	if _, err := a.CreateProject(parent, "agent sims 2026"); err == nil {
+		t.Error("creating over an existing folder should fail")
+	}
+
+	got, err := a.OpenProject(p.Path)
+	if err != nil || got.Meta != p.Meta {
+		t.Fatalf("open: %+v %v", got, err)
+	}
+	if r := a.RecentProjects(); len(r) != 1 || r[0].Path != p.Path {
+		t.Errorf("recent %+v", r)
+	}
+	if last, err := a.LastProject(); err != nil || last.Path != p.Path {
+		t.Errorf("last %+v %v", last, err)
+	}
+	if _, err := a.OpenProject(parent); err == nil {
+		t.Error("a folder with no research.toml should not open")
+	}
+}
+
+func TestUnpackSidecar(t *testing.T) {
+	root := t.TempDir()
+	dir, err := unpackSidecar(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"pyproject.toml", "uv.lock", "src/rc_sidecar/__init__.py", "src/rc_sidecar/__main__.py", "src/rc_sidecar/app.py"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Errorf("missing %s", f)
+		}
+	}
+	again, err := unpackSidecar(root)
+	if err != nil || again != dir {
+		t.Errorf("a second unpack should reuse %s, got %s %v", dir, again, err)
+	}
+}
+
+// TestSidecarRuns starts the real service through uv. Slow the first time: uv may install
+// Python and the packages. Skipped when uv isn't installed or with -short.
+func TestSidecarRuns(t *testing.T) {
+	if testing.Short() {
+		t.Skip("-short")
+	}
+	if _, err := exec.LookPath("uv"); err != nil {
+		t.Skip("uv not installed")
+	}
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	// Reuse the machine's uv cache, so this doesn't download everything again.
+	a := testApp(t)
+	a.sidecar.Start()
+	defer a.sidecar.Stop()
+	st := a.SidecarStatus()
+	if st.State != "ready" {
+		t.Fatalf("state %s: %s\n%s", st.State, st.Error, strings.Join(st.Log, "\n"))
+	}
+	h, err := a.SidecarHealth()
+	if err != nil || !strings.Contains(h, `"ok":true`) || !strings.Contains(h, `"python":"3.12`) {
+		t.Fatalf("health %s %v", h, err)
+	}
+	a.sidecar.Stop()
+	if st := a.SidecarStatus(); st.State != "stopped" {
+		t.Errorf("after stop: %s", st.State)
+	}
+}

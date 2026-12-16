@@ -1,0 +1,29 @@
+"""The HTTP API. Every request needs the session token the app passes in RC_TOKEN."""
+import hmac
+import os
+import platform
+import sys
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from . import __version__
+
+
+def create_app(token: str) -> FastAPI:
+    app = FastAPI(title='rc-sidecar', version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    expected = f'Bearer {token}'.encode()
+
+    @app.middleware('http')
+    async def require_token(request: Request, call_next):
+        got = request.headers.get('authorization', '').encode()
+        if not hmac.compare_digest(got, expected):
+            return JSONResponse({'error': 'unauthorised'}, status_code=401)
+        return await call_next(request)
+
+    @app.get('/health')
+    def health():
+        return {'ok': True, 'version': __version__, 'python': platform.python_version(),
+                'executable': sys.executable, 'pid': os.getpid()}
+
+    return app

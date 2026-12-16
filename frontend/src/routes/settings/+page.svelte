@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { SectionHeader, Panel, Button, Tag } from '@cyberpunk-apps/neondeck';
 	import { backend, prefs, savePrefs, update, checkForUpdate, installUpdate } from '#lib';
+	import ModelsPanel from '#lib/ModelsPanel.svelte';
+	import TryModel from '#lib/TryModel.svelte';
 
 	const accents = ['magenta', 'cyan', 'yellow', 'red', 'violet', 'jade', 'gold'];
 	let saved = $state(false);
@@ -16,7 +18,9 @@
 <div class="content">
 	<SectionHeader index="01" zh="设置" title="Settings" meta={prefs.path} />
 	{#if prefs.value}
-		<Panel title="Appearance" index="02">
+		<ModelsPanel />
+		<TryModel />
+		<Panel title="Appearance" index="04">
 			<fieldset>
 				<legend class="nd-label">Accent</legend>
 				<div class="accents">
@@ -44,7 +48,7 @@
 				{#if saved}<Tag tone="success" dot>saved</Tag>{/if}
 			</div>
 		</Panel>
-		<Panel title="Updates" index="03">
+		<Panel title="Updates" index="05">
 			<label class="check">
 				<input type="checkbox" bind:checked={prefs.value.autoUpdate} onchange={save} />
 				<span class="nd-label">Check for updates once a day</span>
@@ -77,7 +81,7 @@
 </div>
 
 <style>
-	.content { padding: var(--nd-space-10) var(--nd-gutter); max-width: 48rem; }
+	.content { padding: var(--nd-space-10) var(--nd-gutter); max-width: 56rem; }
 	fieldset { border: 0; margin: 0 0 var(--nd-space-6); padding: 0; }
 	.accents { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); margin-top: var(--nd-space-2); }
 	.swatch { display: inline-flex; align-items: center; gap: var(--nd-space-2); padding: var(--nd-space-1) var(--nd-space-3); border: 1px solid var(--nd-line-strong); cursor: pointer; font-family: var(--nd-font-mono); font-size: var(--nd-text-xs); text-transform: uppercase; }

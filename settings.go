@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+
+	"github.com/arkane-dev/neondeck/llm"
 	"errors"
 	"io/fs"
 	"os"
@@ -18,10 +20,24 @@ type Settings struct {
 	// AutoUpdate checks GitHub for a new release once a day at startup. Updating is always the user's call.
 	AutoUpdate      bool   `json:"autoUpdate"`
 	LastUpdateCheck string `json:"lastUpdateCheck"` // RFC 3339, set by the app
+
+	// Models. Providers hold API keys, so the settings file is written owner-only (0600).
+	Providers       []llm.Config `json:"providers"`
+	DefaultProvider string       `json:"defaultProvider"` // a provider id
+	DefaultModel    string       `json:"defaultModel"`
+
+	// Projects, most recent first. Paths to project folders.
+	RecentProjects []string `json:"recentProjects"`
+	LastProject    string   `json:"lastProject"`
 }
 
 func defaultSettings() Settings {
-	return Settings{Accent: "magenta", GlowSize: 1, Scanlines: false, AutoUpdate: true}
+	return Settings{
+		Accent: "magenta", GlowSize: 1, Scanlines: false, AutoUpdate: true,
+		// Ollama on this machine works with no key, so a new install can try a model at once.
+		Providers:       []llm.Config{{ID: "ollama", Kind: llm.OpenAI, Name: "Ollama (this machine)", BaseURL: "http://localhost:11434/v1"}},
+		DefaultProvider: "ollama",
+	}
 }
 
 type SettingsStore struct {
@@ -48,7 +64,23 @@ func (s *SettingsStore) Load() Settings {
 	if err != nil {
 		return out
 	}
+	// Lists replace the defaults whole. Unmarshalling into a default list would merge the saved
+	// entries into the default ones, field by field.
+	def := out.Providers
+	out.Providers = nil
 	_ = json.Unmarshal(b, &out) // keep defaults for anything missing or malformed
+	var keys map[string]json.RawMessage
+	if json.Unmarshal(b, &keys) == nil {
+		if _, saved := keys["providers"]; !saved {
+			out.Providers = def
+		}
+	}
+	if out.Providers == nil {
+		out.Providers = []llm.Config{}
+	}
+	if out.RecentProjects == nil {
+		out.RecentProjects = []string{}
+	}
 	return out
 }
 
@@ -64,7 +96,7 @@ func (s *SettingsStore) Save(v Settings) error {
 		return err
 	}
 	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, s.path); err != nil && !errors.Is(err, fs.ErrNotExist) {

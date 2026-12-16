@@ -6,8 +6,24 @@ export function AppInfo() {
   return window['go']['main']['App']['AppInfo']();
 }
 
+export function ChatCancel(arg1) {
+  return window['go']['main']['App']['ChatCancel'](arg1);
+}
+
+export function ChatStart(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ChatStart'](arg1, arg2, arg3);
+}
+
 export function CheckForUpdate() {
   return window['go']['main']['App']['CheckForUpdate']();
+}
+
+export function CloseProject() {
+  return window['go']['main']['App']['CloseProject']();
+}
+
+export function CreateProject(arg1, arg2) {
+  return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
 
 export function GetSettings() {
@@ -18,12 +34,28 @@ export function InstallUpdate() {
   return window['go']['main']['App']['InstallUpdate']();
 }
 
+export function LastProject() {
+  return window['go']['main']['App']['LastProject']();
+}
+
+export function OpenProject(arg1) {
+  return window['go']['main']['App']['OpenProject'](arg1);
+}
+
 export function OpenURL(arg1) {
   return window['go']['main']['App']['OpenURL'](arg1);
 }
 
-export function Ping(arg1) {
-  return window['go']['main']['App']['Ping'](arg1);
+export function PickFolder(arg1) {
+  return window['go']['main']['App']['PickFolder'](arg1);
+}
+
+export function ProviderModels(arg1) {
+  return window['go']['main']['App']['ProviderModels'](arg1);
+}
+
+export function RecentProjects() {
+  return window['go']['main']['App']['RecentProjects']();
 }
 
 export function RestartForUpdate() {
@@ -36,4 +68,16 @@ export function SaveSettings(arg1) {
 
 export function SettingsPath() {
   return window['go']['main']['App']['SettingsPath']();
+}
+
+export function SidecarHealth() {
+  return window['go']['main']['App']['SidecarHealth']();
+}
+
+export function SidecarRestart() {
+  return window['go']['main']['App']['SidecarRestart']();
+}
+
+export function SidecarStatus() {
+  return window['go']['main']['App']['SidecarStatus']();
 }

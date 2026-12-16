@@ -20,19 +20,29 @@ type App struct {
 	ctx      context.Context
 	settings *SettingsStore
 	updater  *Updater
+	sidecar  *Sidecar
+	chats    chats
 
 	mu     sync.Mutex
 	update UpdateInfo // the last check's result, which InstallUpdate installs
 }
 
 func NewApp() *App {
-	return &App{settings: NewSettingsStore(appName), updater: NewUpdater(updateRepo, appName, Version)}
+	a := &App{settings: NewSettingsStore(appName), updater: NewUpdater(updateRepo, appName, Version)}
+	a.sidecar = &Sidecar{app: a, status: SidecarStatus{State: "stopped"}}
+	return a
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	CleanupOldBinary()
 	go a.autoCheck()
+	go a.sidecar.Start()
+}
+
+// shutdown runs when the window closes: the service stops with the app.
+func (a *App) shutdown(ctx context.Context) {
+	a.sidecar.Stop()
 }
 
 // autoCheck runs once at startup: at most once a day, and only if the setting is on.
@@ -111,11 +121,6 @@ func (a *App) AppInfo() AppInfo {
 		Hostname:  host,
 		CPUs:      runtime.NumCPU(),
 	}
-}
-
-// Ping is the example round trip: frontend calls Go, Go answers. Replace with real work.
-func (a *App) Ping(msg string) string {
-	return fmt.Sprintf("> ACK %q from %s backend", msg, appName)
 }
 
 // GetSettings / SaveSettings persist user preferences (see settings.go).

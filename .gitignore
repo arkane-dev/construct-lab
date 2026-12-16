@@ -24,3 +24,7 @@ spike/latex/**/*.blg
 spike/latex/**/*.aux
 spike/latex/**/*.bbl
 spike/runs/mlruns/
+
+# Python service: caches
+__pycache__/
+.pytest_cache/

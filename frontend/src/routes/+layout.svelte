@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { AppShell, Tag } from '@cyberpunk-apps/neondeck';
-	import { app, backend, inWails, prefs, loadPrefs, listenForUpdates, type AppInfo } from '#lib';
+	import { app, backend, inWails, prefs, loadPrefs, listenForUpdates, workspace, service, loadWorkspace, watchService, type AppInfo } from '#lib';
 	import WindowControls from '#lib/WindowControls.svelte';
 	import UpdateBanner from '#lib/UpdateBanner.svelte';
 	import type { LayoutProps } from './$types';
@@ -13,14 +13,25 @@
 
 	onMount(() => {
 		const stop = listenForUpdates();
+		const stopService = watchService();
 		backend.appInfo().then((i) => (info = i));
 		loadPrefs();
-		return stop;
+		loadWorkspace();
+		return () => {
+			stop();
+			stopService();
+		};
 	});
 
 	// With the hash router, page.url.hash holds the route ("#/settings"); "" means home.
 	const current = $derived(page.url.hash || '#/');
+	const viewName = $derived(app.nav.find((n) => n.href === current)?.label ?? 'Research Companion');
+	const tone = (s?: string) => (s === 'ready' ? 'success' : s === 'error' ? 'danger' : 'warning');
 </script>
+
+<svelte:head>
+	<title>{viewName} · Research Companion</title>
+</svelte:head>
 
 <AppShell brand={app.brand} home="#/" scanlines={prefs.value?.scanlines ?? false}>
 	{#snippet actions()}
@@ -39,8 +50,8 @@
 
 	{#snippet status()}
 		<span><Tag tone={inWails ? 'success' : 'warning'} dot>{inWails ? 'native' : 'browser'}</Tag></span>
-		<span>{info ? `${info.os}/${info.arch}` : '…'}</span>
-		<span>{info?.goVersion ?? ''}</span>
+		<span>project: {workspace.project?.meta.name ?? 'none'}</span>
+		<span><Tag tone={tone(service.status?.state)} dot pulse={service.status?.state === 'starting'}>python {service.status?.state ?? '…'}</Tag></span>
 		<span style="margin-left:auto">v{info?.version ?? '…'} // root@{app.name}:~#</span>
 	{/snippet}
 

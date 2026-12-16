@@ -24,7 +24,7 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:     appName,
+		Title:     "Research Companion",
 		Width:     1280,
 		Height:    820,
 		MinWidth:  960,
@@ -41,6 +41,7 @@ func main() {
 		// --nd-bg (#070818): no white flash before the frontend paints.
 		BackgroundColour: &options.RGBA{R: 7, G: 8, B: 24, A: 255},
 		OnStartup:        app.startup,
+		OnShutdown:       app.shutdown,
 		Bind: []interface{}{
 			app,
 		},
