@@ -36,7 +36,8 @@ func main() {
 		// NEONDECK draws its own title bar (AppShell top bar = drag region + window controls).
 		Frameless: true,
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets:  assets,
+			Handler: fileServer{app: app},
 		},
 		// --nd-bg (#070818): no white flash before the frontend paints.
 		BackgroundColour: &options.RGBA{R: 7, G: 8, B: 24, A: 255},

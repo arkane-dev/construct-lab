@@ -5,6 +5,8 @@ import {llm} from '../models';
 
 export function AppInfo():Promise<main.AppInfo>;
 
+export function Call(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function ChatCancel(arg1:string):Promise<void>;
 
 export function ChatStart(arg1:string,arg2:string,arg3:llm.Request):Promise<void>;
@@ -21,9 +23,13 @@ export function InstallUpdate():Promise<void>;
 
 export function LastProject():Promise<main.Project>;
 
+export function LibraryRoot():Promise<string>;
+
 export function OpenProject(arg1:string):Promise<main.Project>;
 
 export function OpenURL(arg1:string):Promise<void>;
+
+export function PickFiles(arg1:string,arg2:string,arg3:string):Promise<Array<string>>;
 
 export function PickFolder(arg1:string):Promise<string>;
 
@@ -34,6 +40,8 @@ export function RecentProjects():Promise<Array<main.Project>>;
 export function RestartForUpdate():Promise<void>;
 
 export function SaveSettings(arg1:main.Settings):Promise<void>;
+
+export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SettingsPath():Promise<string>;
 

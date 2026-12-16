@@ -12,6 +12,10 @@ func testApp(t *testing.T) *App {
 	t.Helper()
 	a := NewApp()
 	a.settings = &SettingsStore{path: filepath.Join(t.TempDir(), "settings.json")}
+	// Never the real ~/Research/library: every test gets its own.
+	s := a.settings.Load()
+	s.LibraryPath = filepath.Join(t.TempDir(), "library")
+	_ = a.settings.Save(s)
 	return a
 }
 
@@ -43,7 +47,7 @@ func TestCreateAndOpenProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Path != filepath.Join(parent, "agent-sims-2026") || p.Meta.Name != "Agent Sims 2026" || !p.Git {
+	if p.Path != filepath.Join(parent, "agent-sims-2026") || p.Meta.Name != "Agent Sims 2026" || !p.Git || len(p.Meta.ID) != 16 {
 		t.Fatalf("project %+v", p)
 	}
 	for _, d := range append(projectDirs, projectFile, ".gitignore", ".git") {
@@ -80,7 +84,7 @@ func TestUnpackSidecar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"pyproject.toml", "uv.lock", "src/rc_sidecar/__init__.py", "src/rc_sidecar/__main__.py", "src/rc_sidecar/app.py"} {
+	for _, f := range []string{"pyproject.toml", "uv.lock", "src/rc_sidecar/__init__.py", "src/rc_sidecar/__main__.py", "src/rc_sidecar/app.py", "src/rc_sidecar/library/store.py", "src/rc_sidecar/library/api.py"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("missing %s", f)
 		}
@@ -108,6 +112,18 @@ func TestSidecarRuns(t *testing.T) {
 	st := a.SidecarStatus()
 	if st.State != "ready" {
 		t.Fatalf("state %s: %s\n%s", st.State, st.Error, strings.Join(st.Log, "\n"))
+	}
+	// The library answers through the generic call, in the test's own library folder.
+	lib := a.libraryRoot()
+	out, err := a.Call("POST", "/library/import/bibtex", `{"text":"@misc{k2026x, title={A Test}, author={Kane, A}, year={2026}}","collection":"c1"}`)
+	if err != nil || !strings.Contains(out, `"key":"k2026x"`) {
+		t.Fatalf("library import: %s %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(lib, "library.db")); err != nil {
+		t.Errorf("the library should live in the configured folder: %v", err)
+	}
+	if _, err := a.Call("GET", "/library/papers/nope", ""); err == nil || !strings.Contains(err.Error(), "no paper") {
+		t.Errorf("want the service's own error message, got %v", err)
 	}
 	h, err := a.SidecarHealth()
 	if err != nil || !strings.Contains(h, `"ok":true`) || !strings.Contains(h, `"python":"3.12`) {

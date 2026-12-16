@@ -29,6 +29,8 @@ const projectFile = "research.toml"
 var projectDirs = []string{"code", "data", "runs", "paper", "notes"}
 
 type ProjectMeta struct {
+	// ID names the project's collection in the global paper library. It survives renames and moves.
+	ID      string `toml:"id" json:"id"`
 	Name    string `toml:"name" json:"name"`
 	Created string `toml:"created" json:"created"` // RFC 3339
 	Version int    `toml:"version" json:"version"` // layout version, for later migrations
@@ -83,16 +85,8 @@ func createProjectAt(dir, name string) (Project, error) {
 			return Project{}, err
 		}
 	}
-	meta := ProjectMeta{Name: name, Created: time.Now().UTC().Format(time.RFC3339), Version: 1}
-	f, err := os.Create(filepath.Join(dir, projectFile))
-	if err != nil {
-		return Project{}, err
-	}
-	err = toml.NewEncoder(f).Encode(meta)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
+	meta := ProjectMeta{ID: newProjectID(), Name: name, Created: time.Now().UTC().Format(time.RFC3339), Version: 1}
+	if err := writeMeta(dir, meta); err != nil {
 		return Project{}, err
 	}
 	files := map[string]string{
@@ -132,9 +126,39 @@ func initGit(dir string) error {
 	return nil
 }
 
+func newProjectID() string { return newToken()[:16] }
+
+// ensureID gives a project made before ids existed its id, and saves it.
+func ensureID(p Project) (Project, error) {
+	if p.Meta.ID != "" {
+		return p, nil
+	}
+	p.Meta.ID = newProjectID()
+	return p, writeMeta(p.Path, p.Meta)
+}
+
+func writeMeta(dir string, meta ProjectMeta) error {
+	tmp := filepath.Join(dir, projectFile+".tmp")
+	f, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	err = toml.NewEncoder(f).Encode(meta)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(dir, projectFile))
+}
+
 // OpenProject reads a project folder. It must hold a research.toml.
 func (a *App) OpenProject(dir string) (Project, error) {
 	p, err := readProject(dir)
+	if err == nil {
+		p, err = ensureID(p)
+	}
 	if err != nil {
 		return Project{}, err
 	}
@@ -168,7 +192,11 @@ func (a *App) RecentProjects() []Project {
 
 // LastProject is the project that was open last time, if it still exists.
 func (a *App) LastProject() (Project, error) {
-	return readProject(a.settings.Load().LastProject)
+	p, err := readProject(a.settings.Load().LastProject)
+	if err != nil {
+		return p, err
+	}
+	return ensureID(p)
 }
 
 // CloseProject forgets which project is open, so the app starts on the project list.

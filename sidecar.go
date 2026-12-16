@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -29,7 +30,7 @@ import (
 //
 // Explicit patterns: a directory pattern would skip files that start with "_", like __init__.py.
 //
-//go:embed sidecar/pyproject.toml sidecar/uv.lock sidecar/src/rc_sidecar/*.py
+//go:embed sidecar/pyproject.toml sidecar/uv.lock sidecar/src/rc_sidecar/*.py sidecar/src/rc_sidecar/library/*.py
 var sidecarFS embed.FS
 
 type SidecarStatus struct {
@@ -187,6 +188,7 @@ func (s *Sidecar) Start() {
 		"PYTHONUNBUFFERED=1",
 		// One environment for every version of the service: uv syncs it to the lock on start.
 		"UV_PROJECT_ENVIRONMENT="+filepath.Join(root, "sidecar", "env"),
+		"RC_LIBRARY="+s.app.libraryRoot(),
 	)
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()
@@ -269,14 +271,25 @@ func (s *Sidecar) waitHealthy(port int, within time.Duration) error {
 }
 
 func (s *Sidecar) get(ctx context.Context, port int, path string) ([]byte, error) {
+	return s.request(ctx, port, http.MethodGet, path, "")
+}
+
+func (s *Sidecar) request(ctx context.Context, port int, method, path, body string) ([]byte, error) {
 	s.mu.Lock()
 	token := s.token
 	s.mu.Unlock()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), nil)
+	var r io.Reader
+	if body != "" {
+		r = strings.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), r)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -284,9 +297,26 @@ func (s *Sidecar) get(ctx context.Context, port int, path string) ([]byte, error
 	defer res.Body.Close()
 	b, err := io.ReadAll(res.Body)
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", res.Status, strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("%s", serviceError(res.Status, b))
 	}
 	return b, err
+}
+
+// serviceError pulls FastAPI's {"detail": "..."} message out of an error response.
+func serviceError(status string, body []byte) string {
+	var e struct {
+		Detail any `json:"detail"`
+		Error  string `json:"error"`
+	}
+	if json.Unmarshal(body, &e) == nil {
+		if d, ok := e.Detail.(string); ok && d != "" {
+			return d
+		}
+		if e.Error != "" {
+			return e.Error
+		}
+	}
+	return status + ": " + strings.TrimSpace(string(body))
 }
 
 // Stop closes the service's stdin, which makes it exit, then kills it if it hasn't.
@@ -321,6 +351,19 @@ func (a *App) SidecarRestart() {
 	go a.sidecar.Start()
 }
 
+// Call sends one request to the Python service and returns its JSON (or text) answer.
+// Long imports and lookups are allowed two minutes.
+func (a *App) Call(method, path, body string) (string, error) {
+	st := a.SidecarStatus()
+	if st.State != "ready" {
+		return "", fmt.Errorf("the Python service is %s", st.State)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	b, err := a.sidecar.request(ctx, st.Port, method, path, body)
+	return string(b), err
+}
+
 // SidecarHealth asks the running service for its health report, as JSON.
 func (a *App) SidecarHealth() (string, error) {
 	st := a.SidecarStatus()
@@ -332,3 +375,14 @@ func (a *App) SidecarHealth() (string, error) {
 	b, err := a.sidecar.get(ctx, st.Port, "/health")
 	return string(b), err
 }
+
+// libraryRoot is the paper library's folder, from the settings or the default.
+func (a *App) libraryRoot() string {
+	if p := a.settings.Load().LibraryPath; p != "" {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Research", "library")
+}
+
+func (a *App) LibraryRoot() string { return a.libraryRoot() }

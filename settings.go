@@ -28,6 +28,8 @@ type Settings struct {
 
 	// Projects, most recent first. Paths to project folders.
 	RecentProjects []string `json:"recentProjects"`
+	// LibraryPath is the paper library's folder. Empty means ~/Research/library.
+	LibraryPath string `json:"libraryPath"`
 	LastProject    string   `json:"lastProject"`
 }
 

@@ -6,6 +6,10 @@ export function AppInfo() {
   return window['go']['main']['App']['AppInfo']();
 }
 
+export function Call(arg1, arg2, arg3) {
+  return window['go']['main']['App']['Call'](arg1, arg2, arg3);
+}
+
 export function ChatCancel(arg1) {
   return window['go']['main']['App']['ChatCancel'](arg1);
 }
@@ -38,12 +42,20 @@ export function LastProject() {
   return window['go']['main']['App']['LastProject']();
 }
 
+export function LibraryRoot() {
+  return window['go']['main']['App']['LibraryRoot']();
+}
+
 export function OpenProject(arg1) {
   return window['go']['main']['App']['OpenProject'](arg1);
 }
 
 export function OpenURL(arg1) {
   return window['go']['main']['App']['OpenURL'](arg1);
+}
+
+export function PickFiles(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PickFiles'](arg1, arg2, arg3);
 }
 
 export function PickFolder(arg1) {
@@ -64,6 +76,10 @@ export function RestartForUpdate() {
 
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
+}
+
+export function SaveText(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveText'](arg1, arg2, arg3);
 }
 
 export function SettingsPath() {

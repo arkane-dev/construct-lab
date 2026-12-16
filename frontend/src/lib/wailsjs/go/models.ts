@@ -120,6 +120,7 @@ export namespace main {
 	    }
 	}
 	export class ProjectMeta {
+	    id: string;
 	    name: string;
 	    created: string;
 	    version: number;
@@ -130,6 +131,7 @@ export namespace main {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
 	        this.name = source["name"];
 	        this.created = source["created"];
 	        this.version = source["version"];
@@ -180,6 +182,7 @@ export namespace main {
 	    defaultProvider: string;
 	    defaultModel: string;
 	    recentProjects: string[];
+	    libraryPath: string;
 	    lastProject: string;
 	
 	    static createFrom(source: any = {}) {
@@ -197,6 +200,7 @@ export namespace main {
 	        this.defaultProvider = source["defaultProvider"];
 	        this.defaultModel = source["defaultModel"];
 	        this.recentProjects = source["recentProjects"];
+	        this.libraryPath = source["libraryPath"];
 	        this.lastProject = source["lastProject"];
 	    }
 	
