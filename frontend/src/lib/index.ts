@@ -6,3 +6,5 @@ export type {
 export { update, checkForUpdate, installUpdate, listenForUpdates } from './update.svelte.js';
 export { prefs, loadPrefs, savePrefs } from './prefs.svelte.js';
 export { workspace, service, loadWorkspace, openProject, createProject, closeProject, watchService } from './project.svelte.js';
+export { library, authorsShort } from './library.js';
+export type { Paper, Imported, Note, Metadata } from './library.js';

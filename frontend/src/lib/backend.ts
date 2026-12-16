@@ -4,6 +4,7 @@
 import * as Go from './wailsjs/go/main/App';
 import * as Rt from './wailsjs/runtime/runtime';
 import type { llm, main } from './wailsjs/go/models';
+import { browserCall } from './library-stub';
 
 export type AppInfo = main.AppInfo;
 export type Settings = main.Settings;
@@ -51,7 +52,7 @@ const browserInfo = {
 } as AppInfo;
 const stubProject = {
 	path: '/home/you/Research/agent-sims',
-	meta: { name: 'Agent sims (browser stub)', created: '2026-12-16T12:00:00Z', version: 1 },
+	meta: { id: 'stub', name: 'Agent sims (browser stub)', created: '2026-12-16T12:00:00Z', version: 1 },
 	git: true
 } as unknown as Project;
 const needsApp = () => Promise.reject(new Error('This needs the desktop app.'));
@@ -85,6 +86,22 @@ export const backend = {
 	sidecarRestart: (): Promise<void> => (inWails ? Go.SidecarRestart() : Promise.resolve()),
 	sidecarHealth: (): Promise<string> => (inWails ? Go.SidecarHealth() : needsApp()),
 	onSidecarStatus: (fn: (s: SidecarStatus) => void): (() => void) => (inWails ? Rt.EventsOn('sidecar:status', fn) : () => {}),
+
+	// Files and the Python service's HTTP API
+	pickFiles: (title: string, label: string, pattern: string): Promise<string[]> =>
+		inWails ? Go.PickFiles(title, label, pattern).then((x) => x ?? []) : Promise.resolve([]),
+	saveText: (title: string, name: string, text: string): Promise<string> => (inWails ? Go.SaveText(title, name, text) : Promise.resolve('')),
+	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
+	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
+	async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+		if (!inWails) return browserCall<T>(method, path, body);
+		const out = await Go.Call(method, path, body === undefined ? '' : JSON.stringify(body));
+		try {
+			return JSON.parse(out) as T;
+		} catch {
+			return out as T;
+		}
+	},
 
 	// Models
 	providerModels: (providerId: string): Promise<Model[]> => (inWails ? Go.ProviderModels(providerId) : needsApp()),

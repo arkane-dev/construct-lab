@@ -1,0 +1,74 @@
+// The paper library, through the Python service.
+import { backend } from './backend';
+
+export interface Paper {
+	key: string;
+	title: string;
+	authors: string[]; // "Family, Given"
+	year: number | null;
+	venue: string;
+	doi: string;
+	arxiv: string;
+	url: string;
+	abstract: string;
+	kind: string;
+	pages: number;
+	has_pdf: boolean;
+	source: string;
+	extra: Record<string, string>;
+	added: number;
+	updated: number;
+	collections: string[];
+	notes: number;
+}
+
+export interface Imported {
+	paper: Paper;
+	duplicate: boolean;
+	matched: boolean;
+}
+
+export interface Note {
+	id: number;
+	key: string;
+	page: number;
+	quote: string;
+	prefix: string;
+	suffix: string;
+	body: string;
+	created: number;
+	updated: number;
+}
+
+export type Metadata = Partial<Pick<Paper, 'title' | 'authors' | 'year' | 'venue' | 'doi' | 'arxiv' | 'url' | 'abstract' | 'kind' | 'source'>>;
+
+const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
+const enc = encodeURIComponent;
+
+export const library = {
+	list: (collection = '', search = '') => backend.call<Paper[]>('GET', '/library/papers' + q({ collection, q: search })),
+	get: (key: string) => backend.call<Paper>('GET', `/library/papers/${enc(key)}`),
+	edit: (key: string, fields: Metadata) => backend.call<Paper>('PATCH', `/library/papers/${enc(key)}`, { fields }),
+	remove: (key: string) => backend.call('DELETE', `/library/papers/${enc(key)}`),
+	importPdf: (path: string, collection: string) => backend.call<Imported>('POST', '/library/import/pdf', { path, collection }),
+	importBibtex: (path: string, collection: string) => backend.call<Imported[]>('POST', '/library/import/bibtex', { path, collection }),
+	attachPdf: (key: string, path: string) => backend.call<Paper>('POST', `/library/papers/${enc(key)}/pdf`, { path }),
+	exportBibtex: (collection = '') => backend.call<string>('GET', '/library/export/bibtex' + q({ collection })),
+	lookup: (by: { doi?: string; arxiv?: string; query?: string }) => backend.call<Metadata[]>('POST', '/library/lookup', by),
+	collect: (collection: string, keys: string[]) => backend.call('POST', `/library/collections/${enc(collection)}/add`, { keys }),
+	uncollect: (collection: string, keys: string[]) => backend.call('POST', `/library/collections/${enc(collection)}/remove`, { keys }),
+	notes: (key: string) => backend.call<Note[]>('GET', `/library/papers/${enc(key)}/notes`),
+	addNote: (key: string, n: Pick<Note, 'page' | 'quote' | 'prefix' | 'suffix' | 'body'>) => backend.call<Note>('POST', `/library/papers/${enc(key)}/notes`, n),
+	editNote: (id: number, body: string) => backend.call<Note>('PATCH', `/library/notes/${id}`, { body }),
+	removeNote: (id: number) => backend.call('DELETE', `/library/notes/${id}`),
+	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
+};
+
+/** "Yao, Shunyu" → "Yao". Three or more authors → "Yao et al." */
+export function authorsShort(authors: string[]): string {
+	const fam = authors.map((a) => a.split(',')[0].trim());
+	if (fam.length === 0) return '—';
+	if (fam.length === 1) return fam[0];
+	if (fam.length === 2) return `${fam[0]} and ${fam[1]}`;
+	return `${fam[0]} et al.`;
+}
