@@ -162,3 +162,21 @@ def update_note(request: Request, note_id: int, body: NoteBody):
 def delete_note(request: Request, note_id: int):
     lib(request).delete_note(note_id)
     return {'ok': True}
+
+
+# ---- Groups: topic communities over a collection's papers (or the whole library)
+
+
+@router.get('/groups')
+def groups(request: Request, collection: str = ''):
+    return request.app.state.grouper.groups(collection)
+
+
+class Build(BaseModel):
+    collection: str = ''
+
+
+@router.post('/groups/build')
+def build_groups(request: Request, body: Build):
+    job = request.app.state.grouper.start(body.collection)
+    return {'state': job.state, 'step': job.step}

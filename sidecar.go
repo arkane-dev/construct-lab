@@ -30,7 +30,7 @@ import (
 //
 // Explicit patterns: a directory pattern would skip files that start with "_", like __init__.py.
 //
-//go:embed sidecar/pyproject.toml sidecar/uv.lock sidecar/src/rc_sidecar/*.py sidecar/src/rc_sidecar/library/*.py
+//go:embed sidecar/pyproject.toml sidecar/uv.lock sidecar/src/rc_sidecar/*.py sidecar/src/rc_sidecar/library/*.py sidecar/src/rc_sidecar/groups/*.py
 var sidecarFS embed.FS
 
 type SidecarStatus struct {
@@ -189,6 +189,7 @@ func (s *Sidecar) Start() {
 		// One environment for every version of the service: uv syncs it to the lock on start.
 		"UV_PROJECT_ENVIRONMENT="+filepath.Join(root, "sidecar", "env"),
 		"RC_LIBRARY="+s.app.libraryRoot(),
+		"RC_DATA="+root,
 	)
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()

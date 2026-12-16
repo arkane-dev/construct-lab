@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 from . import __version__
 from .library.api import router as library_router
 from .library.store import Library
+from .groups.extract import NounPhrases
+from .groups.service import Grouper
 
 
 def create_app(token: str, library_root: str | None = None) -> FastAPI:
@@ -18,6 +20,9 @@ def create_app(token: str, library_root: str | None = None) -> FastAPI:
     expected = f'Bearer {token}'.encode()
     root = library_root or os.environ.get('RC_LIBRARY') or str(Path.home() / 'Research' / 'library')
     app.state.library = Library(Path(root))
+    # NLTK's corpora for phrase finding: in the app's data folder, or next to the library.
+    data = Path(os.environ['RC_DATA']) if os.environ.get('RC_DATA') else Path(root) / '.cache'
+    app.state.grouper = Grouper(app.state.library, NounPhrases(data / 'nltk'))
     app.include_router(library_router)
 
     @app.middleware('http')

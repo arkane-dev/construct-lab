@@ -12,6 +12,7 @@ project is there for the next. Notes on passages belong to the paper, not the pr
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 import re
 import sqlite3
 import threading
@@ -119,6 +120,12 @@ class Library:
 
     def folder(self, key: str) -> Path:
         return self.root / 'papers' / key
+
+    @contextmanager
+    def tx(self):
+        """One transaction on the shared connection, for code outside this class."""
+        with self._lock, self.db:
+            yield self.db
 
     # Papers
 
