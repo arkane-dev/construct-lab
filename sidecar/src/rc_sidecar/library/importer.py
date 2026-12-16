@@ -24,14 +24,17 @@ def _store_pdf(lib: Library, key: str, src: Path, text: str):
     (folder / 'content.md').write_text(text)
 
 
-def import_pdf(lib: Library, path: Path, collection: str = '', http: httpx.Client | None = None, online: bool = True) -> Imported:
+def import_pdf(lib: Library, path: Path, collection: str = '', http: httpx.Client | None = None, online: bool = True,
+               meta: dict | None = None) -> Imported:
+    """meta: metadata already known (from a search result), used instead of a lookup."""
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(path)
     info = read_pdf(path)
     existing = lib.find(doi=info.doi, arxiv=info.arxiv)
-    meta = None
-    if not existing and online:
+    if meta and not existing:
+        existing = lib.find(doi=meta.get('doi', ''), arxiv=meta.get('arxiv', ''))
+    if not existing and online and not meta:
         with (http or metadata.client()) as h:
             meta = metadata.lookup(h, doi=info.doi, arxiv_id=info.arxiv, title=info.title)
         if meta:

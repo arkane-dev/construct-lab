@@ -63,6 +63,17 @@ def arxiv(arxiv_id: str, http: httpx.Client) -> dict | None:
     e = ET.fromstring(r.text).find('a:entry', NS)
     if e is None or e.find('a:title', NS) is None:
         return None
+    return arxiv_entry(e, arxiv_id)
+
+
+ARXIV_ID = re.compile(r'arxiv\.org/(?:abs|pdf)/([^/?#]+?)(?:v\d+)?(?:\.pdf)?$', re.I)
+
+
+def arxiv_entry(e: ET.Element, arxiv_id: str = '') -> dict:
+    """One Atom entry from the arXiv API. The id comes from the entry when not given."""
+    if not arxiv_id:
+        m = ARXIV_ID.search(e.find('a:id', NS).text.strip())
+        arxiv_id = m.group(1) if m else ''
     authors = []
     for a in e.findall('a:author', NS):
         parts = a.find('a:name', NS).text.strip().rsplit(' ', 1)

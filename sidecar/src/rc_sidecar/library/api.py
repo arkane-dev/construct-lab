@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from . import bibtex, metadata
+from . import bibtex, metadata, search
 from .importer import apply_metadata, attach_pdf, import_bibtex, import_pdf
 from .store import EDITABLE, Library
 
@@ -180,3 +180,35 @@ class Build(BaseModel):
 def build_groups(request: Request, body: Build):
     job = request.app.state.grouper.start(body.collection)
     return {'state': job.state, 'step': job.step}
+
+
+# ---- Search online and fetch
+
+
+class Search(BaseModel):
+    query: str
+    sources: list[str] = ['openalex', 'arxiv']
+    n: int = 25
+    year_from: int | None = None
+    year_to: int | None = None
+    open_access: bool = False
+
+
+@router.post('/search')
+def search_route(request: Request, body: Search):
+    if not body.query.strip():
+        return {'results': [], 'errors': {}}
+    with metadata.client() as h:
+        return search.search(lib(request), body.query, h, body.sources, max(1, min(body.n, 50)),
+                             body.year_from, body.year_to, body.open_access)
+
+
+class Fetch(BaseModel):
+    candidate: dict
+    collection: str = ''
+
+
+@router.post('/fetch')
+def fetch_route(request: Request, body: Fetch):
+    r, note = found(lambda: search.fetch(lib(request), body.candidate, body.collection))
+    return {'paper': r.paper.to_dict(), 'duplicate': r.duplicate, 'matched': r.matched, 'note': note}
