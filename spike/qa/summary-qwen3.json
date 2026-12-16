@@ -1,0 +1,16 @@
+{
+ "model": "qwen3-30b-a3b-16k:latest",
+ "judge": "gemma3-27b-16k:latest",
+ "questions": 20,
+ "out_of_scope": 3,
+ "retrieval_hit@8": 1.0,
+ "answered": 18,
+ "cited_target_paper": 0.9,
+ "claims": 90,
+ "supported": 79,
+ "partial": 6,
+ "unsupported": 0,
+ "uncited": 5,
+ "oos_refused": 3,
+ "median_answer_seconds": 4.9
+}

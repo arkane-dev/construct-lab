@@ -1,0 +1,94 @@
+[
+ {
+  "q": "How does the trust exhibited by LLM agents differ when directed towards other LLM agents versus human entities?",
+  "target": "2402.04559v4"
+ },
+ {
+  "q": "How does the performance of a single reasoning agent compare to the three multi-agent approaches (peer review, triage-ranking, and triage-forms) in terms of the reduction in required atomistic simulations for materials discovery?",
+  "target": "2512.13930v1"
+ },
+ {
+  "q": "How does this system\u2019s agent architecture (MSM, BIM, BM, TM, DM) leverage LLM prompting to achieve dynamic functionality without pre-training?",
+  "target": "2405.16887v2"
+ },
+ {
+  "q": "Does using an LLM as a focus group moderator elicit quantitatively similar opinions from human participants compared to a human moderator?",
+  "target": "2409.01907v1"
+ },
+ {
+  "q": "How does the dominant question-answer interaction pattern in LLM-integrated agent-based models potentially hinder effective policy exploration compared to traditional agent-based simulation approaches?",
+  "target": "2608.07496v1"
+ },
+ {
+  "q": "How does varying the prompt affect the demonstrated intelligence of the agent in a wargame simulation environment?",
+  "target": "2312.01090v2"
+ },
+ {
+  "q": "How do the agents\u2019 decision-making processes incorporate both current market data *and* financial policy information?",
+  "target": "2406.19966v1"
+ },
+ {
+  "q": "What percentage reduction in high-severity violations is achieved by combining deterministic rules with a locally run LLM checker, compared to using deterministic rules alone?",
+  "target": "2611.11541v1"
+ },
+ {
+  "q": "Within the simulated information environment, how much more predictive of an agent\u2019s response to misinformation is its assigned mental schema compared to its professional background?",
+  "target": "2511.04697v1"
+ },
+ {
+  "q": "Within the surveyed literature, how are researchers specifically categorizing and addressing the challenges of \u201chuman alignment\u201d when integrating LLMs into agent-based simulations of social systems?",
+  "target": "2312.11970v1"
+ },
+ {
+  "q": "Does value similarity impact the development of trust and interpersonal closeness between LLM agents equally across English and Japanese languages?",
+  "target": "2507.11979v2"
+ },
+ {
+  "q": "Can a quantitative metric based on aligning simulated multivariate time series with empirical data using Dynamic Time Warping effectively assess the structural realism of social simulations beyond simply verifying final outcomes?",
+  "target": "2604.11466v1"
+ },
+ {
+  "q": "What specific interaction mode (step-by-step dialogue or single prompt) yields more reliable flowsheet construction for novice users?",
+  "target": "2601.11650v2"
+ },
+ {
+  "q": "What specific improvements in performance were observed when transitioning from a single-agent LLM configuration to a multi-agent LLM configuration in terms of reducing implementation errors and hallucinations during tensor network simulations?",
+  "target": "2601.10194v1"
+ },
+ {
+  "q": "How does the proposed interaction paradigm aim to address the cognitive burden placed on users in current human-agent collaboration systems?",
+  "target": "2603.11677v1"
+ },
+ {
+  "q": "Does a defense agent trained solely on clean data perform comparably in an adversarial setting to one trained on adversarial examples?",
+  "target": "2405.20770v4"
+ },
+ {
+  "q": "How does this platform attempt to maintain simulation reliability over extended periods, beyond simply initial error prevention?",
+  "target": "2410.04360v3"
+ },
+ {
+  "q": "Does the system utilize logical reasoning to maintain narrative consistency when extending a given story beyond its initial parameters?",
+  "target": "2408.11801v1"
+ },
+ {
+  "q": "How does dynamically tracking real dependencies between agents impact the degree of parallelism achievable in LLM-based multi-agent simulations compared to simulations using global synchronization?",
+  "target": "2411.03519v1"
+ },
+ {
+  "q": "Does combining LLMs with simulation models demonstrably improve decision-making accuracy compared to using either approach in isolation?",
+  "target": "2505.13761v2"
+ },
+ {
+  "q": "What learning-rate schedule was used to pretrain Llama 3?",
+  "target": null
+ },
+ {
+  "q": "How does the Raft consensus algorithm elect a leader?",
+  "target": null
+ },
+ {
+  "q": "What is the melting point of tungsten?",
+  "target": null
+ }
+]

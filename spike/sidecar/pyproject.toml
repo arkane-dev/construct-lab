@@ -1,0 +1,12 @@
+[project]
+name = "rc-sidecar-spike"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi", "uvicorn",
+  "pymupdf", "markitdown[docx,pptx,xlsx]", "trafilatura",
+  "jupyter_client", "ipykernel",
+  "graspologic-native", "networkx", "textblob",
+  "mlflow", "dvc[s3]",
+  "boto3", "anthropic", "openai",
+]

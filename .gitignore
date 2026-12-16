@@ -6,3 +6,21 @@ frontend/.svelte-kit
 .venv
 frontend/package.json.md5
 build/windows/icon.ico
+
+# Phase 0 spike: downloads, environments and generated output stay local
+spike/bin/
+spike/**/.venv/
+spike/sidecar/cold/
+spike/runs/demo/
+spike/runs/err.log
+spike/qa/papers/*.pdf
+spike/qa/vecs.npy
+spike/qa/chunks.json
+spike/qa/eval.log
+spike/latex/**/*.pdf
+spike/latex/**/*.synctex.gz
+spike/latex/**/*.log
+spike/latex/**/*.blg
+spike/latex/**/*.aux
+spike/latex/**/*.bbl
+spike/runs/mlruns/

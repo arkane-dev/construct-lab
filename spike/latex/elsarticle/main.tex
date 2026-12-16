@@ -1,0 +1,18 @@
+\documentclass[preprint,12pt]{elsarticle}
+\usepackage{graphicx,amsmath,lipsum}
+\begin{document}
+\begin{frontmatter}\title{Spike: elsarticle}\author{A. Author}\end{frontmatter}
+\section{Introduction}\label{sec:intro}
+Agents that reason and act~\cite{yao2023react} meet discrete-event simulation~\cite{law2015simulation}.
+See Figure~\ref{fig:loss} and Equation~\eqref{eq:loss}.
+\begin{equation}\label{eq:loss}
+  \mathcal{L}(\theta) = -\sum_{i=1}^{n} \log p_\theta(y_i \mid x_i)
+\end{equation}
+\begin{figure}[t]\centering
+  \includegraphics[width=0.8\linewidth]{loss.png}
+  \caption{Training loss, from run \texttt{RUN\_ID}.}\label{fig:loss}
+\end{figure}
+\section{Method}
+\lipsum[1-2]
+\bibliographystyle{elsarticle-num}\bibliography{refs}
+\end{document}
