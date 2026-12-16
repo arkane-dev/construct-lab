@@ -3,9 +3,12 @@
 	import { onMount } from 'svelte';
 	import { SectionHeader, Panel, Button, Input, Tag, Tabs, Dialog, Textarea, Select } from '@cyberpunk-apps/neondeck';
 	import { Markdown } from '@cyberpunk-apps/markdown';
+	import GroupsPanel from '#lib/GroupsPanel.svelte';
 	import { backend, workspace, service, library, authorsShort, type Paper, type Metadata } from '#lib';
 
 	let scope = $state('project');
+	let view = $state('list');
+	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }];
 	let search = $state('');
 	let papers = $state<Paper[]>([]);
 	let selected = $state<Paper | null>(null);
@@ -190,6 +193,7 @@
 
 	<div class="bar">
 		<Tabs items={scopes} bind:value={scope} label="Which papers" />
+		<Tabs items={views} bind:value={view} label="View" />
 		<div class="search">
 			<Input label="Search" type="search" bind:value={search} oninput={onSearch} placeholder="title, author, year, key" />
 		</div>
@@ -205,6 +209,9 @@
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	<div class="split">
+		{#if view === 'groups'}
+			<GroupsPanel {collection} {papers} selected={selected?.key} onselect={(p) => (selected = p)} />
+		{:else}
 		<Panel title="Papers" index="02" meta={String(papers.length)} padded={false}>
 			{#if papers.length}
 				<ul class="list" aria-label="Papers">
@@ -231,6 +238,7 @@
 				</p>
 			{/if}
 		</Panel>
+		{/if}
 
 		<Panel title="Paper" index="03" accent="cyan" meta={selected?.key ?? ''}>
 			{#if selected}

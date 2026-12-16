@@ -40,6 +40,26 @@ export interface Note {
 	updated: number;
 }
 
+export interface Group {
+	id: string;
+	level: number; // 0 is the top
+	parent: string | null;
+	label: string;
+	phrases: string[];
+	papers: { key: string; chunks: number; share: number }[];
+}
+
+export interface Groups {
+	built: number | null; // unix seconds
+	seconds: number | null;
+	papers: number;
+	chunks: number;
+	phrases: number;
+	stale: boolean | null; // papers changed since the build
+	job: { state: 'idle' | 'running' | 'done' | 'error'; step: string; error: string; done: number; total: number };
+	groups: Group[];
+}
+
 export type Metadata = Partial<Pick<Paper, 'title' | 'authors' | 'year' | 'venue' | 'doi' | 'arxiv' | 'url' | 'abstract' | 'kind' | 'source'>>;
 
 const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
@@ -61,6 +81,8 @@ export const library = {
 	addNote: (key: string, n: Pick<Note, 'page' | 'quote' | 'prefix' | 'suffix' | 'body'>) => backend.call<Note>('POST', `/library/papers/${enc(key)}/notes`, n),
 	editNote: (id: number, body: string) => backend.call<Note>('PATCH', `/library/notes/${id}`, { body }),
 	removeNote: (id: number) => backend.call('DELETE', `/library/notes/${id}`),
+	groups: (collection = '') => backend.call<Groups>('GET', '/library/groups' + q({ collection })),
+	buildGroups: (collection = '') => backend.call('POST', '/library/groups/build', { collection }),
 	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
 };
 

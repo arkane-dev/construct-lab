@@ -27,7 +27,7 @@
 	let doc: pdfjs.PDFDocumentProxy | null = null;
 	let task: pdfjs.PDFDocumentLoadingTask | null = null;
 	let scroller = $state<HTMLElement>();
-	const pageEls: HTMLElement[] = [];
+	const pageEls = $state<HTMLElement[]>([]);
 	const rendered = new Map<number, { scale: number; layer: HTMLElement }>();
 	let observer: IntersectionObserver | null = null;
 

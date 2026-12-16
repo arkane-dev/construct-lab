@@ -1,6 +1,6 @@
 // A small in-memory library for the browser preview (`npm run dev` without Wails), so the
 // Library view can be built, screenshot and accessibility-checked without the desktop app.
-import type { Note, Paper } from './library';
+import type { Groups, Note, Paper } from './library';
 
 const now = Date.now() / 1000;
 const paper = (p: Partial<Paper>): Paper => ({
@@ -16,6 +16,18 @@ const papers: Paper[] = [
 ];
 
 const notes: Note[] = [];
+const stubGroups: Groups = {
+	built: now - 3600, seconds: 15.7, papers: 4, chunks: 120, phrases: 140, stale: true,
+	job: { state: 'idle', step: '', error: '', done: 0, total: 0 },
+	groups: [
+		{ id: 'c1', level: 0, parent: null, label: 'agent behaviors, economic behavior, human subjects', phrases: ['agent behaviors', 'economic behavior', 'human subjects', 'trust game', 'social science'],
+			papers: [{ key: 'xie2024large', chunks: 20, share: 0.6 }, { key: 'gao2023large', chunks: 9, share: 0.3 }] },
+		{ id: 'c2', level: 0, parent: null, label: 'multi-agent simulation, out-of-order execution, scaling', phrases: ['multi-agent simulation', 'out-of-order execution', 'scaling', 'dependency graph'],
+			papers: [{ key: 'xie2024ai', chunks: 8, share: 0.7 }] },
+		{ id: 'c3', level: 1, parent: 'c1', label: 'trust game, repeated trust game', phrases: ['trust game', 'repeated trust game'],
+			papers: [{ key: 'xie2024large', chunks: 12, share: 0.4 }] }
+	]
+};
 let lastNote = 0;
 
 export async function browserCall<T>(method: string, path: string, _body?: unknown): Promise<T> {
@@ -43,6 +55,13 @@ export async function browserCall<T>(method: string, path: string, _body?: unkno
 		if (method === 'DELETE') notes.splice(i, 1);
 		else if (method === 'PATCH') notes[i] = { ...notes[i], body: (_body as { body: string }).body };
 		return (notes[i] ?? { ok: true }) as T;
+	}
+	if (method === 'GET' && url.pathname === '/library/groups') return stubGroups as T;
+	if (method === 'POST' && url.pathname === '/library/groups/build') {
+		stubGroups.job = { state: 'done', step: '', error: '', done: 0, total: 0 };
+		stubGroups.built = Date.now() / 1000;
+		stubGroups.stale = false;
+		return { state: 'running' } as T;
 	}
 	if (method === 'GET' && url.pathname === '/library/export/bibtex') return '@misc{stub,\n  title = {Browser preview}\n}\n' as T;
 	throw new Error('The library needs the desktop app.');
