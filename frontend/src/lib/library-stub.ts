@@ -1,6 +1,6 @@
 // A small in-memory library for the browser preview (`npm run dev` without Wails), so the
 // Library view can be built, screenshot and accessibility-checked without the desktop app.
-import type { Groups, Note, Paper } from './library';
+import type { Candidate, Groups, Note, Paper } from './library';
 
 const now = Date.now() / 1000;
 const paper = (p: Partial<Paper>): Paper => ({
@@ -16,6 +16,15 @@ const papers: Paper[] = [
 ];
 
 const notes: Note[] = [];
+const cand = (c: Partial<Candidate>): Candidate => ({
+	title: '', authors: [], year: null, venue: '', doi: '', arxiv: '', url: '', abstract: '', kind: 'article',
+	pdf_url: '', open_access: false, cited_by: null, found_in: ['openalex'], in_library: '', ...c
+});
+const stubResults: Candidate[] = [
+	cand({ title: 'Can Large Language Model Agents Simulate Human Trust Behavior?', authors: ['Xie, Chengxing', 'Chen, Canyu'], year: 2024, venue: 'NeurIPS', arxiv: '2402.04559', doi: '10.48550/x', pdf_url: 'https://arxiv.org/pdf/2402.04559', open_access: true, cited_by: 120, found_in: ['arxiv', 'openalex'], in_library: 'xie2024large', abstract: 'We study trust with $x \\in [0, 10]$.', versions: [{ title: 'Can large language model agents simulate human trust behaviors?', year: 2025, venue: 'NeurIPS', doi: '10.5555/n' }] }),
+	cand({ title: 'The Traitors: Deception and Trust in Multi-Agent Language Model Simulations', authors: ['Curvo, Pedro'], year: 2025, venue: 'arXiv', arxiv: '2505.12923', pdf_url: 'https://arxiv.org/pdf/2505.12923', open_access: true, cited_by: 3, found_in: ['arxiv', 'openalex'], abstract: 'Deception in social games.' }),
+	cand({ title: 'Queueing Networks in Practice', authors: ['Law, Averill M.'], year: 2019, venue: 'Simulation Journal', doi: '10.5555/queue', cited_by: 5 })
+];
 const stubGroups: Groups = {
 	built: now - 3600, seconds: 15.7, papers: 4, chunks: 120, phrases: 140, stale: true,
 	job: { state: 'idle', step: '', error: '', done: 0, total: 0 },
@@ -55,6 +64,15 @@ export async function browserCall<T>(method: string, path: string, _body?: unkno
 		if (method === 'DELETE') notes.splice(i, 1);
 		else if (method === 'PATCH') notes[i] = { ...notes[i], body: (_body as { body: string }).body };
 		return (notes[i] ?? { ok: true }) as T;
+	}
+	if (method === 'POST' && url.pathname === '/library/search') return { results: stubResults, errors: { arxiv: 'ConnectTimeout: stub' } } as T;
+	if (method === 'POST' && url.pathname === '/library/fetch') {
+		const c = (_body as { candidate: Candidate }).candidate;
+		const key = (c.authors[0] ?? 'anon').split(',')[0].toLowerCase() + (c.year ?? '') + 'x';
+		c.in_library = key;
+		const p = paper({ key, title: c.title, authors: c.authors, year: c.year, venue: c.venue, has_pdf: !!c.pdf_url });
+		papers.push(p);
+		return { paper: p, duplicate: false, matched: true, note: c.pdf_url ? '' : 'No open-access PDF. Attach it by hand.' } as T;
 	}
 	if (method === 'GET' && url.pathname === '/library/groups') return stubGroups as T;
 	if (method === 'POST' && url.pathname === '/library/groups/build') {

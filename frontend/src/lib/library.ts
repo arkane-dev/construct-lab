@@ -60,6 +60,33 @@ export interface Groups {
 	groups: Group[];
 }
 
+export interface Candidate {
+	title: string;
+	authors: string[];
+	year: number | null;
+	venue: string;
+	doi: string;
+	arxiv: string;
+	url: string;
+	abstract: string;
+	kind: string;
+	pdf_url: string;
+	open_access: boolean;
+	cited_by: number | null;
+	found_in: string[];
+	in_library: string; // the key, or ''
+	versions?: { title: string; year: number | null; venue: string; doi: string }[];
+}
+
+export interface SearchQuery {
+	query: string;
+	sources?: string[];
+	n?: number;
+	year_from?: number | null;
+	year_to?: number | null;
+	open_access?: boolean;
+}
+
 export type Metadata = Partial<Pick<Paper, 'title' | 'authors' | 'year' | 'venue' | 'doi' | 'arxiv' | 'url' | 'abstract' | 'kind' | 'source'>>;
 
 const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
@@ -83,6 +110,9 @@ export const library = {
 	removeNote: (id: number) => backend.call('DELETE', `/library/notes/${id}`),
 	groups: (collection = '') => backend.call<Groups>('GET', '/library/groups' + q({ collection })),
 	buildGroups: (collection = '') => backend.call('POST', '/library/groups/build', { collection }),
+	search: (q: SearchQuery) => backend.call<{ results: Candidate[]; errors: Record<string, string> }>('POST', '/library/search', q),
+	fetch: (candidate: Candidate, collection: string) =>
+		backend.call<Imported & { note: string }>('POST', '/library/fetch', { candidate, collection }),
 	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
 };
 

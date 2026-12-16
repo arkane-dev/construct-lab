@@ -4,11 +4,12 @@
 	import { SectionHeader, Panel, Button, Input, Tag, Tabs, Dialog, Textarea, Select } from '@cyberpunk-apps/neondeck';
 	import { Markdown } from '@cyberpunk-apps/markdown';
 	import GroupsPanel from '#lib/GroupsPanel.svelte';
+	import SearchPanel from '#lib/SearchPanel.svelte';
 	import { backend, workspace, service, library, authorsShort, type Paper, type Metadata } from '#lib';
 
 	let scope = $state('project');
 	let view = $state('list');
-	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }];
+	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }, { value: 'search', label: 'Find online' }];
 	let search = $state('');
 	let papers = $state<Paper[]>([]);
 	let selected = $state<Paper | null>(null);
@@ -209,7 +210,16 @@
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	<div class="split">
-		{#if view === 'groups'}
+		{#if view === 'search'}
+			<SearchPanel
+				{collection}
+				where={scope === 'project' && project ? 'project' : 'library'}
+				onadded={async (key) => {
+					await load();
+					selected = papers.find((p) => p.key === key) ?? selected;
+				}}
+			/>
+		{:else if view === 'groups'}
 			<GroupsPanel {collection} {papers} selected={selected?.key} onselect={(p) => (selected = p)} />
 		{:else}
 		<Panel title="Papers" index="02" meta={String(papers.length)} padded={false}>
