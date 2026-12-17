@@ -261,3 +261,61 @@ func TestReopenKeepsData(t *testing.T) {
 		t.Fatal("the Default experiment exists once")
 	}
 }
+
+func TestDatasetInputs(t *testing.T) {
+	_, st := newServer(t)
+	r, _ := st.CreateRun("0", "u", "a", 0, nil)
+	b, _ := st.CreateRun("0", "u", "b", 0, nil)
+	games := Dataset{Name: "games", Digest: "d1", SourceType: "http", Source: `{"url":"x"}`}
+	in := func(d Dataset, ctx string, tags ...Tag) DatasetInput {
+		return DatasetInput{Dataset: d, Tags: append([]Tag{{Key: datasetContextTag, Value: ctx}}, tags...)}
+	}
+	if err := st.LogInputs(r.Info.RunID, []DatasetInput{in(games, "training", Tag{Key: "split", Value: "train"})}); err != nil {
+		t.Fatal(err)
+	}
+	// Again, with other tags: still one input, the first tags stay.
+	st.LogInputs(r.Info.RunID, []DatasetInput{in(games, "training", Tag{Key: "split", Value: "other"})})
+	st.LogInputs(b.Info.RunID, []DatasetInput{in(games, "eval")})
+	got, _ := st.GetRun(r.Info.RunID)
+	if n := len(got.Inputs.DatasetInputs); n != 1 {
+		t.Fatalf("%d inputs, want 1", n)
+	}
+	for _, tg := range got.Inputs.DatasetInputs[0].Tags {
+		if tg.Key == "split" && tg.Value != "train" {
+			t.Fatal("the first tags stay")
+		}
+	}
+	var count int
+	st.db.QueryRow(`SELECT COUNT(*) FROM datasets`).Scan(&count)
+	if count != 1 {
+		t.Fatalf("%d datasets, want one per experiment, name and digest", count)
+	}
+	names := func(filter string) string {
+		runs, _, err := st.SearchRuns([]string{"0"}, filter, "", 0, []string{"run_name"}, "")
+		if err != nil {
+			return err.Error()
+		}
+		var out []string
+		for _, x := range runs {
+			out = append(out, x.Info.RunName)
+		}
+		return strings.Join(out, ",")
+	}
+	for f, want := range map[string]string{
+		"datasets.context = 'eval'":       "b",
+		"datasets.name = 'games'":         "a,b",
+		"datasets.digest IN ('d1', 'zz')": "a,b",
+		"datasets.context != 'eval'":      "a",
+		"datasets.size = '1'":             "INVALID_PARAMETER_VALUE: Invalid dataset key 'size' specified. Valid keys are '[context digest name]'",
+	} {
+		if got := names(f); got != want {
+			t.Errorf("%s: %q, want %q", f, got, want)
+		}
+	}
+	// The run JSON has "inputs": {} when there are none, as MLflow's does.
+	empty, _ := st.CreateRun("0", "u", "c", 0, nil)
+	j, _ := json.Marshal(empty)
+	if !strings.Contains(string(j), `"inputs":{}`) {
+		t.Fatalf("json: %s", j)
+	}
+}

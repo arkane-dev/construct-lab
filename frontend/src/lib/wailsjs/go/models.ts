@@ -522,6 +522,74 @@ export namespace main {
 
 export namespace tracking {
 	
+	export class Dataset {
+	    name: string;
+	    digest: string;
+	    source_type: string;
+	    source: string;
+	    schema?: string;
+	    profile?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Dataset(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.digest = source["digest"];
+	        this.source_type = source["source_type"];
+	        this.source = source["source"];
+	        this.schema = source["schema"];
+	        this.profile = source["profile"];
+	    }
+	}
+	export class Tag {
+	    key: string;
+	    value: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Tag(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.value = source["value"];
+	    }
+	}
+	export class DatasetInput {
+	    tags?: Tag[];
+	    dataset: Dataset;
+	
+	    static createFrom(source: any = {}) {
+	        return new DatasetInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tags = this.convertValues(source["tags"], Tag);
+	        this.dataset = this.convertValues(source["dataset"], Dataset);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Metric {
 	    key: string;
 	    value: number;
@@ -542,19 +610,35 @@ export namespace tracking {
 	        this.run_id = source["run_id"];
 	    }
 	}
-	export class Tag {
-	    key: string;
-	    value: string;
+	export class RunInputs {
+	    dataset_inputs?: DatasetInput[];
 	
 	    static createFrom(source: any = {}) {
-	        return new Tag(source);
+	        return new RunInputs(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.key = source["key"];
-	        this.value = source["value"];
+	        this.dataset_inputs = this.convertValues(source["dataset_inputs"], DatasetInput);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class RunData {
 	    metrics?: Metric[];
@@ -623,7 +707,7 @@ export namespace tracking {
 	export class Run {
 	    info: RunInfo;
 	    data: RunData;
-	    inputs: Record<string, any>;
+	    inputs: RunInputs;
 	
 	    static createFrom(source: any = {}) {
 	        return new Run(source);
@@ -633,7 +717,7 @@ export namespace tracking {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.info = this.convertValues(source["info"], RunInfo);
 	        this.data = this.convertValues(source["data"], RunData);
-	        this.inputs = source["inputs"];
+	        this.inputs = this.convertValues(source["inputs"], RunInputs);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -654,6 +738,7 @@ export namespace tracking {
 		    return a;
 		}
 	}
+	
 	
 	
 

@@ -13,7 +13,7 @@ function run(id: string, name: string, lr: string, scale: number, status = 'FINI
 			params: [{ key: 'lr', value: lr }, { key: 'model', value: 'llama-3-8b' }],
 			tags: [{ key: 'mlflow.runName', value: name }, { key: 'game', value: 'trust' }]
 		},
-		inputs: {}
+		inputs: name === 'baseline' ? { dataset_inputs: [{ tags: [{ key: 'mlflow.data.context', value: 'training' }], dataset: { name: 'games', digest: 'abc123', source_type: 'http', source: '{"url": "https://example.com/games.csv"}' } }] } : {}
 	} as unknown as tracking.Run;
 }
 

@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
 export MLFLOW_DISABLE_AGENT_HINT=1
-CLIENT="uv run -q --no-project --python 3.12 --with mlflow-skinny"
+CLIENT="uv run -q --no-project --python 3.12 --with mlflow-skinny --with numpy"
 
 wait_up() { for _ in $(seq 1 120); do curl -sf "$1/health" >/dev/null && return 0; sleep 0.5; done; echo "no server at $1" >&2; return 1; }
 

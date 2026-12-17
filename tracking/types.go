@@ -117,10 +117,34 @@ type RunData struct {
 }
 
 type Run struct {
-	Info   RunInfo        `json:"info"`
-	Data   RunData        `json:"data"`
-	Inputs map[string]any `json:"inputs"`
+	Info   RunInfo   `json:"info"`
+	Data   RunData   `json:"data"`
+	Inputs RunInputs `json:"inputs"`
 }
+
+// RunInputs are the datasets a run used, logged with mlflow.log_input.
+type RunInputs struct {
+	DatasetInputs []DatasetInput `json:"dataset_inputs,omitempty"`
+}
+
+type DatasetInput struct {
+	Tags    []Tag   `json:"tags,omitempty"`
+	Dataset Dataset `json:"dataset"`
+}
+
+// Dataset is MLflow's record of a dataset: where it came from and a digest of its content.
+// The data itself stays where it is.
+type Dataset struct {
+	Name       string  `json:"name"`
+	Digest     string  `json:"digest"`
+	SourceType string  `json:"source_type"`
+	Source     string  `json:"source"`
+	Schema     *string `json:"schema,omitempty"`
+	Profile    *string `json:"profile,omitempty"`
+}
+
+// The tag that holds a dataset input's context, such as "training" or "eval".
+const datasetContextTag = "mlflow.data.context"
 
 // MLflow's error codes, with the HTTP status each one gets.
 const (

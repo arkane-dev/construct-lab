@@ -173,6 +173,15 @@
 		detail = detail === id ? null : id;
 		artDir = '';
 	}
+	// A dataset's source is JSON, such as {"url": ...} or {"path": ...}. Show its one value when it has one.
+	function datasetSource(src: string): string {
+		try {
+			const v = Object.values(JSON.parse(src) as Record<string, unknown>);
+			return v.length === 1 && typeof v[0] === 'string' ? v[0] : src;
+		} catch {
+			return src;
+		}
+	}
 	const isImage = (p: string) => /\.(png|jpe?g|gif|svg|webp)$/i.test(p);
 	const artURL = (p: string) => `/run-artifacts/${detail}/${p.split('/').map(encodeURIComponent).join('/')}`;
 	const size = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
@@ -302,6 +311,22 @@ with mlflow.start_run(run_name="first"):
 									<dl>{#each userTags(r) as t (t.key)}<dt>{t.key}</dt><dd>{t.value}</dd>{:else}<dd class="nd-meta">None.</dd>{/each}</dl>
 								</section>
 							</div>
+							{#if r.inputs?.dataset_inputs?.length}
+								<section class="inputs" aria-label="Datasets">
+									<span class="nd-label">Datasets</span>
+									<ul>
+										{#each r.inputs.dataset_inputs as d (d.dataset.name + d.dataset.digest)}
+											{@const ctx = d.tags?.find((t) => t.key === 'mlflow.data.context')?.value}
+											<li>
+												<code>{d.dataset.name || '(no name)'}</code>
+												{#if ctx}<Tag tone="info">{ctx}</Tag>{/if}
+												<span class="nd-meta">digest {d.dataset.digest} · {d.dataset.source_type}</span>
+												{#if datasetSource(d.dataset.source)}<span class="src">{datasetSource(d.dataset.source)}</span>{/if}
+											</li>
+										{/each}
+									</ul>
+								</section>
+							{/if}
 							<section class="arts" aria-label="Artifacts">
 								<span class="nd-label">Artifacts{artDir ? ` / ${artDir}` : ''}</span>
 								{#if artDir}<Button size="sm" variant="ghost" onclick={() => (artDir = artDir.split('/').slice(0, -1).join('/'))}>Up</Button>{/if}
@@ -365,6 +390,10 @@ with mlflow.start_run(run_name="first"):
 	dt { color: var(--nd-text-dim); font-family: var(--nd-font-mono); }
 	dd { margin: 0; font-family: var(--nd-font-mono); overflow-wrap: anywhere; }
 	.arts { margin-top: var(--nd-space-6); }
+	.inputs { margin-top: var(--nd-space-6); }
+	.inputs ul { list-style: none; padding: 0; margin: var(--nd-space-2) 0 0; display: grid; gap: var(--nd-space-2); }
+	.inputs li { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; }
+	.inputs .src { font-family: var(--nd-font-mono); font-size: 0.8rem; overflow-wrap: anywhere; }
 	.arts ul { list-style: none; padding: 0; margin: var(--nd-space-2) 0 0; display: grid; gap: var(--nd-space-2); }
 	.arts img { display: block; max-width: min(100%, 40rem); margin-top: 0.4rem; background: #fff; }
 	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

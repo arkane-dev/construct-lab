@@ -207,6 +207,7 @@ var routes = map[string]route{
 	"runs/log-batch":                 {"POST", (*Server).logBatch},
 	"runs/search":                    {"POST", (*Server).searchRuns},
 	"metrics/get-history":            {"GET", (*Server).metricHistory},
+	"runs/log-inputs":                {"POST", (*Server).logInputs},
 	// Logged models are out of scope. The client asks whether a listed artifact folder is one,
 	// and "none" is the true answer here.
 	"logged-models/search": {"POST", func(*Server, *request) (any, error) { return map[string]any{"models": []any{}}, nil }},
@@ -630,4 +631,16 @@ func (s *Server) listArtifacts(w http.ResponseWriter, rel string) {
 	}
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	writeJSON(w, map[string]any{"files": files})
+}
+
+func (s *Server) logInputs(q *request) (any, error) {
+	id, err := q.runID()
+	if err != nil {
+		return nil, err
+	}
+	var inputs []DatasetInput
+	if err := q.decode("datasets", &inputs); err != nil {
+		return nil, err
+	}
+	return map[string]any{}, s.Store.LogInputs(id, inputs)
 }

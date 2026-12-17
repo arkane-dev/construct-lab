@@ -62,6 +62,14 @@ CREATE TABLE IF NOT EXISTS metrics (
   run_uuid TEXT NOT NULL, key TEXT NOT NULL, value REAL, is_nan INTEGER NOT NULL DEFAULT 0,
   timestamp INTEGER NOT NULL, step INTEGER NOT NULL,
   PRIMARY KEY (run_uuid, key, timestamp, step, value, is_nan));
+CREATE TABLE IF NOT EXISTS datasets (
+  dataset_uuid TEXT PRIMARY KEY, experiment_id INTEGER NOT NULL, name TEXT NOT NULL, digest TEXT NOT NULL,
+  source_type TEXT NOT NULL, source TEXT NOT NULL, schema TEXT, profile TEXT, UNIQUE (experiment_id, name, digest));
+CREATE TABLE IF NOT EXISTS inputs (
+  run_uuid TEXT NOT NULL, dataset_uuid TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (run_uuid, dataset_uuid));
+CREATE TABLE IF NOT EXISTS input_tags (
+  run_uuid TEXT NOT NULL, dataset_uuid TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
+  PRIMARY KEY (run_uuid, dataset_uuid, key));
 CREATE TABLE IF NOT EXISTS latest_metrics (
   run_uuid TEXT NOT NULL, key TEXT NOT NULL, value REAL, is_nan INTEGER NOT NULL DEFAULT 0,
   timestamp INTEGER NOT NULL, step INTEGER NOT NULL, PRIMARY KEY (run_uuid, key));
@@ -412,7 +420,10 @@ func (s *Store) GetRun(id string) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	run := &Run{Info: *info, Inputs: map[string]any{}}
+	run := &Run{Info: *info}
+	if run.Inputs.DatasetInputs, err = s.datasetInputs(id); err != nil {
+		return nil, err
+	}
 	if run.Data.Metrics, err = s.metricRows(`SELECT key, value, is_nan, timestamp, step FROM latest_metrics WHERE run_uuid = ? ORDER BY key`, id); err != nil {
 		return nil, err
 	}
@@ -682,4 +693,107 @@ func ArtifactDir(artifactRoot, artifactURI string) string {
 		return ""
 	}
 	return filepath.Join(artifactRoot, filepath.FromSlash(strings.TrimPrefix(rest, "/")))
+}
+
+// Dataset limits, as in MLflow.
+const (
+	maxDatasetName   = 500
+	maxDatasetDigest = 36
+	maxDatasetSource = 65535
+	maxDatasetSchema = 1048575
+)
+
+// LogInputs records the datasets a run used. A dataset is kept once per experiment, by name
+// and digest. Logging the same dataset to a run again changes nothing: the first tags stay.
+func (s *Store) LogInputs(runID string, inputs []DatasetInput) error {
+	info, err := s.activeRun(runID)
+	if err != nil {
+		return err
+	}
+	for _, in := range inputs {
+		d := in.Dataset
+		switch {
+		// Only lengths: MLflow's server takes empty names and digests too.
+		case len(d.Name) > maxDatasetName:
+			return invalid("Dataset name is longer than %d characters.", maxDatasetName)
+		case len(d.Digest) > maxDatasetDigest:
+			return invalid("Dataset digest is longer than %d characters.", maxDatasetDigest)
+		case len(d.Source) > maxDatasetSource:
+			return invalid("Dataset source is longer than %d characters.", maxDatasetSource)
+		case d.Schema != nil && len(*d.Schema) > maxDatasetSchema:
+			return invalid("Dataset schema is longer than %d characters.", maxDatasetSchema)
+		}
+		for _, t := range in.Tags {
+			if t.Key == "" {
+				return invalid("Dataset input tag keys can't be empty.")
+			}
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, in := range inputs {
+		d := in.Dataset
+		var dsID string
+		err := tx.QueryRow(`SELECT dataset_uuid FROM datasets WHERE experiment_id = ? AND name = ? AND digest = ?`,
+			info.ExperimentID, d.Name, d.Digest).Scan(&dsID)
+		if errors.Is(err, sql.ErrNoRows) {
+			dsID = newRunID()
+			_, err = tx.Exec(`INSERT INTO datasets VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, dsID, info.ExperimentID, d.Name, d.Digest, d.SourceType, d.Source, d.Schema, d.Profile)
+		}
+		if err != nil {
+			return err
+		}
+		res, err := tx.Exec(`INSERT OR IGNORE INTO inputs VALUES (?, ?, (SELECT COUNT(*) FROM inputs WHERE run_uuid = ?))`, runID, dsID, runID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue // already an input of this run
+		}
+		for _, t := range in.Tags {
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO input_tags VALUES (?, ?, ?, ?)`, runID, dsID, t.Key, t.Value); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) datasetInputs(runID string) ([]DatasetInput, error) {
+	rows, err := s.db.Query(`SELECT d.dataset_uuid, d.name, d.digest, d.source_type, d.source, d.schema, d.profile
+		FROM inputs i JOIN datasets d ON d.dataset_uuid = i.dataset_uuid WHERE i.run_uuid = ? ORDER BY i.seq`, runID)
+	if err != nil {
+		return nil, err
+	}
+	var out []DatasetInput
+	var ids []string
+	for rows.Next() {
+		var in DatasetInput
+		var id string
+		var schema, profile sql.NullString
+		if err := rows.Scan(&id, &in.Dataset.Name, &in.Dataset.Digest, &in.Dataset.SourceType, &in.Dataset.Source, &schema, &profile); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if schema.Valid {
+			in.Dataset.Schema = &schema.String
+		}
+		if profile.Valid {
+			in.Dataset.Profile = &profile.String
+		}
+		out = append(out, in)
+		ids = append(ids, id)
+	}
+	rows.Close()
+	for i, id := range ids {
+		if out[i].Tags, err = s.tagRows(`SELECT key, value FROM input_tags WHERE run_uuid = ? AND dataset_uuid = ? ORDER BY key`, runID, id); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

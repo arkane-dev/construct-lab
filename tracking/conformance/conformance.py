@@ -46,6 +46,9 @@ def run_view(r):
         'artifact_uri_tail': i.artifact_uri.split('/', 3)[-1].replace(i.run_id, '<id>').replace(i.experiment_id, '<exp>'),
         'metrics': {k: num(v) for k, v in sorted(d.metrics.items())},
         'params': dict(sorted(d.params.items())), 'tags': dict(sorted(tags.items())),
+        'inputs': [{'name': x.dataset.name, 'digest': x.dataset.digest, 'source_type': x.dataset.source_type,
+                    'source': x.dataset.source, 'schema': x.dataset.schema, 'profile': x.dataset.profile,
+                    'tags': {t.key: t.value for t in x.tags}} for x in (r.inputs.dataset_inputs if r.inputs else [])],
     }
 
 
@@ -132,6 +135,27 @@ step('batch', lambda: client.log_batch(r2_id, metrics=[Metric('m', 1.5, 1000, 3)
 step('batch conflict', lambda: client.log_batch(r2_id, params=[Param('lr', 'other')]))
 step('r2 after batch', lambda: run_view(client.get_run(r2_id)))
 
+# Datasets (mlflow.log_input). Needs numpy in the client.
+from mlflow.data.meta_dataset import MetaDataset  # noqa: E402
+from mlflow.data.http_dataset_source import HTTPDatasetSource  # noqa: E402
+from mlflow.entities import DatasetInput, InputTag  # noqa: E402
+
+games = MetaDataset(source=HTTPDatasetSource('https://example.com/games.csv'), name='games', digest='abc123')
+held = MetaDataset(source=HTTPDatasetSource('https://example.com/eval.csv'), name='eval')
+
+
+def inp(ds, context, **tags):
+    t = [InputTag('mlflow.data.context', context)] + [InputTag(k, v) for k, v in tags.items()]
+    return DatasetInput(ds._to_mlflow_entity(), tags=t)
+
+
+step('log inputs', lambda: client.log_inputs(r1_id, datasets=[inp(games, 'training', split='train'), inp(held, 'eval')]))
+step('log inputs again', lambda: client.log_inputs(r1_id, datasets=[inp(games, 'training', split='other')]))
+step('log inputs r2', lambda: client.log_inputs(r2_id, datasets=[inp(held, 'eval')]))
+step('inputs of r1', lambda: run_view(client.get_run(r1_id))['inputs'])
+step('inputs of r2', lambda: run_view(client.get_run(r2_id))['inputs'])
+step('log inputs bad', lambda: client.log_inputs(r1_id, datasets=[DatasetInput(MetaDataset(source=HTTPDatasetSource('x'), name='', digest='d')._to_mlflow_entity(), tags=[])]))
+
 # Search
 S = lambda **kw: names(client.search_runs([exp_a], **kw))  # noqa: E731
 NAMED = "params.lr != '0.001'"  # every run but the one with a generated name
@@ -157,6 +181,14 @@ step('search nan = 0', lambda: S(filter_string='metrics.weird = 0'))
 step('search nan >', lambda: S(filter_string='metrics.weird > -1'))
 step('search inf >', lambda: S(filter_string='metrics.big > 1e300'))
 step('order nan', lambda: S(filter_string=NAMED, order_by=['metrics.weird DESC']))
+step('search dataset name', lambda: S(filter_string="datasets.name = 'games'"))
+step('search dataset digest', lambda: S(filter_string="datasets.digest = 'abc123'"))
+step('search dataset context', lambda: S(filter_string="datasets.context = 'eval'"))
+step('search dataset in', lambda: S(filter_string="datasets.name IN ('games', 'eval')"))
+step('search dataset like', lambda: S(filter_string="datasets.name LIKE 'ga%'"))
+step('search dataset !=', lambda: S(filter_string="datasets.name != 'games'"))
+step('search dataset bad key', lambda: S(filter_string="datasets.size = '1'"))
+step('search dataset bad op', lambda: S(filter_string="datasets.name > 'a'"))
 step('bad filter op', lambda: S(filter_string="params.lr > '1'"))
 step('bad filter key', lambda: S(filter_string="attributes.nope = 'x'"))
 step('bad filter or', lambda: S(filter_string="params.lr = '1' or params.lr = '2'"))

@@ -20,7 +20,7 @@ import (
 // not millions, and one code path is easier to keep identical to MLflow's.
 
 type clause struct {
-	kind  string // metric, param, tag, attribute
+	kind  string // metric, param, tag, attribute, dataset
 	key   string
 	op    string // = != < <= > >= LIKE ILIKE IN NOT IN IS NULL IS NOT NULL
 	str   string
@@ -124,6 +124,7 @@ var (
 	attrAliases     = map[string]string{"created": "start_time", "Created": "start_time", "run name": "run_name", "Run name": "run_name", "Run Name": "run_name"}
 	expAttrs        = map[string]bool{"name": true, "experiment_id": true, "creation_time": true, "last_update_time": true}
 	expNumericAttrs = map[string]bool{"creation_time": true, "last_update_time": true}
+	datasetKeys     = map[string]bool{"name": true, "digest": true, "context": true}
 )
 
 func entity(ident string, forRuns bool) (kind, key string, err error) {
@@ -139,7 +140,13 @@ func entity(ident string, forRuns bool) (kind, key string, err error) {
 		case "attribute", "attributes", "attr", "run":
 			kind = "attribute"
 		case "dataset", "datasets":
-			return "", "", invalid("Searching by datasets is not supported by this tracking server.")
+			if !forRuns {
+				return "", "", invalid("Invalid attribute key '%s' specified. Valid keys are '%v'", ident, keys(expAttrs))
+			}
+			if !datasetKeys[rest] {
+				return "", "", invalid("Invalid dataset key '%s' specified. Valid keys are '%v'", rest, keys(datasetKeys))
+			}
+			return "dataset", rest, nil
 		default:
 			dotted = false
 		}
@@ -284,6 +291,8 @@ func checkOp(c clause, numeric, forRuns bool) error {
 	switch {
 	case c.kind == "metric" || numeric:
 		ok = map[string]bool{">": true, ">=": true, "!=": true, "=": true, "<": true, "<=": true}
+	case c.kind == "dataset":
+		ok = map[string]bool{"!=": true, "=": true, "LIKE": true, "ILIKE": true, "IN": true, "NOT IN": true}
 	case c.kind == "param" || c.kind == "tag":
 		ok = map[string]bool{"!=": true, "=": true, "LIKE": true, "ILIKE": true, "IS NULL": true, "IS NOT NULL": true}
 	default:
@@ -368,14 +377,24 @@ func compareStr(a string, c clause) bool {
 
 // view is what search sees of a run: its info, latest metrics, params and tags.
 type view struct {
-	run     *Run
-	metrics map[string]float64
-	params  map[string]string
-	tags    map[string]string
+	run      *Run
+	datasets []map[string]string // name, digest, context of each input
+	metrics  map[string]float64
+	params   map[string]string
+	tags     map[string]string
 }
 
 func newView(r *Run) view {
 	v := view{run: r, metrics: map[string]float64{}, params: map[string]string{}, tags: map[string]string{}}
+	for _, in := range r.Inputs.DatasetInputs {
+		d := map[string]string{"name": in.Dataset.Name, "digest": in.Dataset.Digest}
+		for _, t := range in.Tags {
+			if t.Key == datasetContextTag {
+				d["context"] = t.Value
+			}
+		}
+		v.datasets = append(v.datasets, d)
+	}
 	for _, m := range r.Data.Metrics {
 		v.metrics[m.Key] = float64(m.Value)
 	}
@@ -432,6 +451,14 @@ func (v view) matches(cs []clause) bool {
 				ok = has
 			default:
 				ok = has && compareStr(s, c)
+			}
+		case "dataset":
+			// Any of the run's inputs will do.
+			for _, d := range v.datasets {
+				if s, has := d[c.key]; has && compareStr(s, c) {
+					ok = true
+					break
+				}
 			}
 		case "attribute":
 			s, n, has := v.attr(c.key)

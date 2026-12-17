@@ -106,7 +106,8 @@
     "game": "trust",
     "mlflow.runName": "r1",
     "phase": "pilot"
-   }
+   },
+   "inputs": []
   }
  },
  {
@@ -125,7 +126,8 @@
    },
    "tags": {
     "mlflow.runName": "<generated>"
-   }
+   },
+   "inputs": []
   }
  },
  {
@@ -195,8 +197,69 @@
     "game": "ultimatum",
     "mlflow.runName": "r2",
     "t": "u"
-   }
+   },
+   "inputs": []
   }
+ },
+ {
+  "step": "log inputs",
+  "result": null
+ },
+ {
+  "step": "log inputs again",
+  "result": null
+ },
+ {
+  "step": "log inputs r2",
+  "result": null
+ },
+ {
+  "step": "inputs of r1",
+  "result": [
+   {
+    "name": "games",
+    "digest": "abc123",
+    "source_type": "http",
+    "source": "{\"url\": \"https://example.com/games.csv\"}",
+    "schema": null,
+    "profile": null,
+    "tags": {
+     "mlflow.data.context": "training",
+     "split": "train"
+    }
+   },
+   {
+    "name": "eval",
+    "digest": "ae3eeb0d",
+    "source_type": "http",
+    "source": "{\"url\": \"https://example.com/eval.csv\"}",
+    "schema": null,
+    "profile": null,
+    "tags": {
+     "mlflow.data.context": "eval"
+    }
+   }
+  ]
+ },
+ {
+  "step": "inputs of r2",
+  "result": [
+   {
+    "name": "eval",
+    "digest": "ae3eeb0d",
+    "source_type": "http",
+    "source": "{\"url\": \"https://example.com/eval.csv\"}",
+    "schema": null,
+    "profile": null,
+    "tags": {
+     "mlflow.data.context": "eval"
+    }
+   }
+  ]
+ },
+ {
+  "step": "log inputs bad",
+  "result": null
  },
  {
   "step": "search all",
@@ -346,6 +409,57 @@
    "r1:<run0>",
    "r2:<run2>"
   ]
+ },
+ {
+  "step": "search dataset name",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search dataset digest",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search dataset context",
+  "result": [
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search dataset in",
+  "result": [
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search dataset like",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search dataset !=",
+  "result": [
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search dataset bad key",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "search dataset bad op",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
  },
  {
   "step": "bad filter op",
