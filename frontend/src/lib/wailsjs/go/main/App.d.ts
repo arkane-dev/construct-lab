@@ -17,6 +17,8 @@ export function CloseProject():Promise<void>;
 
 export function CreateProject(arg1:string,arg2:string):Promise<main.Project>;
 
+export function DeletePath(arg1:string,arg2:string):Promise<void>;
+
 export function GetSettings():Promise<main.Settings>;
 
 export function InstallUpdate():Promise<void>;
@@ -24,6 +26,12 @@ export function InstallUpdate():Promise<void>;
 export function LastProject():Promise<main.Project>;
 
 export function LibraryRoot():Promise<string>;
+
+export function ListDir(arg1:string,arg2:string):Promise<Array<main.FileEntry>>;
+
+export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;
+
+export function NewFolder(arg1:string,arg2:string):Promise<main.FileEntry>;
 
 export function OpenProject(arg1:string):Promise<main.Project>;
 
@@ -35,7 +43,11 @@ export function PickFolder(arg1:string):Promise<string>;
 
 export function ProviderModels(arg1:string):Promise<Array<llm.Model>>;
 
+export function ReadText(arg1:string,arg2:string):Promise<main.FileText>;
+
 export function RecentProjects():Promise<Array<main.Project>>;
+
+export function RenamePath(arg1:string,arg2:string,arg3:string):Promise<main.FileEntry>;
 
 export function RestartForUpdate():Promise<void>;
 
@@ -50,3 +62,5 @@ export function SidecarHealth():Promise<string>;
 export function SidecarRestart():Promise<void>;
 
 export function SidecarStatus():Promise<main.SidecarStatus>;
+
+export function WriteText(arg1:string,arg2:string,arg3:string,arg4:number):Promise<main.FileText>;

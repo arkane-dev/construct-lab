@@ -32,6 +32,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
+		"@cyberpunk-apps/editor": "file:../../sharable_assets/editor",
 		"@cyberpunk-apps/markdown": "file:../../sharable_assets/markdown",
 		"@cyberpunk-apps/neondeck": "file:../../sharable_assets/neondeck",
 		"pdfjs-dist": "^6.5.438"

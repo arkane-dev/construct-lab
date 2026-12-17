@@ -57,9 +57,12 @@ jobs:
           go-version-file: research-companion/go.mod
           cache-dependency-path: research-companion/go.sum
 
-      - name: Build NEONDECK
-        working-directory: sharable_assets/neondeck
-        run: npm ci --no-audit --no-fund && npm run build
+      - name: Build NEONDECK, Markdown and the editor
+        working-directory: sharable_assets
+        run: |
+          for p in neondeck markdown editor; do
+            (cd $p && npm ci --no-audit --no-fund && npm run build)
+          done
 
       - name: Install the Wails CLI (same version as go.mod)
         working-directory: research-companion

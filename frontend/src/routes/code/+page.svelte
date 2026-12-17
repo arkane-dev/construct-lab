@@ -1,5 +1,230 @@
+<!-- Code: the project's files in a tree, open files in tabs, a CodeMirror editor.
+     Saves are refused if the file changed on disk since it was opened, so nothing is lost. -->
 <script lang="ts">
-	import Planned from '#lib/Planned.svelte';
+	import { SectionHeader, Button, Input, Tag, Dialog } from '@cyberpunk-apps/neondeck';
+	import { Editor, languageFor } from '@cyberpunk-apps/editor';
+	import FileTree from '#lib/FileTree.svelte';
+	import { backend, workspace, type FileEntry } from '#lib';
+	import { code, open, save, reload, close, renamed, find, isDirty, useProject } from '#lib/code.svelte.js';
+
+	const project = $derived(workspace.project);
+	$effect(() => { if (project) useProject(project.path); });
+
+	let selected = $state<FileEntry | null>(null);
+	let version = $state(0);
+	let status = $state('');
+	let error = $state('');
+	let confirmClose = $state('');
+
+	// The name dialog, for new files and folders and for renames.
+	let ask = $state<{ kind: 'file' | 'folder' | 'rename'; value: string } | null>(null);
+	let askOpen = $state(false);
+
+	const active = $derived(find(code.active));
+	// New items go in the selected folder, or beside the selected file.
+	const here = $derived(!selected ? 'code' : selected.dir ? selected.path : selected.path.split('/').slice(0, -1).join('/'));
+
+	async function run(f: () => Promise<unknown>, done = '') {
+		error = '';
+		try {
+			await f();
+			status = done;
+		} catch (e) {
+			error = String((e as Error)?.message ?? e);
+		}
+	}
+
+	function openFile(e: FileEntry) {
+		run(() => open(e.path));
+	}
+
+	async function saveActive() {
+		if (!active) return;
+		const path = active.path;
+		if (await save(path)) status = `Saved ${path}.`;
+	}
+
+	function startNew(kind: 'file' | 'folder') {
+		ask = { kind, value: here ? here + '/' : '' };
+		askOpen = true;
+	}
+	function startRename() {
+		if (!selected) return;
+		ask = { kind: 'rename', value: selected.path };
+		askOpen = true;
+	}
+
+	async function finishAsk() {
+		if (!ask || !project) return;
+		const a = ask;
+		const path = a.value.trim().replace(/^\/+/, '');
+		if (!path) return;
+		askOpen = false;
+		await run(async () => {
+			if (a.kind === 'file') {
+				const e = await backend.newFile(project.path, path);
+				selected = e;
+				await open(e.path);
+			} else if (a.kind === 'folder') {
+				selected = await backend.newFolder(project.path, path);
+			} else if (selected) {
+				const from = selected.path;
+				selected = await backend.renamePath(project.path, from, path);
+				renamed(from, path);
+			}
+			version++;
+		}, a.kind === 'rename' ? `Renamed to ${path}.` : `Made ${path}.`);
+	}
+
+	// Delete asks once: the first click arms it, the second deletes. Picking another item disarms it.
+	let armed = $state('');
+	$effect(() => { if (selected?.path !== armed) armed = ''; });
+
+	async function remove() {
+		if (!selected || !project) return;
+		const target = selected;
+		if (armed !== target.path) {
+			armed = target.path;
+			return;
+		}
+		armed = '';
+		await run(async () => {
+			await backend.deletePath(project.path, target.path);
+			close(target.path);
+			selected = null;
+			version++;
+		}, `Deleted ${target.path}.`);
+	}
+
+	function tryClose(path: string) {
+		const f = find(path);
+		if (f && isDirty(f) && confirmClose !== path) {
+			confirmClose = path;
+			return;
+		}
+		confirmClose = '';
+		close(path);
+	}
+
+	function keys(e: KeyboardEvent) {
+		// Ctrl/Cmd+S outside the editor (the editor handles its own).
+		if ((e.ctrlKey || e.metaKey) && e.key === 's' && !(e.target as HTMLElement)?.closest?.('.cm-editor')) {
+			e.preventDefault();
+			saveActive();
+		}
+	}
+
+	const name = (p: string) => p.split('/').pop() ?? p;
+	const lang = $derived(active ? languageFor(active.path).label : '');
+	const lines = $derived(active ? active.text.split('\n').length : 0);
 </script>
 
-<Planned zh="代码" title="Code" phase="Phase 4" items={['Edit code with a CodeMirror editor.', 'Terminals and Jupyter kernels in the project.', 'An AI agent pane: Claude Code, working in the same project.']} />
+<svelte:window onkeydown={keys} />
+
+<div class="content">
+	<SectionHeader index="01" zh="代码" title="Code" meta={project?.meta.name ?? 'no project open'} />
+	{#if !project}
+		<p class="nd-meta">Open a project to see its files.</p>
+	{:else}
+		<div class="layout">
+			<nav class="tree" aria-label="Project files">
+				<div class="tools">
+					<Button size="sm" variant="outline" onclick={() => startNew('file')}>New file</Button>
+					<Button size="sm" variant="outline" onclick={() => startNew('folder')}>New folder</Button>
+					<Button size="sm" variant="outline" onclick={startRename} disabled={!selected}>Rename</Button>
+					<Button size="sm" variant="danger" onclick={remove} disabled={!selected}>{armed && armed === selected?.path ? `Delete ${name(armed)}?` : 'Delete'}</Button>
+					<Button size="sm" variant="ghost" onclick={() => version++}>Refresh</Button>
+				</div>
+				<div class="scroll">
+					<FileTree root={project.path} dir="" selected={selected?.path ?? ''} {version} onselect={(e) => (selected = e)} onopen={openFile} />
+				</div>
+			</nav>
+
+			<section class="main" aria-label="Editor">
+				{#if code.files.length}
+					<ul class="tabs" aria-label="Open files">
+						{#each code.files as f (f.path)}
+							<li class="tab" class:on={f.path === code.active}>
+								<button aria-current={f.path === code.active ? 'true' : undefined} title={f.path} onclick={() => (code.active = f.path)}>
+									{name(f.path)}{#if isDirty(f)}<span class="dot" aria-label="unsaved">●</span>{/if}
+								</button>
+								<button class="x" aria-label={confirmClose === f.path ? `Close ${name(f.path)} without saving` : `Close ${name(f.path)}`} onclick={() => tryClose(f.path)}>
+									{confirmClose === f.path ? 'discard?' : '×'}
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+
+				{#if active}
+					{#if active.error}
+						<div class="banner" role="alert">
+							<span>{active.error}</span>
+							{#if active.conflict}
+								<Button size="sm" variant="outline" onclick={() => reload(active.path)}>Load theirs</Button>
+								<Button size="sm" variant="danger" onclick={() => save(active.path, true).then((ok) => ok && (status = `Saved ${active.path}.`))}>Keep mine</Button>
+							{/if}
+						</div>
+					{/if}
+					<div class="editor">
+						{#if active.binary}
+							<p class="nd-meta note">{active.path} isn't text ({active.size.toLocaleString()} bytes). Open it with another program.</p>
+						{:else if active.tooBig}
+							<p class="nd-meta note">{active.path} is {(active.size / 1048576).toFixed(1)} MB, too big to edit here.</p>
+						{:else}
+							{#key active.path}
+								<Editor bind:value={active.text} filename={active.path} label={active.path} onsave={saveActive} />
+							{/key}
+						{/if}
+					</div>
+					<div class="filebar">
+						<span class="nd-meta">{active.path}</span>
+						<span class="nd-meta">{lang} · {lines} lines</span>
+						{#if isDirty(active)}<Tag tone="warning">unsaved</Tag>{:else}<Tag tone="success">saved</Tag>{/if}
+						<Button size="sm" onclick={saveActive} disabled={!isDirty(active)}>Save</Button>
+					</div>
+				{:else}
+					<p class="nd-meta empty">Pick a file on the left. Ctrl+S saves.</p>
+				{/if}
+			</section>
+		</div>
+		<p class="nd-meta msg" role="status" aria-live="polite">{#if error}<span class="err">{error}</span>{:else}{status}{/if}</p>
+	{/if}
+</div>
+
+<Dialog bind:open={askOpen} title={ask?.kind === 'rename' ? 'Rename' : ask?.kind === 'folder' ? 'New folder' : 'New file'} size="sm">
+	{#if ask}
+		<form onsubmit={(e) => { e.preventDefault(); finishAsk(); }}>
+			<Input label="Path in the project" bind:value={ask.value} placeholder="code/train.py" />
+		</form>
+	{/if}
+	{#snippet footer()}
+		<Button variant="ghost" onclick={() => (askOpen = false)}>Cancel</Button>
+		<Button onclick={finishAsk}>{ask?.kind === 'rename' ? 'Rename' : 'Make'}</Button>
+	{/snippet}
+</Dialog>
+
+<style>
+	.content { padding: var(--nd-space-8) var(--nd-gutter) var(--nd-space-4); }
+	.layout { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: var(--nd-space-4); height: calc(100vh - 15rem); min-height: 22rem; }
+	.tree { display: flex; flex-direction: column; border: 1px solid var(--nd-line); min-height: 0; }
+	.tools { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); padding: var(--nd-space-3); border-bottom: 1px solid var(--nd-line); }
+	.scroll { overflow: auto; flex: 1; padding: var(--nd-space-2) 0; }
+	.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+	.tabs { display: flex; overflow-x: auto; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--nd-line); }
+	.tab { display: flex; align-items: center; border-right: 1px solid var(--nd-line); border-top: 2px solid transparent; }
+	.tab.on { border-top-color: var(--nd-accent); }
+	.tab button { background: none; border: 0; color: var(--nd-text-dim); cursor: pointer; font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); min-height: 28px; padding: 0 var(--nd-space-3); white-space: nowrap; }
+	.tab.on button { color: var(--nd-text); }
+	.tab button:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: -2px; }
+	.tab .x { padding: 0 var(--nd-space-2); min-width: 24px; }
+	.dot { color: var(--nd-warning, #f6bd6a); margin-left: 0.4rem; }
+	.editor { flex: 1; min-height: 0; }
+	.note { padding: var(--nd-space-5); border: 1px solid var(--nd-line); }
+	.banner { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3); border: 1px solid var(--nd-danger); margin: var(--nd-space-2) 0; }
+	.filebar { display: flex; flex-wrap: wrap; gap: var(--nd-space-4); align-items: center; padding: var(--nd-space-2) 0; }
+	.filebar :global(button) { margin-left: auto; }
+	.empty { padding: var(--nd-space-6); border: 1px dashed var(--nd-line-strong, var(--nd-line)); }
+	.msg { min-height: 1.5em; margin: var(--nd-space-2) 0 0; }
+	.err { color: var(--nd-danger); }
+</style>

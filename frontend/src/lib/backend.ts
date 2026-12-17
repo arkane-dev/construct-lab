@@ -2,6 +2,7 @@
 // In a plain browser (`npm run dev` without Wails) they fall back to stubs, so the UI can be
 // built and screenshot-tested without the desktop shell.
 import * as Go from './wailsjs/go/main/App';
+import { filesStub } from './files-stub';
 import * as Rt from './wailsjs/runtime/runtime';
 import type { llm, main } from './wailsjs/go/models';
 import { browserCall } from './library-stub';
@@ -10,6 +11,8 @@ export type AppInfo = main.AppInfo;
 export type Settings = main.Settings;
 export type UpdateInfo = main.UpdateInfo;
 export type Project = main.Project;
+export type FileEntry = main.FileEntry;
+export type FileText = main.FileText;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -147,6 +150,16 @@ export const backend = {
 	pickFiles: (title: string, label: string, pattern: string): Promise<string[]> =>
 		inWails ? Go.PickFiles(title, label, pattern).then((x) => x ?? []) : Promise.resolve([]),
 	saveText: (title: string, name: string, text: string): Promise<string> => (inWails ? Go.SaveText(title, name, text) : Promise.resolve('')),
+	// The open project's files, for the Code view. Paths are relative to the project folder.
+	listDir: (root: string, dir: string): Promise<FileEntry[]> => (inWails ? Go.ListDir(root, dir).then((x) => x ?? []) : filesStub.list(dir)),
+	readText: (root: string, path: string): Promise<FileText> => (inWails ? Go.ReadText(root, path) : filesStub.read(path)),
+	/** expectMod is the file's mod time when it was read. If it changed since, the save is refused. 0 overwrites. */
+	writeText: (root: string, path: string, text: string, expectMod: number): Promise<FileText> =>
+		inWails ? Go.WriteText(root, path, text, expectMod) : filesStub.write(path, text, expectMod),
+	newFile: (root: string, path: string): Promise<FileEntry> => (inWails ? Go.NewFile(root, path) : filesStub.newFile(path)),
+	newFolder: (root: string, path: string): Promise<FileEntry> => (inWails ? Go.NewFolder(root, path) : filesStub.newFolder(path)),
+	renamePath: (root: string, from: string, to: string): Promise<FileEntry> => (inWails ? Go.RenamePath(root, from, to) : filesStub.rename(from, to)),
+	deletePath: (root: string, path: string): Promise<void> => (inWails ? Go.DeletePath(root, path) : filesStub.remove(path)),
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
 	async call<T>(method: string, path: string, body?: unknown): Promise<T> {

@@ -119,6 +119,48 @@ export namespace main {
 	        this.cpus = source["cpus"];
 	    }
 	}
+	export class FileEntry {
+	    name: string;
+	    path: string;
+	    dir: boolean;
+	    size: number;
+	    mod: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.dir = source["dir"];
+	        this.size = source["size"];
+	        this.mod = source["mod"];
+	    }
+	}
+	export class FileText {
+	    path: string;
+	    text: string;
+	    mod: number;
+	    size: number;
+	    binary: boolean;
+	    tooBig: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileText(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.text = source["text"];
+	        this.mod = source["mod"];
+	        this.size = source["size"];
+	        this.binary = source["binary"];
+	        this.tooBig = source["tooBig"];
+	    }
+	}
 	export class ProjectMeta {
 	    id: string;
 	    name: string;

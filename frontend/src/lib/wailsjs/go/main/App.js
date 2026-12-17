@@ -30,6 +30,10 @@ export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
 
+export function DeletePath(arg1, arg2) {
+  return window['go']['main']['App']['DeletePath'](arg1, arg2);
+}
+
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
@@ -44,6 +48,18 @@ export function LastProject() {
 
 export function LibraryRoot() {
   return window['go']['main']['App']['LibraryRoot']();
+}
+
+export function ListDir(arg1, arg2) {
+  return window['go']['main']['App']['ListDir'](arg1, arg2);
+}
+
+export function NewFile(arg1, arg2) {
+  return window['go']['main']['App']['NewFile'](arg1, arg2);
+}
+
+export function NewFolder(arg1, arg2) {
+  return window['go']['main']['App']['NewFolder'](arg1, arg2);
 }
 
 export function OpenProject(arg1) {
@@ -66,8 +82,16 @@ export function ProviderModels(arg1) {
   return window['go']['main']['App']['ProviderModels'](arg1);
 }
 
+export function ReadText(arg1, arg2) {
+  return window['go']['main']['App']['ReadText'](arg1, arg2);
+}
+
 export function RecentProjects() {
   return window['go']['main']['App']['RecentProjects']();
+}
+
+export function RenamePath(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RenamePath'](arg1, arg2, arg3);
 }
 
 export function RestartForUpdate() {
@@ -96,4 +120,8 @@ export function SidecarRestart() {
 
 export function SidecarStatus() {
   return window['go']['main']['App']['SidecarStatus']();
+}
+
+export function WriteText(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['WriteText'](arg1, arg2, arg3, arg4);
 }
