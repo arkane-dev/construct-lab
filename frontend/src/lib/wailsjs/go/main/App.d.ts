@@ -26,6 +26,14 @@ export function InstallUpdate():Promise<void>;
 
 export function LastProject():Promise<main.Project>;
 
+export function LaunchLog(arg1:string,arg2:string,arg3:number):Promise<main.LogChunk>;
+
+export function LaunchPackages(arg1:string,arg2:string):Promise<string>;
+
+export function LaunchScript(arg1:string,arg2:string,arg3:Array<string>):Promise<main.Launch>;
+
+export function Launches(arg1:string):Promise<Array<main.Launch>>;
+
 export function LibraryRoot():Promise<string>;
 
 export function ListDir(arg1:string,arg2:string):Promise<Array<main.FileEntry>>;
@@ -52,6 +60,8 @@ export function RecentProjects():Promise<Array<main.Project>>;
 
 export function RenamePath(arg1:string,arg2:string,arg3:string):Promise<main.FileEntry>;
 
+export function RerunLaunch(arg1:string,arg2:string):Promise<main.Launch>;
+
 export function RestartForUpdate():Promise<void>;
 
 export function RunArtifacts(arg1:string,arg2:string,arg3:string):Promise<Array<main.ArtifactEntry>>;
@@ -75,6 +85,8 @@ export function SidecarRestart():Promise<void>;
 export function SidecarStatus():Promise<main.SidecarStatus>;
 
 export function StatPaths(arg1:string,arg2:Array<string>):Promise<Array<main.FileEntry>>;
+
+export function StopLaunch(arg1:string):Promise<void>;
 
 export function TermClose(arg1:string):Promise<void>;
 

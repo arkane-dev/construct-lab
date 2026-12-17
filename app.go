@@ -46,7 +46,8 @@ func (a *App) startup(ctx context.Context) {
 // shutdown runs when the window closes: the service stops with the app.
 func (a *App) shutdown(ctx context.Context) {
 	a.terms.closeAll()
-	a.tracking.stop()
+	a.stopLaunches()
+	a.tracking.stopAll()
 	a.sidecar.Stop()
 }
 

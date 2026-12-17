@@ -4,14 +4,17 @@
 	import { SectionHeader, Panel, Button, Input, Select, Tag } from '@cyberpunk-apps/neondeck';
 	import { onMount } from 'svelte';
 	import MetricChart, { type Series } from '#lib/MetricChart.svelte';
+	import LaunchesPanel from '#lib/LaunchesPanel.svelte';
 	import { backend, workspace, inWails, type ExperimentSummary, type Run, type ArtifactEntry } from '#lib';
-	import { fmt, num, duration, started, metricMap, paramMap, userTags, keysOf, orderClause, statusTone, SERIES } from '#lib/runs.js';
+	import { fmt, num, duration, started, metricMap, paramMap, userTags, keysOf, orderClause, statusTone, SERIES, FOCUS_LAUNCH } from '#lib/runs.js';
 
 	const project = $derived(workspace.project);
 	const root = $derived(project?.path ?? '');
 
 	let experiments = $state<ExperimentSummary[]>([]);
+	const ALL = '*'; // every experiment
 	let exp = $state('');
+	let poke = $state(0);
 	let runs = $state<Run[]>([]);
 	let filter = $state('');
 	let applied = $state('');
@@ -33,7 +36,7 @@
 		if (!root) return;
 		experiments = await backend.runExperiments(root);
 		// Start on the experiment with the most recent activity that has runs.
-		if (!experiments.some((e) => e.experiment_id === exp)) {
+		if (exp !== ALL && !experiments.some((e) => e.experiment_id === exp)) {
 			const withRuns = experiments.filter((e) => e.runs > 0).sort((a, b) => b.last_update_time - a.last_update_time);
 			exp = (withRuns[0] ?? experiments[0])?.experiment_id ?? '';
 		}
@@ -42,7 +45,8 @@
 	async function loadRuns() {
 		if (!root || !exp) return;
 		try {
-			runs = await backend.searchRuns(root, [exp], applied, [orderClause(sort.kind, sort.key, sort.desc)]);
+			const ids = exp === ALL ? experiments.map((e) => e.experiment_id) : [exp];
+			runs = await backend.searchRuns(root, ids, applied, [orderClause(sort.kind, sort.key, sort.desc)]);
 			error = '';
 		} catch (e) {
 			error = String((e as Error)?.message ?? e);
@@ -75,6 +79,26 @@
 		detail = null;
 		loadRuns();
 	}
+
+	// A launch's runs, wherever they went.
+	function showLaunch(id: string) {
+		exp = ALL;
+		filter = `tags.\`rc.launch\` = '${id}'`;
+		picked = [];
+		detail = null;
+		apply();
+	}
+
+	async function rerun(launch: string) {
+		try {
+			const l = await backend.rerunLaunch(root, launch);
+			sessionStorage.setItem(FOCUS_LAUNCH, l.id);
+			poke++;
+		} catch (e) {
+			error = String((e as Error)?.message ?? e);
+		}
+	}
+	const launchOf = (r: Run) => r.data.tags?.find((t) => t.key === 'rc.launch')?.value ?? '';
 
 	function apply(e?: Event) {
 		e?.preventDefault();
@@ -172,6 +196,11 @@ with mlflow.start_run(run_name="first"):
 			<nav class="exps" aria-label="Experiments">
 				<span class="nd-label">Experiments</span>
 				<ul>
+					<li>
+						<button type="button" class:on={exp === ALL} aria-current={exp === ALL ? 'true' : undefined} onclick={() => choose(ALL)}>
+							<span>All experiments</span><span class="nd-meta">{experiments.reduce((n, e) => n + e.runs, 0)}</span>
+						</button>
+					</li>
 					{#each experiments as e (e.experiment_id)}
 						<li>
 							<button type="button" class:on={e.experiment_id === exp} aria-current={e.experiment_id === exp ? 'true' : undefined} onclick={() => choose(e.experiment_id)}>
@@ -184,6 +213,7 @@ with mlflow.start_run(run_name="first"):
 			</nav>
 
 			<div class="main">
+				<LaunchesPanel {root} {poke} onruns={showLaunch} />
 				<form class="filter" onsubmit={apply}>
 					<Input label="Filter" bind:value={filter} hint={"MLflow syntax, such as metrics.loss < 0.5 and params.lr = '0.01'"} error={error && applied ? error : ''} />
 					<Button type="submit" variant="outline">Apply</Button>
@@ -199,6 +229,7 @@ with mlflow.start_run(run_name="first"):
 							<p>Log runs with the normal mlflow API, from a terminal or a kernel in this project:</p>
 							<pre class="snippet">{example}</pre>
 							<p class="nd-meta">Install it in the project first: <code>%pip install mlflow-skinny</code> in a kernel, or <code>uv pip install mlflow-skinny</code> in a terminal.</p>
+							<p class="nd-meta">Use Launch in the Code view to record the command, a copy of the code and the packages with each run, so you can run it again later.</p>
 						{/if}
 					</Panel>
 				{:else}
@@ -253,6 +284,10 @@ with mlflow.start_run(run_name="first"):
 					{#if detailRun}
 						{@const r = detailRun}
 						<Panel title={r.info.run_name || r.info.run_id} index="03" meta={r.info.run_id}>
+							{#if launchOf(r)}
+								<p class="from">From launch <code>{launchOf(r)}</code>: <code>{r.data.tags?.find((t) => t.key === 'mlflow.source.name')?.value}</code>
+									<Button size="sm" variant="outline" onclick={() => rerun(launchOf(r))}>Run again</Button></p>
+							{/if}
 							<div class="detail">
 								<section aria-label="Parameters">
 									<span class="nd-label">Params</span>
@@ -323,6 +358,7 @@ with mlflow.start_run(run_name="first"):
 	.pick input { width: 1.1rem; height: 1.1rem; vertical-align: middle; accent-color: var(--nd-series-2); }
 	.key { display: inline-block; width: 0.7rem; height: 0.25rem; border-radius: 2px; margin-left: 0.3rem; vertical-align: middle; }
 	.name, .link { background: none; border: 0; color: var(--nd-text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0; }
+	.from { display: flex; align-items: center; gap: var(--nd-space-3); flex-wrap: wrap; margin: 0 0 var(--nd-space-4); }
 	.metricpick { max-width: 18rem; margin-bottom: var(--nd-space-3); }
 	.detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--nd-space-6); }
 	dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: var(--nd-space-2) 0 0; font-size: 0.9rem; }

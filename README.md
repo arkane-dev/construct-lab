@@ -39,6 +39,7 @@ The dev server proxies the service and Ollama, and holds the token. See `vite.co
 | `workspace.go`, `terminal.go` | the Code view's file access (inside the project only) and its terminals |
 | `tracking/` | the MLflow-compatible tracking server (REST API 2.0, SQLite) and its conformance suite |
 | `runs.go` | one tracking server per open project, and the Runs view's reads |
+| `launcher.go` | launches: a script run as its own program, recorded (command, copy of `code/`, packages, output) so it can run again |
 | `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels |
 
 ## Release

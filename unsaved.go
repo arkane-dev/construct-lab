@@ -18,7 +18,23 @@ func (a *App) SetUnsaved(paths []string) {
 }
 
 // closeQuestion is the question to ask before closing, or "" if nothing would be lost.
-func closeQuestion(paths []string) string {
+// running is the number of launches still running: quitting stops them.
+func closeQuestion(paths []string, running int) string {
+	q := fileQuestion(paths)
+	if running == 0 {
+		return q
+	}
+	lead := "A launch is still running. Quitting stops it."
+	if running > 1 {
+		lead = fmt.Sprintf("%d launches are still running. Quitting stops them.", running)
+	}
+	if q == "" {
+		return lead + " Quit anyway?"
+	}
+	return lead + "\n\n" + q
+}
+
+func fileQuestion(paths []string) string {
 	switch {
 	case len(paths) == 0:
 		return ""
@@ -34,13 +50,14 @@ func closeQuestion(paths []string) string {
 // beforeClose runs when the window is about to close. Returning true keeps it open.
 func (a *App) beforeClose(ctx context.Context) bool {
 	a.mu.Lock()
-	q := closeQuestion(a.unsaved)
+	paths := a.unsaved
 	a.mu.Unlock()
+	q := closeQuestion(paths, a.tracking.reg.count())
 	if q == "" {
 		return false
 	}
 	answer, err := wruntime.MessageDialog(ctx, wruntime.MessageDialogOptions{
-		Type: wruntime.QuestionDialog, Title: "Unsaved changes", Message: q,
+		Type: wruntime.QuestionDialog, Title: "Quit?", Message: q,
 	})
 	if err != nil {
 		return false // no dialog: don't trap the user in the app

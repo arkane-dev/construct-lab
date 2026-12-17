@@ -21,6 +21,18 @@ type Server struct {
 	// Token, if set, must come as "Authorization: Bearer <token>". The mlflow client sends
 	// MLFLOW_TRACKING_TOKEN that way.
 	Token string
+	// Launches, if set, knows the tokens of programs the app started. Their runs get the
+	// launch's tags, so every run links back to the command, code and environment behind it.
+	Launches Launches
+}
+
+// Launches maps a launch's token to the tags its runs get. ok is false for unknown tokens.
+type Launches interface {
+	LaunchTags(token string) (tags []Tag, ok bool)
+}
+
+func bearer(r *http.Request) string {
+	return strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 }
 
 const (
@@ -32,7 +44,11 @@ const (
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.Token != "" {
 		want := "Bearer " + s.Token
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte(want)) != 1 {
+		ok := subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte(want)) == 1
+		if !ok && s.Launches != nil {
+			_, ok = s.Launches.LaunchTags(bearer(r))
+		}
+		if !ok {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			writeError(w, &Error{"UNAUTHENTICATED", "A valid MLFLOW_TRACKING_TOKEN is needed."}, http.StatusUnauthorized)
 			return
@@ -315,6 +331,23 @@ func (s *Server) createRun(q *request) (any, error) {
 	start, _, err := q.int("start_time")
 	if err != nil {
 		return nil, err
+	}
+	if s.Launches != nil {
+		// The launch's tags win: the client would name the copy of the script it ran,
+		// not the project file.
+		if extra, ok := s.Launches.LaunchTags(bearer(q.r)); ok {
+			ours := map[string]bool{}
+			for _, t := range extra {
+				ours[t.Key] = true
+			}
+			kept := extra
+			for _, t := range tags {
+				if !ours[t.Key] {
+					kept = append(kept, t)
+				}
+			}
+			tags = kept
+		}
 	}
 	run, err := s.Store.CreateRun(q.str("experiment_id"), q.str("user_id"), q.str("run_name"), start, tags)
 	return map[string]any{"run": run}, err

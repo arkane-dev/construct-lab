@@ -31,6 +31,9 @@ type trackingServer struct {
 type trackers struct {
 	mu  sync.Mutex
 	cur *trackingServer
+	// Servers of other projects whose launches still run. They stop when the last one ends.
+	old []*trackingServer
+	reg launches // the programs the app started, across projects
 }
 
 // TrackingInfo is how code reaches the open project's tracking server.
@@ -51,6 +54,13 @@ func (t *trackers) get(root string) (*trackingServer, error) {
 		return t.cur, nil
 	}
 	t.stopLocked()
+	for i, o := range t.old {
+		if o.root == p.Path {
+			t.old = append(t.old[:i], t.old[i+1:]...)
+			t.cur = o
+			return o, nil
+		}
+	}
 	dir := filepath.Join(p.Path, "runs")
 	if err := os.MkdirAll(filepath.Join(dir, "artifacts"), 0o755); err != nil {
 		return nil, err
@@ -66,7 +76,7 @@ func (t *trackers) get(root string) (*trackingServer, error) {
 	}
 	ts := &trackingServer{root: p.Path, store: store, url: "http://" + ln.Addr().String(), token: newToken()}
 	ts.srv = &http.Server{
-		Handler:           &tracking.Server{Store: store, Artifacts: filepath.Join(dir, "artifacts"), Token: ts.token},
+		Handler:           &tracking.Server{Store: store, Artifacts: filepath.Join(dir, "artifacts"), Token: ts.token, Launches: t.launchTags()},
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
@@ -78,21 +88,62 @@ func (t *trackers) get(root string) (*trackingServer, error) {
 	return ts, nil
 }
 
+func (t *trackers) launchTags() tracking.Launches { return &t.reg }
+
+// stopLocked stops the current server, or keeps it for its running launches.
 func (t *trackers) stopLocked() {
 	if t.cur == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	t.cur.srv.Shutdown(ctx)
-	t.cur.store.Close()
+	if t.reg.busy(t.cur.root) {
+		t.old = append(t.old, t.cur)
+	} else {
+		t.cur.shutdown()
+	}
 	t.cur = nil
 }
 
+func (ts *trackingServer) shutdown() {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	ts.srv.Shutdown(ctx)
+	ts.store.Close()
+}
+
+// release stops kept servers whose launches have all ended.
+func (t *trackers) release() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	keep := t.old[:0]
+	for _, o := range t.old {
+		if t.reg.busy(o.root) {
+			keep = append(keep, o)
+		} else {
+			o.shutdown()
+		}
+	}
+	t.old = keep
+}
+
+// stop stops the current server: the project closed. Kept servers carry on.
 func (t *trackers) stop() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.stopLocked()
+}
+
+// stopAll stops every server: the app is quitting.
+func (t *trackers) stopAll() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.cur != nil {
+		t.cur.shutdown()
+		t.cur = nil
+	}
+	for _, o := range t.old {
+		o.shutdown()
+	}
+	t.old = nil
 }
 
 // env is what a program needs to log runs to the project.

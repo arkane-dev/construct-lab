@@ -211,13 +211,14 @@ func (s *Sidecar) Start() {
 		s.mu.Lock()
 		s.cmd, s.stdin = nil, nil
 		wasReady := s.status.State == "ready"
+		starting := s.status.State == "starting"
 		s.mu.Unlock()
 		close(done)
 		msg := "the service stopped"
 		if err != nil {
 			msg = fmt.Sprintf("the service exited: %v", err)
 		}
-		if wasReady || s.status.State == "starting" {
+		if wasReady || starting {
 			s.fail(errors.New(msg))
 		}
 	}()

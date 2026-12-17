@@ -44,3 +44,40 @@ export const statusTone = (s: string) => (s === 'FINISHED' ? 'success' : s === '
 
 /** Series colours in the design language's fixed order. */
 export const SERIES = Array.from({ length: 8 }, (_, i) => `var(--nd-series-${i + 1})`);
+
+/** Splits a command line into arguments the way a shell would for plain cases: spaces separate,
+ *  quotes group, a backslash escapes the next character outside single quotes. */
+export function splitArgs(line: string): string[] {
+	const out: string[] = [];
+	let cur = '';
+	let has = false;
+	let quote: '"' | "'" | null = null;
+	for (let i = 0; i < line.length; i++) {
+		const c = line[i];
+		if (quote) {
+			if (c === quote) quote = null;
+			else if (c === '\\' && quote === '"' && i + 1 < line.length) cur += line[++i];
+			else cur += c;
+		} else if (c === '"' || c === "'") {
+			quote = c;
+			has = true;
+		} else if (c === '\\' && i + 1 < line.length) {
+			cur += line[++i];
+			has = true;
+		} else if (/\s/.test(c)) {
+			if (has || cur) out.push(cur);
+			cur = '';
+			has = false;
+		} else cur += c;
+	}
+	if (has || cur) out.push(cur);
+	return out;
+}
+
+/** Shows arguments so splitArgs reads them back the same. */
+export const joinArgs = (args: string[]) => args.map((a) => (a === '' || /[\s"'\\]/.test(a) ? `'${a.replace(/'/g, `'"'"'`)}'` : a)).join(' ');
+
+export const launchTone = (s: string) => (s === 'finished' ? 'success' : s === 'failed' ? 'danger' : s === 'running' ? 'info' : 'warning');
+
+/** The Code view asks the Runs view to open a launch it started. */
+export const FOCUS_LAUNCH = 'rc.focusLaunch';

@@ -46,6 +46,22 @@ export function LastProject() {
   return window['go']['main']['App']['LastProject']();
 }
 
+export function LaunchLog(arg1, arg2, arg3) {
+  return window['go']['main']['App']['LaunchLog'](arg1, arg2, arg3);
+}
+
+export function LaunchPackages(arg1, arg2) {
+  return window['go']['main']['App']['LaunchPackages'](arg1, arg2);
+}
+
+export function LaunchScript(arg1, arg2, arg3) {
+  return window['go']['main']['App']['LaunchScript'](arg1, arg2, arg3);
+}
+
+export function Launches(arg1) {
+  return window['go']['main']['App']['Launches'](arg1);
+}
+
 export function LibraryRoot() {
   return window['go']['main']['App']['LibraryRoot']();
 }
@@ -98,6 +114,10 @@ export function RenamePath(arg1, arg2, arg3) {
   return window['go']['main']['App']['RenamePath'](arg1, arg2, arg3);
 }
 
+export function RerunLaunch(arg1, arg2) {
+  return window['go']['main']['App']['RerunLaunch'](arg1, arg2);
+}
+
 export function RestartForUpdate() {
   return window['go']['main']['App']['RestartForUpdate']();
 }
@@ -144,6 +164,10 @@ export function SidecarStatus() {
 
 export function StatPaths(arg1, arg2) {
   return window['go']['main']['App']['StatPaths'](arg1, arg2);
+}
+
+export function StopLaunch(arg1) {
+  return window['go']['main']['App']['StopLaunch'](arg1);
 }
 
 export function TermClose(arg1) {

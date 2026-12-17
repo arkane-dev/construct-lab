@@ -20,6 +20,8 @@ export type ExperimentSummary = main.ExperimentSummary;
 export type ArtifactEntry = main.ArtifactEntry;
 export type Run = tracking.Run;
 export type Metric = tracking.Metric;
+export type Launch = main.Launch;
+export type LogChunk = main.LogChunk;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -190,6 +192,15 @@ export const backend = {
 		inWails ? Go.MetricHistory(root, runID, key) : Promise.resolve(stubHistory(runID, key)),
 	runArtifacts: (root: string, runID: string, dir: string): Promise<ArtifactEntry[]> =>
 		inWails ? Go.RunArtifacts(root, runID, dir) : Promise.resolve([]),
+	/** Run a project script as a recorded launch: its command, code, packages and output are kept. */
+	launchScript: (root: string, script: string, args: string[]): Promise<Launch> =>
+		inWails ? Go.LaunchScript(root, script, args) : needsApp(),
+	rerunLaunch: (root: string, id: string): Promise<Launch> => (inWails ? Go.RerunLaunch(root, id) : needsApp()),
+	stopLaunch: (id: string): Promise<void> => (inWails ? Go.StopLaunch(id) : Promise.resolve()),
+	launches: (root: string): Promise<Launch[]> => (inWails ? Go.Launches(root) : Promise.resolve([])),
+	launchLog: (root: string, id: string, offset: number): Promise<LogChunk> =>
+		inWails ? Go.LaunchLog(root, id, offset) : Promise.resolve({ text: '', offset, state: 'finished' }),
+	launchPackages: (root: string, id: string): Promise<string> => (inWails ? Go.LaunchPackages(root, id) : Promise.resolve('')),
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
 	async call<T>(method: string, path: string, body?: unknown): Promise<T> {

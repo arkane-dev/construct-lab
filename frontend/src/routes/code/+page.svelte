@@ -4,6 +4,7 @@
 	import { SectionHeader, Button, Input, Tag, Dialog } from '@cyberpunk-apps/neondeck';
 	import { Editor, languageFor } from '@cyberpunk-apps/editor';
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import FileTree from '#lib/FileTree.svelte';
 	import TerminalView from '#lib/TerminalView.svelte';
 	import OutputPanel from '#lib/OutputPanel.svelte';
@@ -11,6 +12,7 @@
 	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
 	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
 	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
+	import { splitArgs, FOCUS_LAUNCH } from '#lib/runs.js';
 	import { code, open, save, reload, close, renamed, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
 
 	const project = $derived(workspace.project);
@@ -46,6 +48,39 @@
 	// The name dialog, for new files and folders and for renames.
 	let ask = $state<{ kind: 'file' | 'folder' | 'rename'; value: string } | null>(null);
 	let askOpen = $state(false);
+
+	// Launch: run the file as a recorded program, with arguments. The Runs view shows it.
+	let launchFor = $state<{ path: string; args: string } | null>(null);
+	let launchOpen = $state(false);
+	let launchErr = $state('');
+	const argsKey = (p: string) => `rc.launchArgs.${project?.path}:${p}`;
+	function askLaunch() {
+		if (!active) return;
+		launchFor = { path: active.path, args: localStorage.getItem(argsKey(active.path)) ?? '' };
+		launchErr = '';
+		launchOpen = true;
+	}
+	async function doLaunch() {
+		if (!launchFor || !project) return;
+		const { path, args } = launchFor;
+		launchErr = '';
+		try {
+			const f = find(path);
+			// The launch runs what's on disk, so save first.
+			if (f && isDirty(f) && !(await save(path))) {
+				launchErr = 'The file changed on disk since you opened it. Save it from the editor first.';
+				return;
+			}
+			const l = await backend.launchScript(project.path, path, splitArgs(args));
+			localStorage.setItem(argsKey(path), args);
+			sessionStorage.setItem(FOCUS_LAUNCH, l.id);
+			launchOpen = false;
+			// goto, not location.hash: the hash router reloads the page on a bare hash change.
+			await goto('#/runs');
+		} catch (e) {
+			launchErr = String((e as Error)?.message ?? e);
+		}
+	}
 
 	const active = $derived(find(code.active));
 	// New items go in the selected folder, or beside the selected file.
@@ -242,6 +277,9 @@
 						{#if runnable}
 							<Button size="sm" variant="outline" onclick={() => runAt(false)} disabled={busy(active.path)} title="Ctrl+Enter: the selection or the # %% cell at the cursor">Run cell</Button>
 							<Button size="sm" variant="outline" onclick={() => runAt(true)} disabled={busy(active.path)} title="Ctrl+Shift+Enter">Run file</Button>
+							{#if active.path.endsWith('.py') && desktop}
+								<Button size="sm" variant="outline" onclick={askLaunch} title="Run as its own program, recorded with its runs">Launch…</Button>
+							{/if}
 							<Button size="sm" variant="ghost" onclick={() => (outputShown[active.path] = !showOutput)} aria-expanded={showOutput}>{showOutput ? 'Hide' : 'Show'} output</Button>
 						{/if}
 						<Button size="sm" onclick={saveActive} disabled={!isDirty(active)}>Save</Button>
@@ -293,6 +331,19 @@
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (askOpen = false)}>Cancel</Button>
 		<Button onclick={finishAsk}>{ask?.kind === 'rename' ? 'Rename' : 'Make'}</Button>
+	{/snippet}
+</Dialog>
+
+<Dialog bind:open={launchOpen} title="Launch" size="sm">
+	{#if launchFor}
+		<form onsubmit={(e) => { e.preventDefault(); doLaunch(); }}>
+			<p class="nd-meta">Runs <code>{launchFor.path}</code> as its own program in the project's <code>.venv</code>. mlflow runs it makes are kept with the command, a copy of <code>code/</code> and the package list, so you can run it again later.</p>
+			<Input label="Arguments" bind:value={launchFor.args} placeholder="--seed 1 --rounds 20" error={launchErr} />
+		</form>
+	{/if}
+	{#snippet footer()}
+		<Button variant="ghost" onclick={() => (launchOpen = false)}>Cancel</Button>
+		<Button onclick={doLaunch}>Launch</Button>
 	{/snippet}
 </Dialog>
 

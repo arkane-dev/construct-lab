@@ -221,6 +221,60 @@ export namespace main {
 	        this.tooBig = source["tooBig"];
 	    }
 	}
+	export class Launch {
+	    id: string;
+	    script: string;
+	    args: string[];
+	    dir: string;
+	    from: string;
+	    python: string;
+	    commit?: string;
+	    dirty: boolean;
+	    started: number;
+	    ended: number;
+	    state: string;
+	    exitCode: number;
+	    note?: string;
+	    runs: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Launch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.script = source["script"];
+	        this.args = source["args"];
+	        this.dir = source["dir"];
+	        this.from = source["from"];
+	        this.python = source["python"];
+	        this.commit = source["commit"];
+	        this.dirty = source["dirty"];
+	        this.started = source["started"];
+	        this.ended = source["ended"];
+	        this.state = source["state"];
+	        this.exitCode = source["exitCode"];
+	        this.note = source["note"];
+	        this.runs = source["runs"];
+	    }
+	}
+	export class LogChunk {
+	    text: string;
+	    offset: number;
+	    state: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LogChunk(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.offset = source["offset"];
+	        this.state = source["state"];
+	    }
+	}
 	export class ProjectMeta {
 	    id: string;
 	    name: string;
