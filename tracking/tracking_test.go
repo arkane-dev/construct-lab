@@ -319,3 +319,45 @@ func TestDatasetInputs(t *testing.T) {
 		t.Fatalf("json: %s", j)
 	}
 }
+
+func TestLoggedModelRoutes(t *testing.T) {
+	srv, st := newServer(t)
+	r, _ := st.CreateRun("0", "u", "a", 0, nil)
+	code, out := call(t, srv, "POST", "/api/2.0/mlflow/logged-models", map[string]any{"experiment_id": "0", "name": "m", "source_run_id": r.Info.RunID})
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	info := out["model"].(map[string]any)["info"].(map[string]any)
+	id := info["model_id"].(string)
+	if !strings.HasPrefix(id, "m-") || info["artifact_uri"] != "mlflow-artifacts:/0/models/"+id+"/artifacts" || info["status"] != "LOGGED_MODEL_PENDING" {
+		t.Fatalf("model: %v", info)
+	}
+	// Files under the model's artifact folder list through the model route.
+	dir := filepath.Join(srv.Config.Handler.(*Server).Artifacts, "0", "models", id, "artifacts")
+	os.MkdirAll(filepath.Join(dir, "sub"), 0o755)
+	os.WriteFile(filepath.Join(dir, "MLmodel"), []byte("flavors: {}\n"), 0o644)
+	_, out = call(t, srv, "GET", "/api/2.0/mlflow/logged-models/"+id+"/artifacts/directories", nil)
+	files := out["files"].([]any)
+	if len(files) != 2 || out["root_uri"] != info["artifact_uri"] {
+		t.Fatalf("list: %v", out)
+	}
+	_, out = call(t, srv, "GET", "/api/2.0/mlflow/logged-models/"+id+"/artifacts/directories?artifact_directory_path=../../..", nil)
+	if out["error_code"] == nil {
+		t.Fatalf("listing outside the artifacts is refused: %v", out)
+	}
+	if code, _ := call(t, srv, "PATCH", "/api/2.0/mlflow/logged-models/"+id, map[string]any{"status": "LOGGED_MODEL_READY"}); code != 200 {
+		t.Fatalf("finalize: %d", code)
+	}
+	if code, out := call(t, srv, "PATCH", "/api/2.0/mlflow/logged-models/"+id, map[string]any{"status": "DONE"}); code != 400 {
+		t.Fatalf("bad status: %d %v", code, out)
+	}
+	if code, _ := call(t, srv, "PUT", "/api/2.0/mlflow/logged-models/"+id, nil); code != 404 {
+		t.Fatalf("a wrong method is not found: %d", code)
+	}
+	// Metrics logged with model_id land on the model too.
+	st.LogBatch(r.Info.RunID, []Metric{{Key: "acc", Value: 0.5, Timestamp: 1, ModelID: id}}, nil, nil)
+	m, _ := st.GetLoggedModel(id)
+	if len(m.Data.Metrics) != 1 || m.Data.Metrics[0].RunID != r.Info.RunID {
+		t.Fatalf("model metrics: %+v", m.Data.Metrics)
+	}
+}

@@ -596,6 +596,9 @@ export namespace tracking {
 	    timestamp: number;
 	    step: number;
 	    run_id?: string;
+	    model_id?: string;
+	    dataset_name?: string;
+	    dataset_digest?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Metric(source);
@@ -608,7 +611,171 @@ export namespace tracking {
 	        this.timestamp = source["timestamp"];
 	        this.step = source["step"];
 	        this.run_id = source["run_id"];
+	        this.model_id = source["model_id"];
+	        this.dataset_name = source["dataset_name"];
+	        this.dataset_digest = source["dataset_digest"];
 	    }
+	}
+	export class LoggedModelData {
+	    params?: Tag[];
+	    metrics?: Metric[];
+	
+	    static createFrom(source: any = {}) {
+	        return new LoggedModelData(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.params = this.convertValues(source["params"], Tag);
+	        this.metrics = this.convertValues(source["metrics"], Metric);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class LoggedModelInfo {
+	    model_id: string;
+	    experiment_id: string;
+	    name: string;
+	    creation_timestamp_ms: number;
+	    last_updated_timestamp_ms: number;
+	    artifact_uri: string;
+	    status: string;
+	    model_type?: string;
+	    source_run_id?: string;
+	    status_message?: string;
+	    tags?: Tag[];
+	
+	    static createFrom(source: any = {}) {
+	        return new LoggedModelInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model_id = source["model_id"];
+	        this.experiment_id = source["experiment_id"];
+	        this.name = source["name"];
+	        this.creation_timestamp_ms = source["creation_timestamp_ms"];
+	        this.last_updated_timestamp_ms = source["last_updated_timestamp_ms"];
+	        this.artifact_uri = source["artifact_uri"];
+	        this.status = source["status"];
+	        this.model_type = source["model_type"];
+	        this.source_run_id = source["source_run_id"];
+	        this.status_message = source["status_message"];
+	        this.tags = this.convertValues(source["tags"], Tag);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class LoggedModel {
+	    info: LoggedModelInfo;
+	    data: LoggedModelData;
+	
+	    static createFrom(source: any = {}) {
+	        return new LoggedModel(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.info = this.convertValues(source["info"], LoggedModelInfo);
+	        this.data = this.convertValues(source["data"], LoggedModelData);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	
+	export class ModelOutput {
+	    model_id: string;
+	    step: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ModelOutput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model_id = source["model_id"];
+	        this.step = source["step"];
+	    }
+	}
+	export class RunOutputs {
+	    model_outputs?: ModelOutput[];
+	
+	    static createFrom(source: any = {}) {
+	        return new RunOutputs(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model_outputs = this.convertValues(source["model_outputs"], ModelOutput);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class RunInputs {
 	    dataset_inputs?: DatasetInput[];
@@ -708,6 +875,7 @@ export namespace tracking {
 	    info: RunInfo;
 	    data: RunData;
 	    inputs: RunInputs;
+	    outputs: RunOutputs;
 	
 	    static createFrom(source: any = {}) {
 	        return new Run(source);
@@ -718,6 +886,7 @@ export namespace tracking {
 	        this.info = this.convertValues(source["info"], RunInfo);
 	        this.data = this.convertValues(source["data"], RunData);
 	        this.inputs = this.convertValues(source["inputs"], RunInputs);
+	        this.outputs = this.convertValues(source["outputs"], RunOutputs);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -738,6 +907,7 @@ export namespace tracking {
 		    return a;
 		}
 	}
+	
 	
 	
 	

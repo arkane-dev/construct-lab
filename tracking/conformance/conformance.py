@@ -156,6 +156,56 @@ step('inputs of r1', lambda: run_view(client.get_run(r1_id))['inputs'])
 step('inputs of r2', lambda: run_view(client.get_run(r2_id))['inputs'])
 step('log inputs bad', lambda: client.log_inputs(r1_id, datasets=[DatasetInput(MetaDataset(source=HTTPDatasetSource('x'), name='', digest='d')._to_mlflow_entity(), tags=[])]))
 
+# Logged models (MLflow 3): the client API that log_model and load_model use.
+from mlflow.entities import LoggedModelOutput, LoggedModelStatus  # noqa: E402
+
+
+def model_view(m):
+    return {'id': label(m.model_id, 'model'), 'name': m.name, 'experiment': label(m.experiment_id, 'exp'),
+            'status': str(m.status), 'model_type': m.model_type,
+            'source_run': label(m.source_run_id, 'run') if m.source_run_id else None,
+            'artifact_uri_tail': m.artifact_location.split('/', 3)[-1].replace(m.model_id, '<id>').replace(m.experiment_id, '<exp>'),
+            'params': dict(sorted((m.params or {}).items())),
+            'tags': {k: v for k, v in sorted((m.tags or {}).items()) if not k.startswith('mlflow.')},
+            'metrics': sorted((x.key, x.value, x.step, x.dataset_name) for x in (m.metrics or []))}
+
+
+m1 = client.create_logged_model(exp_a, name='policy', source_run_id=r1_id, params={'layers': '4'}, tags={'kind': 'agent'}, model_type='agent').model_id
+m2 = client.create_logged_model(exp_a, name='baseline').model_id
+step('model created', lambda: model_view(client.get_logged_model(m1)))
+step('model default status', lambda: str(client.get_logged_model(m2).status))
+step('finalize', lambda: str(client.finalize_logged_model(m1, LoggedModelStatus.READY).status))
+step('model tags', lambda: (client.set_logged_model_tags(m1, {'stage': 'pilot', 'kind': 'agent2'}), model_view(client.get_logged_model(m1))['tags'])[1])
+step('model delete tag', lambda: (client.delete_logged_model_tag(m1, 'stage'), model_view(client.get_logged_model(m1))['tags'])[1])
+step('model delete missing tag', lambda: client.delete_logged_model_tag(m1, 'never'))
+step('model params', lambda: (client.log_model_params(m1, {'heads': '8'}), model_view(client.get_logged_model(m1))['params'])[1])
+step('model metric', lambda: (client.log_metric(r1_id, 'reward', 0.75, step=3, model_id=m1, dataset_name='games', dataset_digest='abc123'),
+                              client.log_metric(r1_id, 'reward', 0.8, step=4, model_id=m1),
+                              model_view(client.get_logged_model(m1))['metrics'])[2])
+step('model metric on run', lambda: run_view(client.get_run(r1_id))['metrics'].get('reward'))
+step('run outputs', lambda: (client.log_outputs(r1_id, [LoggedModelOutput(m1, step=4)]),
+                             [(label(o.model_id, 'model'), o.step) for o in client.get_run(r1_id).outputs.model_outputs])[1])
+M = lambda **kw: [label(m.model_id, 'model') for m in client.search_logged_models([exp_a], **kw)]  # noqa: E731
+step('models all', lambda: M())
+step('models by name', lambda: M(filter_string="name = 'policy'"))
+step('models by metric', lambda: M(filter_string='metrics.reward > 0.5'))
+step('models by param', lambda: M(filter_string="params.layers = '4'"))
+step('models by status', lambda: M(filter_string="status = 'READY'"))
+step('models by source run', lambda: M(filter_string=f"source_run_id = '{r1_id}'"))
+step('models order name', lambda: M(order_by=[{'field_name': 'name', 'ascending': True}]))
+step('models order name desc', lambda: M(order_by=[{'field_name': 'name', 'ascending': False}]))
+step('models by status in', lambda: M(filter_string="status IN ('READY', 'PENDING')"))
+step('models bad status', lambda: M(filter_string="status = 'DONE'"))
+# A dataset with its digest. Without one, MLflow's server matches nothing over REST, though its
+# docs make the digest optional; we follow the docs, so that case isn't compared.
+step('models dataset filter', lambda: M(filter_string='metrics.reward > 0.7', datasets=[{'dataset_name': 'games', 'dataset_digest': 'abc123'}]))
+step('models dataset filter latest', lambda: M(filter_string='metrics.reward > 0.77'))
+# A bad key makes MLflow's server fail with INTERNAL_ERROR; ours says INVALID_PARAMETER_VALUE.
+step('models page', lambda: (lambda p: (len(p), bool(p.token)))(client.search_logged_models([exp_a], max_results=1)))
+step('model missing', lambda: client.get_logged_model('m-' + '0' * 32))
+step('model delete', lambda: (client.delete_logged_model(m2), M())[1])
+step('model deleted get', lambda: client.get_logged_model(m2))
+
 # Search
 S = lambda **kw: names(client.search_runs([exp_a], **kw))  # noqa: E731
 NAMED = "params.lr != '0.001'"  # every run but the one with a generated name

@@ -23,6 +23,7 @@ export type Metric = tracking.Metric;
 export type Launch = main.Launch;
 export type LogChunk = main.LogChunk;
 export type Drift = main.Drift;
+export type LoggedModel = tracking.LoggedModel;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -191,6 +192,8 @@ export const backend = {
 		inWails ? Go.SearchRuns(root, experimentIDs, filter, orderBy) : Promise.resolve(experimentIDs.includes('1') ? stubRuns : []),
 	metricHistory: (root: string, runID: string, key: string): Promise<Metric[]> =>
 		inWails ? Go.MetricHistory(root, runID, key) : Promise.resolve(stubHistory(runID, key)),
+	/** The logged models a run made (mlflow.<flavor>.log_model). */
+	runModels: (root: string, runID: string): Promise<LoggedModel[]> => (inWails ? Go.RunModels(root, runID) : Promise.resolve([])),
 	runArtifacts: (root: string, runID: string, dir: string): Promise<ArtifactEntry[]> =>
 		inWails ? Go.RunArtifacts(root, runID, dir) : Promise.resolve([]),
 	/** Run a project script as a recorded launch: its command, code, packages and output are kept. */

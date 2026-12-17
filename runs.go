@@ -302,3 +302,34 @@ func (a *App) artifactFile(runID, rel string) (string, bool) {
 	}
 	return full, true
 }
+
+// RunModels lists the logged models a run made: its outputs, and models naming it as their source.
+func (a *App) RunModels(root, runID string) ([]tracking.LoggedModel, error) {
+	ts, err := a.tracking.get(root)
+	if err != nil {
+		return nil, err
+	}
+	run, err := ts.store.GetRun(runID)
+	if err != nil {
+		return nil, err
+	}
+	out := []tracking.LoggedModel{}
+	seen := map[string]bool{}
+	for _, o := range run.Outputs.ModelOutputs {
+		if m, err := ts.store.GetLoggedModel(o.ModelID); err == nil && !seen[m.Info.ModelID] {
+			seen[m.Info.ModelID] = true
+			out = append(out, *m)
+		}
+	}
+	more, _, err := ts.store.SearchLoggedModels([]string{run.Info.ExperimentID}, "source_run_id = '"+runID+"'", nil, 1000, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range more {
+		if !seen[m.Info.ModelID] {
+			seen[m.Info.ModelID] = true
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}

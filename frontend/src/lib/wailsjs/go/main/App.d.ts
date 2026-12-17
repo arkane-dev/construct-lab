@@ -70,6 +70,8 @@ export function RunArtifacts(arg1:string,arg2:string,arg3:string):Promise<Array<
 
 export function RunExperiments(arg1:string):Promise<Array<main.ExperimentSummary>>;
 
+export function RunModels(arg1:string,arg2:string):Promise<Array<tracking.LoggedModel>>;
+
 export function SaveSettings(arg1:main.Settings):Promise<void>;
 
 export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;

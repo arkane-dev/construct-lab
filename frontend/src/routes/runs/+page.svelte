@@ -5,7 +5,7 @@
 	import { onMount } from 'svelte';
 	import MetricChart, { type Series } from '#lib/MetricChart.svelte';
 	import LaunchesPanel from '#lib/LaunchesPanel.svelte';
-	import { backend, workspace, inWails, type ExperimentSummary, type Run, type ArtifactEntry } from '#lib';
+	import { backend, workspace, inWails, type ExperimentSummary, type Run, type ArtifactEntry, type LoggedModel } from '#lib';
 	import { fmt, num, duration, started, metricMap, paramMap, userTags, keysOf, orderClause, statusTone, SERIES, FOCUS_LAUNCH } from '#lib/runs.js';
 
 	const project = $derived(workspace.project);
@@ -169,6 +169,27 @@
 		if (!id) return;
 		backend.runArtifacts(root, id, dir).then((a) => (artifacts = a)).catch(() => (artifacts = []));
 	});
+	// Logged models of the open run.
+	let models = $state<LoggedModel[]>([]);
+	$effect(() => {
+		const id = detail;
+		void runs; // follow the refresh
+		if (!id) {
+			models = [];
+			return;
+		}
+		backend.runModels(root, id).then((m) => (models = m)).catch(() => (models = []));
+	});
+	const modelStatus = (s: string) => s.replace('LOGGED_MODEL_', '').replace('UPLOAD_', '').toLowerCase();
+	function latestMetrics(m: LoggedModel): { key: string; value: number }[] {
+		const by = new Map<string, { key: string; value: number; step: number }>();
+		for (const x of m.data.metrics ?? []) {
+			const prev = by.get(x.key);
+			if (!prev || Number(x.step) >= prev.step) by.set(x.key, { key: x.key, value: num(x.value), step: Number(x.step) });
+		}
+		return [...by.values()];
+	}
+
 	function open(id: string) {
 		detail = detail === id ? null : id;
 		artDir = '';
@@ -311,6 +332,22 @@ with mlflow.start_run(run_name="first"):
 									<dl>{#each userTags(r) as t (t.key)}<dt>{t.key}</dt><dd>{t.value}</dd>{:else}<dd class="nd-meta">None.</dd>{/each}</dl>
 								</section>
 							</div>
+							{#if models.length}
+								<section class="inputs" aria-label="Logged models">
+									<span class="nd-label">Models</span>
+									<ul>
+										{#each models as m (m.info.model_id)}
+											<li>
+												<code>{m.info.name}</code>
+												<Tag tone={m.info.status === 'LOGGED_MODEL_READY' ? 'success' : m.info.status === 'LOGGED_MODEL_PENDING' ? 'info' : 'danger'}>{modelStatus(m.info.status)}</Tag>
+												{#if m.info.model_type}<span class="nd-meta">{m.info.model_type}</span>{/if}
+												{#each latestMetrics(m) as x (x.key)}<span class="nd-meta">{x.key} <b>{fmt(x.value)}</b></span>{/each}
+												<span class="src" title="Load it with mlflow.pyfunc.load_model, or the flavor's own load_model">models:/{m.info.model_id}</span>
+											</li>
+										{/each}
+									</ul>
+								</section>
+							{/if}
 							{#if r.inputs?.dataset_inputs?.length}
 								<section class="inputs" aria-label="Datasets">
 									<span class="nd-label">Datasets</span>

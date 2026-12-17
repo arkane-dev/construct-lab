@@ -134,6 +134,10 @@ export function RunExperiments(arg1) {
   return window['go']['main']['App']['RunExperiments'](arg1);
 }
 
+export function RunModels(arg1, arg2) {
+  return window['go']['main']['App']['RunModels'](arg1, arg2);
+}
+
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }

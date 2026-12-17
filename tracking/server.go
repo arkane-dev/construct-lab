@@ -97,7 +97,7 @@ type request struct {
 
 func readRequest(r *http.Request) (*request, error) {
 	q := &request{r: r, body: map[string]json.RawMessage{}}
-	if r.Method == http.MethodPost {
+	if r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete {
 		b, err := io.ReadAll(io.LimitReader(r.Body, 64<<20))
 		if err != nil {
 			return nil, err
@@ -208,12 +208,13 @@ var routes = map[string]route{
 	"runs/search":                    {"POST", (*Server).searchRuns},
 	"metrics/get-history":            {"GET", (*Server).metricHistory},
 	"runs/log-inputs":                {"POST", (*Server).logInputs},
-	// Logged models are out of scope. The client asks whether a listed artifact folder is one,
-	// and "none" is the true answer here.
-	"logged-models/search": {"POST", func(*Server, *request) (any, error) { return map[string]any{"models": []any{}}, nil }},
+	"runs/outputs":                   {"POST", (*Server).logOutputs},
 }
 
 func (s *Server) api(w http.ResponseWriter, r *http.Request, name string) {
+	if s.loggedModels(w, r, name) {
+		return
+	}
 	rt, ok := routes[name]
 	if !ok {
 		writeError(w, &Error{EndpointNotFound, "No API endpoint found for " + r.URL.Path}, http.StatusNotFound)
@@ -421,6 +422,7 @@ func (s *Server) logMetric(q *request) (any, error) {
 		return nil, err
 	}
 	m.Timestamp, m.Step = Int64(ts), Int64(step)
+	m.ModelID, m.DatasetName, m.DatasetDigest = q.str("model_id"), q.str("dataset_name"), q.str("dataset_digest")
 	return empty{}, s.Store.LogBatch(id, []Metric{m}, nil, nil)
 }
 
@@ -643,4 +645,16 @@ func (s *Server) logInputs(q *request) (any, error) {
 		return nil, err
 	}
 	return map[string]any{}, s.Store.LogInputs(id, inputs)
+}
+
+func (s *Server) logOutputs(q *request) (any, error) {
+	id, err := q.runID()
+	if err != nil {
+		return nil, err
+	}
+	var outs []ModelOutput
+	if err := q.decode("models", &outs); err != nil {
+		return nil, err
+	}
+	return empty{}, s.Store.LogOutputs(id, outs)
 }

@@ -87,7 +87,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + modelSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("tracking store %s: %w", path, err)
 	}
@@ -424,6 +424,9 @@ func (s *Store) GetRun(id string) (*Run, error) {
 	if run.Inputs.DatasetInputs, err = s.datasetInputs(id); err != nil {
 		return nil, err
 	}
+	if run.Outputs.ModelOutputs, err = s.runOutputs(id); err != nil {
+		return nil, err
+	}
 	if run.Data.Metrics, err = s.metricRows(`SELECT key, value, is_nan, timestamp, step FROM latest_metrics WHERE run_uuid = ? ORDER BY key`, id); err != nil {
 		return nil, err
 	}
@@ -609,6 +612,9 @@ func logMetric(tx *sql.Tx, id string, m Metric) error {
 		stored = nil
 	}
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO metrics VALUES (?, ?, ?, ?, ?, ?)`, id, m.Key, stored, nan, int64(m.Timestamp), int64(m.Step)); err != nil {
+		return err
+	}
+	if err := logModelMetric(tx, id, m, stored, nan); err != nil {
 		return err
 	}
 	// The latest value is the one with the highest (step, timestamp, value).

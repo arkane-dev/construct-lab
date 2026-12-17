@@ -262,6 +262,190 @@
   "result": null
  },
  {
+  "step": "model created",
+  "result": {
+   "id": "<model0>",
+   "name": "policy",
+   "experiment": "<exp2>",
+   "status": "PENDING",
+   "model_type": "agent",
+   "source_run": "<run0>",
+   "artifact_uri_tail": "<id>/artifacts",
+   "params": {
+    "layers": "4"
+   },
+   "tags": {
+    "kind": "agent"
+   },
+   "metrics": []
+  }
+ },
+ {
+  "step": "model default status",
+  "result": "PENDING"
+ },
+ {
+  "step": "finalize",
+  "result": "READY"
+ },
+ {
+  "step": "model tags",
+  "result": {
+   "kind": "agent2",
+   "stage": "pilot"
+  }
+ },
+ {
+  "step": "model delete tag",
+  "result": {
+   "kind": "agent2"
+  }
+ },
+ {
+  "step": "model delete missing tag",
+  "result": {
+   "error": "RESOURCE_DOES_NOT_EXIST"
+  }
+ },
+ {
+  "step": "model params",
+  "result": {
+   "heads": "8",
+   "layers": "4"
+  }
+ },
+ {
+  "step": "model metric",
+  "result": [
+   [
+    "reward",
+    0.75,
+    3,
+    "games"
+   ],
+   [
+    "reward",
+    0.8,
+    4,
+    null
+   ]
+  ]
+ },
+ {
+  "step": "model metric on run",
+  "result": 0.8
+ },
+ {
+  "step": "run outputs",
+  "result": [
+   [
+    "<model0>",
+    4
+   ]
+  ]
+ },
+ {
+  "step": "models all",
+  "result": [
+   "<model1>",
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models by name",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models by metric",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models by param",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models by status",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models by source run",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models order name",
+  "result": [
+   "<model1>",
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models order name desc",
+  "result": [
+   "<model0>",
+   "<model1>"
+  ]
+ },
+ {
+  "step": "models by status in",
+  "result": [
+   "<model1>",
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models bad status",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "models dataset filter",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models dataset filter latest",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "models page",
+  "result": [
+   1,
+   true
+  ]
+ },
+ {
+  "step": "model missing",
+  "result": {
+   "error": "RESOURCE_DOES_NOT_EXIST"
+  }
+ },
+ {
+  "step": "model delete",
+  "result": [
+   "<model0>"
+  ]
+ },
+ {
+  "step": "model deleted get",
+  "result": {
+   "error": "RESOURCE_DOES_NOT_EXIST"
+  }
+ },
+ {
   "step": "search all",
   "result": [
    "r3:<run3>",

@@ -85,6 +85,10 @@ type Metric struct {
 	Timestamp Int64  `json:"timestamp"`
 	Step      Int64  `json:"step"`
 	RunID     string `json:"run_id,omitempty"`
+	// Set when the metric was logged for a logged model, and for a dataset.
+	ModelID       string `json:"model_id,omitempty"`
+	DatasetName   string `json:"dataset_name,omitempty"`
+	DatasetDigest string `json:"dataset_digest,omitempty"`
 }
 
 type Experiment struct {
@@ -117,9 +121,10 @@ type RunData struct {
 }
 
 type Run struct {
-	Info   RunInfo   `json:"info"`
-	Data   RunData   `json:"data"`
-	Inputs RunInputs `json:"inputs"`
+	Info    RunInfo    `json:"info"`
+	Data    RunData    `json:"data"`
+	Inputs  RunInputs  `json:"inputs"`
+	Outputs RunOutputs `json:"outputs"`
 }
 
 // RunInputs are the datasets a run used, logged with mlflow.log_input.

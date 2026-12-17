@@ -87,6 +87,14 @@ func TestRunsViewMethods(t *testing.T) {
 	if _, err := a.SearchRuns(root, []string{eid}, "params.lr >", nil); err == nil {
 		t.Fatal("a bad filter is an error")
 	}
+	m, err := ts.store.CreateLoggedModel(eid, "policy", "", r.Info.RunID, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts.store.LogOutputs(r.Info.RunID, []tracking.ModelOutput{{ModelID: m.Info.ModelID}})
+	if ms, err := a.RunModels(root, r.Info.RunID); err != nil || len(ms) != 1 || ms[0].Info.Name != "policy" {
+		t.Fatalf("models: %v %v", ms, err)
+	}
 	hist, _ := a.MetricHistory(root, r.Info.RunID, "loss")
 	if len(hist) != 2 || hist[1].Value != 0.2 {
 		t.Fatalf("history %v", hist)

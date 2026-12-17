@@ -127,7 +127,16 @@ var (
 	datasetKeys     = map[string]bool{"name": true, "digest": true, "context": true}
 )
 
-func entity(ident string, forRuns bool) (kind, key string, err error) {
+type target int
+
+const (
+	targetExperiments target = iota
+	targetRuns
+	targetModels
+)
+
+func entity(ident string, t target) (kind, key string, err error) {
+	forRuns := t == targetRuns
 	prefix, rest, dotted := strings.Cut(ident, ".")
 	if dotted {
 		switch strings.ToLower(prefix) {
@@ -154,17 +163,14 @@ func entity(ident string, forRuns bool) (kind, key string, err error) {
 	if !dotted {
 		kind, rest = "attribute", ident
 	}
-	if kind == "metric" && !forRuns || kind == "param" && !forRuns {
+	if (kind == "metric" || kind == "param") && t == targetExperiments {
 		return "", "", invalid("Invalid attribute key '%s' specified. Valid keys are '%v'", ident, keys(expAttrs))
 	}
 	if kind == "attribute" {
 		if a, ok := attrAliases[rest]; ok && forRuns {
 			rest = a
 		}
-		valid := runAttrs
-		if !forRuns {
-			valid = expAttrs
-		}
+		valid := map[target]map[string]bool{targetRuns: runAttrs, targetExperiments: expAttrs, targetModels: modelAttrs}[t]
 		if !valid[rest] {
 			return "", "", invalid("Invalid attribute key '%s' specified. Valid keys are '%v'", rest, keys(valid))
 		}
@@ -184,6 +190,14 @@ func keys(m map[string]bool) []string {
 var andRe = regexp.MustCompile(`(?i)^and$`)
 
 func parseFilter(filter string, forRuns bool) ([]clause, error) {
+	if forRuns {
+		return parseFilterFor(filter, targetRuns)
+	}
+	return parseFilterFor(filter, targetExperiments)
+}
+
+func parseFilterFor(filter string, t target) ([]clause, error) {
+	forRuns := t == targetRuns
 	if strings.TrimSpace(filter) == "" {
 		return nil, nil
 	}
@@ -202,7 +216,7 @@ func parseFilter(filter string, forRuns bool) ([]clause, error) {
 		if i >= len(toks) || (toks[i].kind != "ident" && toks[i].kind != "quoted") {
 			return nil, invalid("Invalid filter '%s'. Expected an identifier.", filter)
 		}
-		kind, key, err := entity(toks[i].text, forRuns)
+		kind, key, err := entity(toks[i].text, t)
 		if err != nil {
 			return nil, err
 		}
@@ -237,7 +251,8 @@ func parseFilter(filter string, forRuns bool) ([]clause, error) {
 		default:
 			return nil, invalid("Invalid comparator '%s' in filter '%s'.", t.text, filter)
 		}
-		numeric := kind == "metric" || kind == "attribute" && (forRuns && runNumericAttrs[key] || !forRuns && expNumericAttrs[key])
+		numericAttrs := map[target]map[string]bool{targetRuns: runNumericAttrs, targetExperiments: expNumericAttrs, targetModels: modelNumericAttrs}[t]
+		numeric := kind == "metric" || kind == "attribute" && numericAttrs[key]
 		if err := checkOp(c, numeric, forRuns); err != nil {
 			return nil, err
 		}
@@ -297,7 +312,7 @@ func checkOp(c clause, numeric, forRuns bool) error {
 		ok = map[string]bool{"!=": true, "=": true, "LIKE": true, "ILIKE": true, "IS NULL": true, "IS NOT NULL": true}
 	default:
 		ok = map[string]bool{"!=": true, "=": true, "LIKE": true, "ILIKE": true}
-		if forRuns && c.key == "run_id" {
+		if forRuns && c.key == "run_id" || c.key == "status" {
 			ok["IN"], ok["NOT IN"] = true, true
 		}
 	}
@@ -377,7 +392,9 @@ func compareStr(a string, c clause) bool {
 
 // view is what search sees of a run: its info, latest metrics, params and tags.
 type view struct {
-	run      *Run
+	run      *Run // nil for a logged model, which uses strAttrs and numAttrs
+	strAttrs map[string]string
+	numAttrs map[string]float64
 	datasets []map[string]string // name, digest, context of each input
 	metrics  map[string]float64
 	params   map[string]string
@@ -408,6 +425,13 @@ func newView(r *Run) view {
 }
 
 func (v view) attr(key string) (string, float64, bool) {
+	if v.run == nil {
+		if n, ok := v.numAttrs[key]; ok {
+			return "", n, true
+		}
+		str, ok := v.strAttrs[key]
+		return str, 0, ok
+	}
 	i := v.run.Info
 	switch key {
 	case "run_id":
@@ -494,7 +518,11 @@ func parseOrder(list []string, forRuns bool) ([]order, error) {
 		if err != nil || len(toks) != 1 || (toks[0].kind != "ident" && toks[0].kind != "quoted") {
 			return nil, invalid("Invalid order_by clause '%s'. Could not be parsed.", s)
 		}
-		kind, key, err := entity(toks[0].text, forRuns)
+		t := targetExperiments
+		if forRuns {
+			t = targetRuns
+		}
+		kind, key, err := entity(toks[0].text, t)
 		if err != nil {
 			return nil, err
 		}
@@ -528,7 +556,11 @@ func (v view) key(o order) sortKey {
 		return sortKey{missing: !ok, str: s}
 	}
 	s, n, ok := v.attr(o.key)
-	return sortKey{missing: !ok, str: s, num: n, isNum: runNumericAttrs[o.key]}
+	isNum := runNumericAttrs[o.key]
+	if v.run == nil {
+		isNum = modelNumericAttrs[o.key]
+	}
+	return sortKey{missing: !ok, str: s, num: n, isNum: isNum}
 }
 
 // less says whether a sorts before b; equal reports a tie.
