@@ -36,6 +36,8 @@ The dev server proxies the service and Ollama, and holds the token. See `vite.co
 | `frontend/src/lib/wailsjs/` | generated bindings (`make bindings`), committed |
 | `frontend/src/lib/config.ts` | app name, brand, sidebar nav |
 | `frontend/src/routes/` | pages; hash router (`#/settings`) |
+| `workspace.go`, `terminal.go` | the Code view's file access (inside the project only) and its terminals |
+| `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels |
 
 ## Release
 0. Once per machine: `go run ./scripts/release-sign -keygen`. It writes the update signing key to
@@ -70,5 +72,5 @@ get past Gatekeeper: *System Settings → Privacy & Security → Open Anyway*, o
 - `main.go` sets a large max window size. Without it, Wails caps the window at the size of the
   monitor it opened on, and xfwm4 won't maximise on a monitor with a different shape.
 - The top bar is the title bar (`--wails-draggable: drag`). Buttons and links inside opt out.
-- NEONDECK is copied in (`install-links=true`). After changing it in `sharable_assets`, rebuild it there,
-  then run `cd frontend && npm run update:neondeck` here.
+- NEONDECK, Markdown and the editor are copied in from `sharable_assets` (`install-links=true`). After
+  changing one, build it there (`npm run build`), then run `cd frontend && npm run update:shared` here.
