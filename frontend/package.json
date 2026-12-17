@@ -33,6 +33,8 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
+		"@codemirror/lint": "^6.9.8",
+		"@codemirror/lsp-client": "^6.3.2",
 		"@cyberpunk-apps/editor": "file:../../sharable_assets/editor",
 		"@cyberpunk-apps/markdown": "file:../../sharable_assets/markdown",
 		"@cyberpunk-apps/neondeck": "file:../../sharable_assets/neondeck",

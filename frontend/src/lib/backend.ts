@@ -183,6 +183,13 @@ export const backend = {
 	termClose: (id: string): Promise<void> => (inWails ? Go.TermClose(id) : Promise.resolve()),
 	onTermData: (id: string, fn: (b64: string) => void): (() => void) => (inWails ? Rt.EventsOn('term:' + id, fn) : () => {}),
 	onTermExit: (id: string, fn: (code: number) => void): (() => void) => (inWails ? Rt.EventsOn('term:' + id + ':exit', fn) : () => {}),
+	/** The project's Python language server (basedpyright). One per project, started on first use. */
+	lspStart: (root: string): Promise<main.LspInfo> =>
+		inWails ? Go.LspStart(root) : Promise.reject(new Error('Python language support needs the desktop app.')),
+	lspSend: (id: string, msg: string): Promise<void> => (inWails ? Go.LspSend(id, msg) : Promise.resolve()),
+	lspStop: (id: string): Promise<void> => (inWails ? Go.LspStop(id) : Promise.resolve()),
+	onLsp: (id: string, fn: (msg: string) => void): (() => void) => (inWails ? Rt.EventsOn('lsp:' + id, fn) : () => {}),
+	onLspExit: (id: string, fn: () => void): (() => void) => (inWails ? Rt.EventsOn('lsp:' + id + ':exit', fn) : () => {}),
 	/** The project's MLflow-compatible tracking server: started on first use. */
 	trackingInfo: (root: string): Promise<TrackingInfo> =>
 		inWails ? Go.TrackingInfo(root) : Promise.resolve({ uri: '', token: '', store: '' }),

@@ -74,6 +74,18 @@ export function ListDir(arg1, arg2) {
   return window['go']['main']['App']['ListDir'](arg1, arg2);
 }
 
+export function LspSend(arg1, arg2) {
+  return window['go']['main']['App']['LspSend'](arg1, arg2);
+}
+
+export function LspStart(arg1) {
+  return window['go']['main']['App']['LspStart'](arg1);
+}
+
+export function LspStop(arg1) {
+  return window['go']['main']['App']['LspStop'](arg1);
+}
+
 export function MetricHistory(arg1, arg2, arg3) {
   return window['go']['main']['App']['MetricHistory'](arg1, arg2, arg3);
 }

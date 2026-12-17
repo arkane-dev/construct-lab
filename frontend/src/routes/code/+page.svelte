@@ -11,6 +11,9 @@
 	import NotebookView from '#lib/NotebookView.svelte';
 	import { blank as blankNotebook } from '#lib/notebook.js';
 	import type { EditorView } from '@codemirror/view';
+	import type { Extension } from '@codemirror/state';
+	import { lsp, problems, pythonSupport } from '#lib/lsp.svelte.js';
+	import { openLintPanel } from '@codemirror/lint';
 	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
 	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
 	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
@@ -40,6 +43,19 @@
 	});
 	const activeTerm = $derived(terms.sessions.find((t) => t.key === terms.active));
 	const desktop = 'go' in window;
+
+	// Completion, hover docs and diagnostics for Python files, from the project's language server.
+	const noExt: Extension = [];
+	let langExt = $state.raw<Extension>(noExt);
+	$effect(() => {
+		const path = active && !active.binary && !active.tooBig && /\.pyi?$/i.test(active.path) ? active.path : '';
+		const root = project?.path ?? '';
+		langExt = noExt;
+		if (!path || !root || !desktop) return;
+		let live = true;
+		pythonSupport(root, path).then((ext) => live && (langExt = ext));
+		return () => (live = false);
+	});
 
 	let selected = $state<FileEntry | null>(null);
 	let version = $state(0);
@@ -276,7 +292,7 @@
 								{#if notebook}
 									<NotebookView file={active} onsave={saveActive} />
 								{:else}
-									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} />
+									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} extensions={langExt} />
 								{/if}
 							{/key}
 						{/if}
@@ -284,6 +300,12 @@
 					<div class="filebar">
 						<span class="nd-meta fpath" title={active.path}>{active.path}</span>
 						<span class="nd-meta">{notebook ? `Notebook · ${cellCount} cells` : `${lang} · ${lines} lines`}</span>
+						{#if problems.path === active.path && langExt !== noExt && (problems.errors || problems.warnings)}
+							<Button size="sm" variant="ghost" onclick={() => editorView && openLintPanel(editorView)} title="Ctrl+Shift+M lists them, F8 goes to the next">
+								{[problems.errors && `${problems.errors} ${problems.errors === 1 ? 'error' : 'errors'}`, problems.warnings && `${problems.warnings} ${problems.warnings === 1 ? 'warning' : 'warnings'}`].filter(Boolean).join(', ')}
+							</Button>
+						{/if}
+						{#if /\.pyi?$/i.test(active.path) && lsp.message}<span class="nd-meta lspnote" role="status" title={lsp.message}>{lsp.state === 'starting' ? 'Starting checks…' : lsp.message}</span>{/if}
 						{#if isDirty(active)}<Tag tone="warning">unsaved</Tag>{:else}<Tag tone="success">saved</Tag>{/if}
 						<div class="acts">
 						{#if runnable}
@@ -386,6 +408,7 @@
 	.acts { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); justify-content: flex-end; margin-left: auto; }
 	.fpath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
 	.with-out .fpath { display: none; }
+	.lspnote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 24rem; }
 	.empty { padding: var(--nd-space-6); border: 1px dashed var(--nd-line-strong, var(--nd-line)); }
 	.msg { min-height: 1.5em; margin: var(--nd-space-2) 0 0; }
 	.err { color: var(--nd-danger); }

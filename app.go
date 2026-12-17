@@ -24,6 +24,7 @@ type App struct {
 	chats    chats
 	terms    terminals
 	tracking trackers
+	lsp      langServers
 
 	mu      sync.Mutex
 	update  UpdateInfo // the last check's result, which InstallUpdate installs
@@ -48,6 +49,7 @@ func (a *App) shutdown(ctx context.Context) {
 	a.terms.closeAll()
 	a.stopLaunches()
 	a.tracking.stopAll()
+	a.lsp.stopAll()
 	a.sidecar.Stop()
 }
 

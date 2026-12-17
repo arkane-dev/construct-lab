@@ -40,6 +40,12 @@ export function LibraryRoot():Promise<string>;
 
 export function ListDir(arg1:string,arg2:string):Promise<Array<main.FileEntry>>;
 
+export function LspSend(arg1:string,arg2:string):Promise<void>;
+
+export function LspStart(arg1:string):Promise<main.LspInfo>;
+
+export function LspStop(arg1:string):Promise<void>;
+
 export function MetricHistory(arg1:string,arg2:string,arg3:string):Promise<Array<tracking.Metric>>;
 
 export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;

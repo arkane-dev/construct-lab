@@ -337,6 +337,22 @@ export namespace main {
 	        this.state = source["state"];
 	    }
 	}
+	export class LspInfo {
+	    id: string;
+	    root: string;
+	    python: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LspInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.root = source["root"];
+	        this.python = source["python"];
+	    }
+	}
 	
 	export class ProjectMeta {
 	    id: string;
