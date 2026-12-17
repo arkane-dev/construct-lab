@@ -1,0 +1,46 @@
+// Helpers for the Runs view.
+import type { Run } from './backend';
+
+/** Metric values come from Go as numbers, or as "NaN", "Infinity" and "-Infinity". */
+export const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v));
+
+export function fmt(v: number): string {
+	if (!Number.isFinite(v)) return String(v);
+	const a = Math.abs(v);
+	return a !== 0 && (a < 1e-3 || a >= 1e6) ? v.toExponential(2) : String(+v.toPrecision(4));
+}
+
+export function duration(r: Run, now = Date.now()): string {
+	const end = r.info.end_time || (r.info.status === 'RUNNING' ? now : 0);
+	if (!end || !r.info.start_time) return '—';
+	const s = Math.max(0, Math.round((end - r.info.start_time) / 1000));
+	if (s < 60) return `${s}s`;
+	if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+	return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
+
+export function started(ms: number): string {
+	if (!ms) return '—';
+	const d = new Date(ms);
+	const today = new Date().toDateString() === d.toDateString();
+	return today ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export const metricMap = (r: Run) => Object.fromEntries((r.data.metrics ?? []).map((m) => [m.key, num(m.value)]));
+export const paramMap = (r: Run) => Object.fromEntries((r.data.params ?? []).map((p) => [p.key, p.value]));
+export const userTags = (r: Run) => (r.data.tags ?? []).filter((t) => !t.key.startsWith('mlflow.'));
+
+/** Keys seen across runs, most common first, then by name. */
+export function keysOf(runs: Run[], pick: (r: Run) => Record<string, unknown>): string[] {
+	const n = new Map<string, number>();
+	for (const r of runs) for (const k of Object.keys(pick(r))) n.set(k, (n.get(k) ?? 0) + 1);
+	return [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
+}
+
+/** An order_by clause in MLflow's syntax. Backticks keep keys with dots or spaces whole. */
+export const orderClause = (kind: 'metrics' | 'params' | 'attributes', key: string, desc: boolean) => `${kind}.\`${key}\` ${desc ? 'DESC' : 'ASC'}`;
+
+export const statusTone = (s: string) => (s === 'FINISHED' ? 'success' : s === 'FAILED' ? 'danger' : s === 'KILLED' ? 'warning' : 'info');
+
+/** Series colours in the design language's fixed order. */
+export const SERIES = Array.from({ length: 8 }, (_, i) => `var(--nd-series-${i + 1})`);

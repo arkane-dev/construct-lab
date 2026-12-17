@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -652,4 +653,33 @@ func (s *Store) MetricHistory(id, key string) ([]Metric, error) {
 		ms[i].RunID = id
 	}
 	return ms, err
+}
+
+// RunCounts is the number of active runs in each experiment.
+func (s *Store) RunCounts() (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT experiment_id, COUNT(*) FROM runs WHERE lifecycle_stage = ? GROUP BY experiment_id`, stageActive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[strconv.FormatInt(id, 10)] = n
+	}
+	return out, nil
+}
+
+// ArtifactDir is where a run's artifacts are on disk, under the server's artifact folder,
+// or "" if they are somewhere else (an S3 bucket, say).
+func ArtifactDir(artifactRoot, artifactURI string) string {
+	rest, ok := strings.CutPrefix(artifactURI, "mlflow-artifacts:/")
+	if !ok || strings.Contains(rest, "..") {
+		return ""
+	}
+	return filepath.Join(artifactRoot, filepath.FromSlash(strings.TrimPrefix(rest, "/")))
 }

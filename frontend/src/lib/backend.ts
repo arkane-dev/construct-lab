@@ -4,7 +4,8 @@
 import * as Go from './wailsjs/go/main/App';
 import { filesStub } from './files-stub';
 import * as Rt from './wailsjs/runtime/runtime';
-import type { llm, main } from './wailsjs/go/models';
+import type { llm, main, tracking } from './wailsjs/go/models';
+import { stubRuns, stubExperiments, stubHistory } from './runs-stub';
 import { browserCall } from './library-stub';
 
 export type AppInfo = main.AppInfo;
@@ -15,6 +16,10 @@ export type FileEntry = main.FileEntry;
 export type FileText = main.FileText;
 export type TermKinds = main.TermKinds;
 export type TrackingInfo = main.TrackingInfo;
+export type ExperimentSummary = main.ExperimentSummary;
+export type ArtifactEntry = main.ArtifactEntry;
+export type Run = tracking.Run;
+export type Metric = tracking.Metric;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -177,6 +182,14 @@ export const backend = {
 	/** The project's MLflow-compatible tracking server: started on first use. */
 	trackingInfo: (root: string): Promise<TrackingInfo> =>
 		inWails ? Go.TrackingInfo(root) : Promise.resolve({ uri: '', token: '', store: '' }),
+	runExperiments: (root: string): Promise<ExperimentSummary[]> => (inWails ? Go.RunExperiments(root) : Promise.resolve(stubExperiments)),
+	/** MLflow's search: filter and order_by in its own syntax. */
+	searchRuns: (root: string, experimentIDs: string[], filter: string, orderBy: string[]): Promise<Run[]> =>
+		inWails ? Go.SearchRuns(root, experimentIDs, filter, orderBy) : Promise.resolve(experimentIDs.includes('1') ? stubRuns : []),
+	metricHistory: (root: string, runID: string, key: string): Promise<Metric[]> =>
+		inWails ? Go.MetricHistory(root, runID, key) : Promise.resolve(stubHistory(runID, key)),
+	runArtifacts: (root: string, runID: string, dir: string): Promise<ArtifactEntry[]> =>
+		inWails ? Go.RunArtifacts(root, runID, dir) : Promise.resolve([]),
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
 	async call<T>(method: string, path: string, body?: unknown): Promise<T> {

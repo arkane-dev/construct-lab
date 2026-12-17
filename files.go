@@ -20,6 +20,20 @@ var paperKey = regexp.MustCompile(`^[a-z0-9]+$`)
 type fileServer struct{ app *App }
 
 func (f fileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/run-artifacts/"); ok && r.Method == http.MethodGet {
+		// /run-artifacts/<run id>/<path>: figures and files a run logged, from the open project.
+		runID, rel, _ := strings.Cut(rest, "/")
+		if path, ok := f.app.artifactFile(runID, rel); ok {
+			w.Header().Set("Cache-Control", "no-cache")
+			// Shown in the page, never run there: no scripts from an artifact's HTML or SVG.
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			http.ServeFile(w, r, path)
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
 	rest, ok := strings.CutPrefix(r.URL.Path, "/library-files/")
 	if !ok || r.Method != http.MethodGet {
 		http.NotFound(w, r)

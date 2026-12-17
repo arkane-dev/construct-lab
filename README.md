@@ -37,6 +37,8 @@ The dev server proxies the service and Ollama, and holds the token. See `vite.co
 | `frontend/src/lib/config.ts` | app name, brand, sidebar nav |
 | `frontend/src/routes/` | pages; hash router (`#/settings`) |
 | `workspace.go`, `terminal.go` | the Code view's file access (inside the project only) and its terminals |
+| `tracking/` | the MLflow-compatible tracking server (REST API 2.0, SQLite) and its conformance suite |
+| `runs.go` | one tracking server per open project, and the Runs view's reads |
 | `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels |
 
 ## Release

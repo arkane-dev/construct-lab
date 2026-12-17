@@ -119,6 +119,66 @@ export namespace main {
 	        this.cpus = source["cpus"];
 	    }
 	}
+	export class ArtifactEntry {
+	    path: string;
+	    dir: boolean;
+	    size: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ArtifactEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.dir = source["dir"];
+	        this.size = source["size"];
+	    }
+	}
+	export class ExperimentSummary {
+	    experiment_id: string;
+	    name: string;
+	    artifact_location: string;
+	    lifecycle_stage: string;
+	    last_update_time: number;
+	    creation_time: number;
+	    tags?: tracking.Tag[];
+	    runs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExperimentSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.experiment_id = source["experiment_id"];
+	        this.name = source["name"];
+	        this.artifact_location = source["artifact_location"];
+	        this.lifecycle_stage = source["lifecycle_stage"];
+	        this.last_update_time = source["last_update_time"];
+	        this.creation_time = source["creation_time"];
+	        this.tags = this.convertValues(source["tags"], tracking.Tag);
+	        this.runs = source["runs"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class FileEntry {
 	    name: string;
 	    path: string;
@@ -340,6 +400,145 @@ export namespace main {
 	        this.pageUrl = source["pageUrl"];
 	    }
 	}
+
+}
+
+export namespace tracking {
+	
+	export class Metric {
+	    key: string;
+	    value: number;
+	    timestamp: number;
+	    step: number;
+	    run_id?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Metric(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.value = source["value"];
+	        this.timestamp = source["timestamp"];
+	        this.step = source["step"];
+	        this.run_id = source["run_id"];
+	    }
+	}
+	export class Tag {
+	    key: string;
+	    value: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Tag(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.value = source["value"];
+	    }
+	}
+	export class RunData {
+	    metrics?: Metric[];
+	    params?: Tag[];
+	    tags?: Tag[];
+	
+	    static createFrom(source: any = {}) {
+	        return new RunData(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.metrics = this.convertValues(source["metrics"], Metric);
+	        this.params = this.convertValues(source["params"], Tag);
+	        this.tags = this.convertValues(source["tags"], Tag);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RunInfo {
+	    run_id: string;
+	    run_uuid: string;
+	    run_name: string;
+	    experiment_id: string;
+	    user_id: string;
+	    status: string;
+	    start_time: number;
+	    end_time?: number;
+	    artifact_uri: string;
+	    lifecycle_stage: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RunInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.run_id = source["run_id"];
+	        this.run_uuid = source["run_uuid"];
+	        this.run_name = source["run_name"];
+	        this.experiment_id = source["experiment_id"];
+	        this.user_id = source["user_id"];
+	        this.status = source["status"];
+	        this.start_time = source["start_time"];
+	        this.end_time = source["end_time"];
+	        this.artifact_uri = source["artifact_uri"];
+	        this.lifecycle_stage = source["lifecycle_stage"];
+	    }
+	}
+	export class Run {
+	    info: RunInfo;
+	    data: RunData;
+	    inputs: Record<string, any>;
+	
+	    static createFrom(source: any = {}) {
+	        return new Run(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.info = this.convertValues(source["info"], RunInfo);
+	        this.data = this.convertValues(source["data"], RunData);
+	        this.inputs = source["inputs"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 
 }
 

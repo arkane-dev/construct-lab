@@ -54,6 +54,10 @@ export function ListDir(arg1, arg2) {
   return window['go']['main']['App']['ListDir'](arg1, arg2);
 }
 
+export function MetricHistory(arg1, arg2, arg3) {
+  return window['go']['main']['App']['MetricHistory'](arg1, arg2, arg3);
+}
+
 export function NewFile(arg1, arg2) {
   return window['go']['main']['App']['NewFile'](arg1, arg2);
 }
@@ -98,12 +102,24 @@ export function RestartForUpdate() {
   return window['go']['main']['App']['RestartForUpdate']();
 }
 
+export function RunArtifacts(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RunArtifacts'](arg1, arg2, arg3);
+}
+
+export function RunExperiments(arg1) {
+  return window['go']['main']['App']['RunExperiments'](arg1);
+}
+
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
 export function SaveText(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveText'](arg1, arg2, arg3);
+}
+
+export function SearchRuns(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SearchRuns'](arg1, arg2, arg3, arg4);
 }
 
 export function SetUnsaved(arg1) {
