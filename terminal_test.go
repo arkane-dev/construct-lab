@@ -37,7 +37,7 @@ func TestTerminalRoundTrip(t *testing.T) {
 	var ts terminals
 	s := &sink{exit: make(chan int, 1)}
 	dir := t.TempDir()
-	id, err := ts.start(dir, []string{"/bin/sh"}, 80, 24, s.emit)
+	id, err := ts.start(dir, []string{"/bin/sh"}, 80, 24, nil, s.emit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestTerminalKeepsLastOutput(t *testing.T) {
 	var ts terminals
 	s := &sink{exit: make(chan int, 1)}
 	// Prints a lot and exits at once: nothing may be cut off.
-	_, err := ts.start(t.TempDir(), []string{"/bin/sh", "-c", "seq 1 20000; echo END-OF-OUTPUT"}, 80, 24, s.emit)
+	_, err := ts.start(t.TempDir(), []string{"/bin/sh", "-c", "seq 1 20000; echo END-OF-OUTPUT"}, 80, 24, nil, s.emit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestTerminalKeepsLastOutput(t *testing.T) {
 func TestTerminalClose(t *testing.T) {
 	a := &App{}
 	s := &sink{exit: make(chan int, 1)}
-	id, err := a.terms.start(t.TempDir(), []string{"/bin/sh"}, 80, 24, s.emit)
+	id, err := a.terms.start(t.TempDir(), []string{"/bin/sh"}, 80, 24, nil, s.emit)
 	if err != nil {
 		t.Fatal(err)
 	}

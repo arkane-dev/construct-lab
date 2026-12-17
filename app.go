@@ -23,6 +23,7 @@ type App struct {
 	sidecar  *Sidecar
 	chats    chats
 	terms    terminals
+	tracking trackers
 
 	mu      sync.Mutex
 	update  UpdateInfo // the last check's result, which InstallUpdate installs
@@ -45,6 +46,7 @@ func (a *App) startup(ctx context.Context) {
 // shutdown runs when the window closes: the service stops with the app.
 func (a *App) shutdown(ctx context.Context) {
 	a.terms.closeAll()
+	a.tracking.stop()
 	a.sidecar.Stop()
 }
 

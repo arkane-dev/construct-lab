@@ -94,14 +94,19 @@ func (a *App) TermStart(root, kind string, cols, rows int) (string, error) {
 	default:
 		return "", fmt.Errorf("unknown terminal kind %q", kind)
 	}
-	return a.terms.start(p.Path, argv, cols, rows, func(name string, data any) {
+	// Runs logged with mlflow from this terminal go to the project's tracking server.
+	var extra []string
+	if ts, err := a.tracking.get(p.Path); err == nil {
+		extra = ts.env()
+	}
+	return a.terms.start(p.Path, argv, cols, rows, extra, func(name string, data any) {
 		if a.ctx != nil {
 			wruntime.EventsEmit(a.ctx, name, data)
 		}
 	})
 }
 
-func (t *terminals) start(dir string, argv []string, cols, rows int, emit func(string, any)) (string, error) {
+func (t *terminals) start(dir string, argv []string, cols, rows int, env []string, emit func(string, any)) (string, error) {
 	pt, err := pty.New()
 	if err != nil {
 		return "", err
@@ -111,7 +116,7 @@ func (t *terminals) start(dir string, argv []string, cols, rows int, emit func(s
 	}
 	cmd := pt.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=research-companion")
+	cmd.Env = append(append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=research-companion"), env...)
 	if err := cmd.Start(); err != nil {
 		pt.Close()
 		return "", err

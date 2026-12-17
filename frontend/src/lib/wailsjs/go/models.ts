@@ -300,6 +300,22 @@ export namespace main {
 	        this.claude = source["claude"];
 	    }
 	}
+	export class TrackingInfo {
+	    uri: string;
+	    token: string;
+	    store: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TrackingInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.uri = source["uri"];
+	        this.token = source["token"];
+	        this.store = source["store"];
+	    }
+	}
 	export class UpdateInfo {
 	    current: string;
 	    latest: string;

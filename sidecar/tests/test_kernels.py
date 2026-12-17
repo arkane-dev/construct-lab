@@ -82,6 +82,15 @@ def test_code_runs_from_the_file_folder(pool, root):
     assert text(state).strip() == root
 
 
+def test_environment_reaches_the_kernel_and_follows_changes(pool, root):
+    code = 'import os; print(os.environ.get("MLFLOW_TRACKING_URI"))'
+    assert text(done(pool.run(root, 'a.py', code, {'MLFLOW_TRACKING_URI': 'http://127.0.0.1:1'}))) == 'http://127.0.0.1:1\n'
+    # The same kernel, the server moved: the next run sees the new value.
+    state = done(pool.run(root, 'a.py', code, {'MLFLOW_TRACKING_URI': 'http://127.0.0.1:2'}))
+    assert text(state) == 'http://127.0.0.1:2\n'
+    assert state['execution_count'] == 2  # the update ran silently, outside the history
+
+
 def test_interrupt(pool, root):
     run = pool.run(root, 'a.py', 'import time\nprint("start", flush=True)\ntime.sleep(30)')
     end = time.monotonic() + 30

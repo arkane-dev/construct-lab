@@ -54,7 +54,10 @@ function labelOf(code: string): string {
 
 export async function run(path: string, code: string) {
 	const root = kernel.root;
-	const started = await backend.call<KernelRun>('POST', '/kernels/run', { root, path, code });
+	// mlflow in the code logs to the project's own tracking server.
+	const t = await backend.trackingInfo(root).catch(() => null);
+	const env: Record<string, string> = t?.uri ? { MLFLOW_TRACKING_URI: t.uri, MLFLOW_TRACKING_TOKEN: t.token } : {};
+	const started = await backend.call<KernelRun>('POST', '/kernels/run', { root, path, code, env });
 	// Read the list back from the state: `??=` would hand back the plain array, not the reactive one.
 	if (!kernel.runs[path]) kernel.runs[path] = [];
 	const list = kernel.runs[path];

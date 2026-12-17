@@ -201,6 +201,7 @@ func (a *App) LastProject() (Project, error) {
 
 // CloseProject forgets which project is open, so the app starts on the project list.
 func (a *App) CloseProject() error {
+	a.tracking.stop()
 	s := a.settings.Load()
 	s.LastProject = ""
 	return a.settings.Save(s)

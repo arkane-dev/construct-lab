@@ -14,6 +14,7 @@ export type Project = main.Project;
 export type FileEntry = main.FileEntry;
 export type FileText = main.FileText;
 export type TermKinds = main.TermKinds;
+export type TrackingInfo = main.TrackingInfo;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -173,6 +174,9 @@ export const backend = {
 	termClose: (id: string): Promise<void> => (inWails ? Go.TermClose(id) : Promise.resolve()),
 	onTermData: (id: string, fn: (b64: string) => void): (() => void) => (inWails ? Rt.EventsOn('term:' + id, fn) : () => {}),
 	onTermExit: (id: string, fn: (code: number) => void): (() => void) => (inWails ? Rt.EventsOn('term:' + id + ':exit', fn) : () => {}),
+	/** The project's MLflow-compatible tracking server: started on first use. */
+	trackingInfo: (root: string): Promise<TrackingInfo> =>
+		inWails ? Go.TrackingInfo(root) : Promise.resolve({ uri: '', token: '', store: '' }),
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
 	async call<T>(method: string, path: string, body?: unknown): Promise<T> {

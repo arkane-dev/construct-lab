@@ -150,6 +150,10 @@ export function TermWrite(arg1, arg2) {
   return window['go']['main']['App']['TermWrite'](arg1, arg2);
 }
 
+export function TrackingInfo(arg1) {
+  return window['go']['main']['App']['TrackingInfo'](arg1);
+}
+
 export function WriteText(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['WriteText'](arg1, arg2, arg3, arg4);
 }

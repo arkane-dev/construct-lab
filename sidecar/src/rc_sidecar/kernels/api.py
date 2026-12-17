@@ -24,6 +24,7 @@ class RunIn(BaseModel):
     root: str
     path: str  # the file, relative to the project: one kernel per file
     code: str
+    env: dict[str, str] = {}  # extra environment, such as MLFLOW_TRACKING_URI
 
 
 class KernelIn(BaseModel):
@@ -43,7 +44,7 @@ def run(request: Request, body: RunIn):
     if not body.code.strip():
         raise HTTPException(400, 'There is no code to run.')
     try:
-        return pool(request).run(project(body.root), body.path, body.code).public()
+        return pool(request).run(project(body.root), body.path, body.code, body.env).public()
     except KernelError as e:
         raise HTTPException(400, str(e)) from None
 

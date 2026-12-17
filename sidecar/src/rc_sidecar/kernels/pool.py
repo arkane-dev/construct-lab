@@ -7,6 +7,7 @@ second for new output. Outputs use the nbformat shape.
 Run and Session come from the Zettelkasten sidecar's kernel pool, unchanged. Keep them in step until
 both apps share one Python package (BACKLOG).
 """
+import os
 import queue
 import threading
 import time
@@ -258,14 +259,15 @@ class KernelPool:
                 self.envs[root] = ProjectPython(Path(root), self.spec_dir, python=self.python_override)
             return self.envs[root]
 
-    def run(self, root: str, path: str, code: str) -> Run:
+    def run(self, root: str, path: str, code: str, environ: dict[str, str] | None = None) -> Run:
         env = self.env(root)
         run = Run(path=path, kernel=env.kernel, root=root)
         with self._lock:
             self.runs[run.id] = run
             while len(self.runs) > MAX_RUNS:
                 self.runs.popitem(last=False)
-        threading.Thread(target=self._start, args=(run, code, env), daemon=True, name=f'run {run.id}').start()
+        threading.Thread(target=self._start, args=(run, code, env, environ or {}), daemon=True,
+                         name=f'run {run.id}').start()
         return run
 
     def get(self, run_id: str) -> Run | None:
@@ -303,16 +305,30 @@ class KernelPool:
     def _find(self, root: str, path: str) -> list[Session]:
         return [s for (r, p), s in list(self.sessions.items()) if r == root and path in ('', p)]
 
-    def _start(self, run: Run, code: str, env: ProjectPython) -> None:
+    def _start(self, run: Run, code: str, env: ProjectPython, environ: dict[str, str]) -> None:
         try:
-            session = self._session(run, env)
+            session = self._session(run, env, environ)
+            self._update_environ(session, environ)
             session.execute(run, code)
         except (EnvError, KernelError, NoSuchKernel) as e:
             run.finish('error', str(e))
         except Exception as e:  # noqa: BLE001  the app shows the message
             run.finish('error', f'Could not run the code: {e}')
 
-    def _session(self, run: Run, env: ProjectPython) -> Session:
+    @staticmethod
+    def _update_environ(session: Session, environ: dict[str, str]) -> None:
+        """A running kernel whose variables changed (the tracking server moved, say) gets the new ones.
+
+        A silent execute: no output, no history, and the run's own code keeps its line numbers.
+        """
+        changed = {k: v for k, v in environ.items() if session.environ.get(k) != v}
+        if not changed:
+            return
+        with session.lock:
+            session.kc.execute(f'__import__("os").environ.update({changed!r})', silent=True, store_history=False)
+            session.environ = {**session.environ, **changed}
+
+    def _session(self, run: Run, env: ProjectPython, environ: dict[str, str] | None = None) -> Session:
         key = (run.root, run.path)
         with self._lock:
             if (s := self.sessions.get(key)) and not s.closed:
@@ -325,13 +341,14 @@ class KernelPool:
             env.ensure(lambda step: run.update(state='starting', step=step))
             run.update(state='starting', step='starting the kernel')
             km = KernelManager(kernel_name=run.kernel, kernel_spec_manager=self.specs)
-            km.start_kernel(cwd=self._cwd(run.root, run.path))
+            km.start_kernel(cwd=self._cwd(run.root, run.path), env={**os.environ, **(environ or {})})
             try:
                 s = Session(run.path, run.kernel, km, self._forget)
             except Exception:
                 km.shutdown_kernel(now=True)
                 raise
             s.root = run.root
+            s.environ = dict(environ or {})
             with self._lock:
                 self.sessions[key] = s
             return s

@@ -77,4 +77,6 @@ export function TermStart(arg1:string,arg2:string,arg3:number,arg4:number):Promi
 
 export function TermWrite(arg1:string,arg2:string):Promise<void>;
 
+export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
+
 export function WriteText(arg1:string,arg2:string,arg3:string,arg4:number):Promise<main.FileText>;
