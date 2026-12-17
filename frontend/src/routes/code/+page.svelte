@@ -6,12 +6,15 @@
 	import { onMount } from 'svelte';
 	import FileTree from '#lib/FileTree.svelte';
 	import TerminalView from '#lib/TerminalView.svelte';
+	import OutputPanel from '#lib/OutputPanel.svelte';
+	import type { EditorView } from '@codemirror/view';
+	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
 	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
 	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
 	import { code, open, save, reload, close, renamed, find, isDirty, useProject } from '#lib/code.svelte.js';
 
 	const project = $derived(workspace.project);
-	$effect(() => { if (project) { useProject(project.path); useRoot(project.path); } });
+	$effect(() => { if (project) { useProject(project.path); useRoot(project.path); useKernelRoot(project.path); } });
 
 	let kinds = $state<TermKinds>({ shell: '', claude: '' });
 	onMount(() => { backend.termKinds().then((k) => (kinds = k)); });
@@ -122,6 +125,36 @@
 		}
 	}
 
+	// Running Python: Ctrl+Enter or the Run button.
+	let editorView = $state<EditorView | null>(null);
+	let outputShown = $state<Record<string, boolean>>({});
+	const runnable = $derived(!!active && /\.py$/i.test(active.path) && !active.binary && !active.tooBig);
+	const showOutput = $derived(!!active && (outputShown[active.path] ?? runsFor(active.path).length > 0));
+
+	async function runAt(whole = false) {
+		if (!active || !runnable) return;
+		const path = active.path;
+		const text = active.text;
+		const sel = editorView?.state.selection.main;
+		const { code } = whole || !sel ? { code: text } : cellAt(text, sel.from, sel.to);
+		if (!code.trim()) return;
+		outputShown[path] = true;
+		error = '';
+		try {
+			await runCode(path, code);
+		} catch (e) {
+			error = String((e as Error)?.message ?? e);
+		}
+	}
+
+	function editorKeys(e: KeyboardEvent) {
+		if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && runnable) {
+			e.preventDefault();
+			e.stopPropagation();
+			runAt(e.shiftKey);
+		}
+	}
+
 	const name = (p: string) => p.split('/').pop() ?? p;
 	const lang = $derived(active ? languageFor(active.path).label : '');
 	const lines = $derived(active ? active.text.split('\n').length : 0);
@@ -134,7 +167,7 @@
 	{#if !project}
 		<p class="nd-meta">Open a project to see its files.</p>
 	{:else}
-		<div class="layout">
+		<div class="layout" class:with-out={showOutput}>
 			<nav class="tree" aria-label="Project files">
 				<div class="tools">
 					<Button size="sm" variant="outline" onclick={() => startNew('file')}>New file</Button>
@@ -174,22 +207,29 @@
 							{/if}
 						</div>
 					{/if}
-					<div class="editor">
+					<div class="editor" onkeydowncapture={editorKeys}>
 						{#if active.binary}
 							<p class="nd-meta note">{active.path} isn't text ({active.size.toLocaleString()} bytes). Open it with another program.</p>
 						{:else if active.tooBig}
 							<p class="nd-meta note">{active.path} is {(active.size / 1048576).toFixed(1)} MB, too big to edit here.</p>
 						{:else}
 							{#key active.path}
-								<Editor bind:value={active.text} filename={active.path} label={active.path} onsave={saveActive} />
+								<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} />
 							{/key}
 						{/if}
 					</div>
 					<div class="filebar">
-						<span class="nd-meta">{active.path}</span>
+						<span class="nd-meta fpath" title={active.path}>{active.path}</span>
 						<span class="nd-meta">{lang} · {lines} lines</span>
 						{#if isDirty(active)}<Tag tone="warning">unsaved</Tag>{:else}<Tag tone="success">saved</Tag>{/if}
+						<div class="acts">
+						{#if runnable}
+							<Button size="sm" variant="outline" onclick={() => runAt(false)} disabled={busy(active.path)} title="Ctrl+Enter: the selection or the # %% cell at the cursor">Run cell</Button>
+							<Button size="sm" variant="outline" onclick={() => runAt(true)} disabled={busy(active.path)} title="Ctrl+Shift+Enter">Run file</Button>
+							<Button size="sm" variant="ghost" onclick={() => (outputShown[active.path] = !showOutput)} aria-expanded={showOutput}>{showOutput ? 'Hide' : 'Show'} output</Button>
+						{/if}
 						<Button size="sm" onclick={saveActive} disabled={!isDirty(active)}>Save</Button>
+						</div>
 					</div>
 				{:else}
 					<p class="nd-meta empty">Pick a file on the left. Ctrl+S saves.</p>
@@ -220,6 +260,9 @@
 					</div>
 				{/if}
 			</section>
+			{#if showOutput && active}
+				<OutputPanel path={active.path} />
+			{/if}
 		</div>
 		<p class="nd-meta msg" role="status" aria-live="polite">{#if error}<span class="err">{error}</span>{:else}{status}{/if}</p>
 	{/if}
@@ -239,6 +282,7 @@
 
 <style>
 	.content { padding: var(--nd-space-8) var(--nd-gutter) var(--nd-space-4); }
+	.layout.with-out { grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr) minmax(16rem, 0.8fr); }
 	.layout { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: var(--nd-space-4); height: calc(100vh - 15rem); min-height: 22rem; }
 	.tree { display: flex; flex-direction: column; border: 1px solid var(--nd-line); min-height: 0; }
 	.tools { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); padding: var(--nd-space-3); border-bottom: 1px solid var(--nd-line); }
@@ -260,7 +304,9 @@
 	.ended { color: var(--nd-text-dim); margin-left: 0.4rem; font-size: var(--nd-text-xs); }
 	.termarea { height: 40%; min-height: 10rem; border: 1px solid var(--nd-line); margin-top: var(--nd-space-2); }
 	.filebar { display: flex; flex-wrap: wrap; gap: var(--nd-space-4); align-items: center; padding: var(--nd-space-2) 0; }
-	.filebar :global(button) { margin-left: auto; }
+	.acts { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); justify-content: flex-end; margin-left: auto; }
+	.fpath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+	.with-out .fpath { display: none; }
 	.empty { padding: var(--nd-space-6); border: 1px dashed var(--nd-line-strong, var(--nd-line)); }
 	.msg { min-height: 1.5em; margin: var(--nd-space-2) 0 0; }
 	.err { color: var(--nd-danger); }
