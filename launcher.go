@@ -28,23 +28,25 @@ import (
 // tag rc.launch, so the script can call set_experiment and start_run as it likes, make
 // one run or a sweep of them, and each still links back to its launch.
 //
-// Files: runs/launches/<id>/launch.json, output.log, requirements.txt, code/.
+// Files: runs/launches/<id>/launch.json, output.log, requirements.txt, data.json, code/.
 
 type Launch struct {
-	ID       string   `json:"id"`
-	Script   string   `json:"script"` // relative to the project, forward slashes
-	Args     []string `json:"args"`
-	Dir      string   `json:"dir"`              // working folder, relative to the project
-	From     string   `json:"from"`             // the launch whose copy of the code ran, for a rerun
-	Python   string   `json:"python"`           // version
-	Commit   string   `json:"commit,omitempty"` // git HEAD, when the project is a repo
-	Dirty    bool     `json:"dirty"`            // uncommitted changes then
-	Started  int64    `json:"started"`          // unix ms
-	Ended    int64    `json:"ended"`
-	State    string   `json:"state"` // running, finished, failed, stopped
-	ExitCode int      `json:"exitCode"`
-	Note     string   `json:"note,omitempty"` // what the copy of the code left out
-	Runs     []string `json:"runs"`           // run ids, filled when read
+	ID        string   `json:"id"`
+	Script    string   `json:"script"` // relative to the project, forward slashes
+	Args      []string `json:"args"`
+	Dir       string   `json:"dir"`              // working folder, relative to the project
+	From      string   `json:"from"`             // the launch whose copy of the code ran, for a rerun
+	Python    string   `json:"python"`           // version
+	Commit    string   `json:"commit,omitempty"` // git HEAD, when the project is a repo
+	Dirty     bool     `json:"dirty"`            // uncommitted changes then
+	Started   int64    `json:"started"`          // unix ms
+	Ended     int64    `json:"ended"`
+	State     string   `json:"state"` // running, finished, failed, stopped
+	ExitCode  int      `json:"exitCode"`
+	Note      string   `json:"note,omitempty"` // what the copy of the code left out
+	DataFiles int      `json:"dataFiles"`      // files in data/ at launch
+	DataBytes int64    `json:"dataBytes"`
+	Runs      []string `json:"runs"` // run ids, filled when read
 }
 
 const (
@@ -167,6 +169,14 @@ func (a *App) launch(root string, l Launch, scriptPath string) (Launch, error) {
 	}
 	l.Python, _ = freeze(py, filepath.Join(dir, "requirements.txt"))
 	l.Commit, l.Dirty = gitState(root)
+	if files, err := dataManifest(root); err == nil {
+		b, _ := json.Marshal(files)
+		os.WriteFile(filepath.Join(dir, "data.json"), b, 0o644)
+		l.DataFiles = len(files)
+		for _, f := range files {
+			l.DataBytes += f.Size
+		}
+	}
 
 	tags := []tracking.Tag{
 		{Key: launchTag, Value: l.ID},

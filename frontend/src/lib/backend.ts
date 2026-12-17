@@ -22,6 +22,7 @@ export type Run = tracking.Run;
 export type Metric = tracking.Metric;
 export type Launch = main.Launch;
 export type LogChunk = main.LogChunk;
+export type Drift = main.Drift;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -200,6 +201,8 @@ export const backend = {
 	launches: (root: string): Promise<Launch[]> => (inWails ? Go.Launches(root) : Promise.resolve([])),
 	launchLog: (root: string, id: string, offset: number): Promise<LogChunk> =>
 		inWails ? Go.LaunchLog(root, id, offset) : Promise.resolve({ text: '', offset, state: 'finished' }),
+	/** What changed in data/ and the packages since a launch. */
+	launchDrift: (root: string, id: string): Promise<Drift> => (inWails ? Go.LaunchDrift(root, id) : needsApp()),
 	launchPackages: (root: string, id: string): Promise<string> => (inWails ? Go.LaunchPackages(root, id) : Promise.resolve('')),
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */

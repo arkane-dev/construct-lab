@@ -1,7 +1,7 @@
 export { app } from './config.js';
 export { backend, win, inWails, complete } from './backend.js';
 export type {
-	AppInfo, Settings, UpdateInfo, Project, FileEntry, FileText, TermKinds, TrackingInfo, ExperimentSummary, ArtifactEntry, Run, Metric, Launch, LogChunk, SidecarStatus, ProviderConfig, ProviderKind, Model, ChatMessage, ChatRequest, ChatEnd, ChatResult
+	AppInfo, Settings, UpdateInfo, Project, FileEntry, FileText, TermKinds, TrackingInfo, ExperimentSummary, ArtifactEntry, Run, Metric, Launch, LogChunk, Drift, SidecarStatus, ProviderConfig, ProviderKind, Model, ChatMessage, ChatRequest, ChatEnd, ChatResult
 } from './backend.js';
 export { update, checkForUpdate, installUpdate, listenForUpdates } from './update.svelte.js';
 export { prefs, loadPrefs, savePrefs, checker } from './prefs.svelte.js';

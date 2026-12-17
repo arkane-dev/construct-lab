@@ -180,3 +180,25 @@ func TestServerKeptWhileLaunchRuns(t *testing.T) {
 		t.Fatalf("%d servers kept after the launch ended", n)
 	}
 }
+
+func TestLaunchDrift(t *testing.T) {
+	a, root := launchProject(t)
+	os.WriteFile(filepath.Join(root, "code", "t.py"), []byte("print('ok')\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "data", "d.csv"), []byte("1\n"), 0o644)
+	l, err := a.LaunchScript(root, "code/t.py", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := waitLaunch(t, a, root, l.ID)
+	if done.DataFiles != 1 || done.DataBytes != 2 {
+		t.Fatalf("data at launch: %+v", done)
+	}
+	d, err := a.LaunchDrift(root, l.ID)
+	if err != nil || !d.DataRecorded || len(d.Changed)+len(d.Added)+len(d.Removed) != 0 || !d.PackagesOK || len(d.Packages) != 0 {
+		t.Fatalf("no drift yet: %+v %v", d, err)
+	}
+	os.WriteFile(filepath.Join(root, "data", "d.csv"), []byte("2\n"), 0o644)
+	if d, _ := a.LaunchDrift(root, l.ID); strings.Join(d.Changed, ",") != "data/d.csv" {
+		t.Fatalf("drift: %+v", d)
+	}
+}

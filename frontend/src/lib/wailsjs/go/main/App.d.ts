@@ -26,6 +26,8 @@ export function InstallUpdate():Promise<void>;
 
 export function LastProject():Promise<main.Project>;
 
+export function LaunchDrift(arg1:string,arg2:string):Promise<main.Drift>;
+
 export function LaunchLog(arg1:string,arg2:string,arg3:number):Promise<main.LogChunk>;
 
 export function LaunchPackages(arg1:string,arg2:string):Promise<string>;

@@ -46,6 +46,10 @@ export function LastProject() {
   return window['go']['main']['App']['LastProject']();
 }
 
+export function LaunchDrift(arg1, arg2) {
+  return window['go']['main']['App']['LaunchDrift'](arg1, arg2);
+}
+
 export function LaunchLog(arg1, arg2, arg3) {
   return window['go']['main']['App']['LaunchLog'](arg1, arg2, arg3);
 }

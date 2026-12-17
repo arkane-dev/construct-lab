@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { Panel, Button, Tag } from '@cyberpunk-apps/neondeck';
 	import { onMount } from 'svelte';
-	import { backend, type Launch } from '#lib';
+	import { backend, type Launch, type Drift } from '#lib';
 	import { joinArgs, launchTone, started, FOCUS_LAUNCH } from './runs';
 
 	// poke: bump it to make the panel look again (and open a launch someone asked for).
@@ -16,6 +16,8 @@
 	let offset = 0;
 	let logState = $state('');
 	let packages = $state<{ id: string; text: string } | null>(null);
+	let drift = $state<{ id: string; d: Drift | null; error: string } | null>(null);
+	let checking = $state(false);
 	let msg = $state('');
 	let logEl: HTMLPreElement | undefined = $state();
 
@@ -49,6 +51,7 @@
 		offset = 0;
 		logState = '';
 		packages = null;
+		drift = null;
 		readLog();
 	}
 
@@ -95,6 +98,18 @@
 		return () => clearInterval(timer);
 	});
 
+	async function checkDrift(l: Launch) {
+		checking = true;
+		try {
+			drift = { id: l.id, d: await backend.launchDrift(root, l.id), error: '' };
+		} catch (e) {
+			drift = { id: l.id, d: null, error: String((e as Error)?.message ?? e) };
+		}
+		checking = false;
+	}
+	const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`);
+	const nothingChanged = (d: Drift) => d.changed.length + d.added.length + d.removed.length + d.packages.length === 0 && d.python[0] === d.python[1];
+
 	function took(l: Launch): string {
 		const end = l.ended || (l.state === 'running' ? Date.now() : 0);
 		if (!end) return '';
@@ -131,11 +146,37 @@
 							<dt>Launch</dt><dd>{l.id}{l.from ? ` (reran ${l.from})` : ''}</dd>
 							<dt>Python</dt><dd>{l.python || '—'} <button type="button" class="link" onclick={() => showPackages(l)} aria-expanded={packages?.id === l.id}>packages</button></dd>
 							<dt>Git</dt><dd>{l.commit ? l.commit.slice(0, 10) + (l.dirty ? ', with uncommitted changes' : '') : 'not a git repo'}</dd>
+							<dt>Data</dt><dd>{l.dataFiles} {l.dataFiles === 1 ? 'file' : 'files'} in data/, {bytes(l.dataBytes)}</dd>
 							<dt>Folder</dt><dd>{l.dir}</dd>
 							{#if l.state !== 'running'}<dt>Exit code</dt><dd>{l.exitCode}</dd>{/if}
 							{#if l.note}<dt>Note</dt><dd>{l.note}</dd>{/if}
 						</dl>
 						{#if packages?.id === l.id}<pre class="pk" aria-label="Packages at launch">{packages.text}</pre>{/if}
+						{#if l.state !== 'running'}
+							<div class="drift" aria-live="polite">
+								<Button size="sm" variant="ghost" onclick={() => checkDrift(l)} disabled={checking}>{checking ? 'Checking…' : 'What changed since?'}</Button>
+								{#if drift?.id === l.id}
+									{#if drift.error}
+										<p class="nd-meta">{drift.error}</p>
+									{:else if drift.d}
+										{@const d = drift.d}
+										{#if nothingChanged(d) && d.dataRecorded && d.packagesOk}
+											<p>Nothing changed. Run again gets the same code, data and packages.</p>
+										{:else}
+											<ul>
+												{#if !d.dataRecorded}<li class="nd-meta">This launch did not record data/.</li>{/if}
+												{#each d.changed as f (f)}<li>Changed: <code>{f}</code></li>{/each}
+												{#each d.added as f (f)}<li>Added: <code>{f}</code></li>{/each}
+												{#each d.removed as f (f)}<li>Removed: <code>{f}</code></li>{/each}
+												{#if d.python[0] !== d.python[1]}<li>Python: {d.python[0] || '?'} → {d.python[1]}</li>{/if}
+												{#each d.packages as p (p.name)}<li><code>{p.name}</code>: {p.then || 'not installed'} → {p.now || 'removed'}</li>{/each}
+												{#if !d.packagesOk}<li class="nd-meta">The packages could not be read.</li>{/if}
+											</ul>
+										{/if}
+									{/if}
+								{/if}
+							</div>
+						{/if}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<pre class="log" bind:this={logEl} tabindex="0" role="log" aria-label={`Output of ${l.script}`}>{log || (logState === 'running' ? 'Waiting for output…' : 'No output.')}</pre>
 					{/if}
@@ -161,4 +202,7 @@
 	.record dd { margin: 0; font-family: var(--nd-font-mono); overflow-wrap: anywhere; }
 	.log, .pk { background: var(--nd-surface-1); padding: var(--nd-space-3); max-height: 22rem; overflow: auto; font-size: 0.8rem; margin: 0 0 var(--nd-space-2); white-space: pre-wrap; }
 	.pk { max-height: 12rem; }
+	.drift { margin: 0 0 var(--nd-space-3); font-size: 0.85rem; }
+	.drift ul { margin: var(--nd-space-2) 0 0; padding-left: 1.2rem; display: grid; gap: 0.15rem; }
+	.drift p { margin: var(--nd-space-2) 0 0; }
 </style>
