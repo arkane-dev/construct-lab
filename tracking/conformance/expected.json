@@ -1,0 +1,512 @@
+[
+ {
+  "step": "create duplicate",
+  "result": {
+   "error": "RESOURCE_ALREADY_EXISTS"
+  }
+ },
+ {
+  "step": "get by name",
+  "result": {
+   "id": "<exp0>",
+   "name": "conf-b",
+   "lifecycle": "active",
+   "tags": {
+    "k": "v",
+    "team": "agents"
+   },
+   "artifact_location_tail": true
+  }
+ },
+ {
+  "step": "get by missing name",
+  "result": true
+ },
+ {
+  "step": "get missing id",
+  "result": {
+   "error": "RESOURCE_DOES_NOT_EXIST"
+  }
+ },
+ {
+  "step": "default exists",
+  "result": {
+   "id": "<exp1>",
+   "name": "Default",
+   "lifecycle": "active",
+   "tags": {},
+   "artifact_location_tail": true
+  }
+ },
+ {
+  "step": "search experiments by name",
+  "result": [
+   "conf-b",
+   "conf-a"
+  ]
+ },
+ {
+  "step": "search experiments by tag",
+  "result": [
+   "conf-b"
+  ]
+ },
+ {
+  "step": "search experiments bad filter",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "same param again",
+  "result": "0.01"
+ },
+ {
+  "step": "changed param",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "bad metric key",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "bad param key",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "get run r1",
+  "result": {
+   "run_id": "<run0>",
+   "name": "r1",
+   "experiment": "<exp2>",
+   "status": "FINISHED",
+   "lifecycle": "active",
+   "has_end_time": true,
+   "artifact_uri_tail": "artifacts",
+   "metrics": {
+    "acc": 0.9,
+    "big": 1.7976931348623157e+308,
+    "f1": 0.8,
+    "loss": 0.2,
+    "weird": "nan"
+   },
+   "params": {
+    "lr": "0.01",
+    "model": "llama2-13b",
+    "seed": "1"
+   },
+   "tags": {
+    "agent": "gpt-4",
+    "game": "trust",
+    "mlflow.runName": "r1",
+    "phase": "pilot"
+   }
+  }
+ },
+ {
+  "step": "get run r3 generated name",
+  "result": {
+   "run_id": "<run1>",
+   "name": "<generated>",
+   "experiment": "<exp2>",
+   "status": "FINISHED",
+   "lifecycle": "active",
+   "has_end_time": true,
+   "artifact_uri_tail": "artifacts",
+   "metrics": {},
+   "params": {
+    "lr": "0.001"
+   },
+   "tags": {
+    "mlflow.runName": "<generated>"
+   }
+  }
+ },
+ {
+  "step": "get missing run",
+  "result": {
+   "error": "RESOURCE_DOES_NOT_EXIST"
+  }
+ },
+ {
+  "step": "metric history",
+  "result": [
+   [
+    0,
+    1.0
+   ],
+   [
+    1,
+    0.5
+   ],
+   [
+    2,
+    0.3333333333333333
+   ],
+   [
+    3,
+    0.25
+   ],
+   [
+    4,
+    0.2
+   ]
+  ]
+ },
+ {
+  "step": "metric history missing key",
+  "result": []
+ },
+ {
+  "step": "batch",
+  "result": null
+ },
+ {
+  "step": "batch conflict",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "r2 after batch",
+  "result": {
+   "run_id": "<run2>",
+   "name": "r2",
+   "experiment": "<exp2>",
+   "status": "FINISHED",
+   "lifecycle": "active",
+   "has_end_time": true,
+   "artifact_uri_tail": "artifacts",
+   "metrics": {
+    "loss": 0.7,
+    "m": 1.5
+   },
+   "params": {
+    "lr": "0.1",
+    "p": "v"
+   },
+   "tags": {
+    "game": "ultimatum",
+    "mlflow.runName": "r2",
+    "t": "u"
+   }
+  }
+ },
+ {
+  "step": "search all",
+  "result": [
+   "r3:<run3>",
+   "<generated>:<run1>",
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search metric <",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search metric =",
+  "result": [
+   "r2:<run2>"
+  ]
+ },
+ {
+  "step": "search param =",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search param like",
+  "result": [
+   "<generated>:<run1>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search tag ilike",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search tag backtick",
+  "result": [
+   "r2:<run2>"
+  ]
+ },
+ {
+  "step": "search status",
+  "result": [
+   "r3:<run3>"
+  ]
+ },
+ {
+  "step": "search run_name",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search run_id in",
+  "result": [
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search and",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search param is null",
+  "result": [
+   "r3:<run3>",
+   "<generated>:<run1>",
+   "r2:<run2>"
+  ]
+ },
+ {
+  "step": "search start_time",
+  "result": [
+   "r3:<run3>",
+   "<generated>:<run1>",
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "order metric asc",
+  "result": [
+   "r1:<run0>",
+   "r2:<run2>",
+   "r3:<run3>",
+   "<generated>:<run1>"
+  ]
+ },
+ {
+  "step": "order metric desc",
+  "result": [
+   "r2:<run2>",
+   "r1:<run0>",
+   "r3:<run3>",
+   "<generated>:<run1>"
+  ]
+ },
+ {
+  "step": "order param",
+  "result": [
+   "<generated>:<run1>",
+   "r1:<run0>",
+   "r2:<run2>",
+   "r3:<run3>"
+  ]
+ },
+ {
+  "step": "order run_name",
+  "result": [
+   "r2:<run2>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search nan !=",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search nan = 0",
+  "result": []
+ },
+ {
+  "step": "search nan >",
+  "result": []
+ },
+ {
+  "step": "search inf >",
+  "result": [
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "order nan",
+  "result": [
+   "r1:<run0>",
+   "r2:<run2>"
+  ]
+ },
+ {
+  "step": "bad filter op",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "bad filter key",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "bad filter or",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "paging",
+  "result": [
+   [
+    "r1:<run0>",
+    "r2:<run2>"
+   ]
+  ]
+ },
+ {
+  "step": "search_runs fluent dataframe-free",
+  "result": 4
+ },
+ {
+  "step": "list artifacts",
+  "result": [
+   [
+    "notes.txt",
+    false
+   ],
+   [
+    "out",
+    true
+   ],
+   [
+    "tree",
+    true
+   ]
+  ]
+ },
+ {
+  "step": "list artifacts sub",
+  "result": [
+   [
+    "tree/sub/deeper/x.csv",
+    false,
+    8
+   ]
+  ]
+ },
+ {
+  "step": "list artifacts file",
+  "result": []
+ },
+ {
+  "step": "download",
+  "result": "{\n  \"a\": 1\n}"
+ },
+ {
+  "step": "load dict",
+  "result": {
+   "a": 1
+  }
+ },
+ {
+  "step": "delete tag",
+  "result": null
+ },
+ {
+  "step": "delete missing tag",
+  "result": {
+   "error": "RESOURCE_DOES_NOT_EXIST"
+  }
+ },
+ {
+  "step": "deleted run",
+  "result": "deleted"
+ },
+ {
+  "step": "log to deleted run",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "search active",
+  "result": [
+   "r3:<run3>",
+   "<generated>:<run1>",
+   "r1:<run0>"
+  ]
+ },
+ {
+  "step": "search deleted",
+  "result": [
+   "r2:<run2>"
+  ]
+ },
+ {
+  "step": "search all view",
+  "result": 4
+ },
+ {
+  "step": "restored",
+  "result": "active"
+ },
+ {
+  "step": "rename run",
+  "result": "renamed"
+ },
+ {
+  "step": "renamed",
+  "result": "conf-b2"
+ },
+ {
+  "step": "rename to taken",
+  "result": {
+   "error": "BAD_REQUEST"
+  }
+ },
+ {
+  "step": "deleted experiment",
+  "result": "deleted"
+ },
+ {
+  "step": "run in deleted experiment",
+  "result": {
+   "error": "INVALID_PARAMETER_VALUE"
+  }
+ },
+ {
+  "step": "search experiments deleted",
+  "result": [
+   "conf-b2"
+  ]
+ },
+ {
+  "step": "create with deleted name",
+  "result": {
+   "error": "RESOURCE_ALREADY_EXISTS"
+  }
+ },
+ {
+  "step": "restored experiment",
+  "result": "active"
+ },
+ {
+  "step": "delete default",
+  "result": null
+ },
+ {
+  "step": "default after delete",
+  "result": "deleted"
+ }
+]
