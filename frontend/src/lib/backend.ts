@@ -40,6 +40,62 @@ export interface ChatEnd {
 }
 
 export const inWails = typeof window !== 'undefined' && 'go' in window;
+// Dev only (see vite.config.ts): a real Python service and a local model behind the dev server.
+const devSidecar = !inWails && import.meta.env.VITE_RC_DEV_SIDECAR === '1';
+const devModel: string = inWails ? '' : (import.meta.env.VITE_RC_DEV_MODEL ?? '');
+
+async function devCall<T>(method: string, path: string, body?: unknown): Promise<T> {
+	const r = await fetch('/dev-sidecar' + path, {
+		method,
+		headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	const out = await r.text();
+	if (!r.ok) throw new Error(`${r.status}: ${out}`);
+	try {
+		return JSON.parse(out) as T;
+	} catch {
+		return out as T;
+	}
+}
+
+/** Dev only: stream from Ollama's OpenAI-compatible API, the way ChatStart streams from Go. */
+function devChat(req: ChatRequest, onText: (t: string) => void, onEnd: (e: ChatEnd) => void): () => void {
+	const stop = new AbortController();
+	const model = req.model || devModel;
+	const messages = [...(req.system ? [{ role: 'system', content: req.system }] : []), ...req.messages.map((m) => ({ role: m.role, content: m.text }))];
+	const end = (text: string, error = '') => onEnd({ result: { text, stopReason: error ? '' : 'end', inputTokens: 0, outputTokens: 0, model }, error });
+	(async () => {
+		let text = '';
+		try {
+			const r = await fetch('/dev-ollama/v1/chat/completions', {
+				method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ model, messages, stream: true, temperature: 0 })
+			});
+			const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+			let buf = '';
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				buf += value;
+				const lines = buf.split('\n');
+				buf = lines.pop() ?? '';
+				for (const line of lines) {
+					if (!line.startsWith('data: ') || line.includes('[DONE]')) continue;
+					const piece = JSON.parse(line.slice(6)).choices?.[0]?.delta?.content ?? '';
+					if (piece) {
+						text += piece;
+						onText(piece);
+					}
+				}
+			}
+			end(text);
+		} catch (e) {
+			end(text, stop.signal.aborted ? 'stopped' : String(e));
+		}
+	})();
+	return () => stop.abort();
+}
 
 const defaults = {
 	accent: 'magenta', glowSize: 1, scanlines: false, autoUpdate: true, lastUpdateCheck: '',
@@ -94,6 +150,7 @@ export const backend = {
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
 	async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+		if (devSidecar) return devCall<T>(method, path, body);
 		if (!inWails) return browserCall<T>(method, path, body);
 		const out = await Go.Call(method, path, body === undefined ? '' : JSON.stringify(body));
 		try {
@@ -110,6 +167,7 @@ export const backend = {
 	 * Returns a stop function. Empty provider or model means the defaults from the settings.
 	 */
 	chat(providerId: string, req: ChatRequest, onText: (t: string) => void, onEnd: (e: ChatEnd) => void): () => void {
+		if (devModel) return devChat(req, onText, onEnd);
 		if (!inWails) {
 			onEnd({ result: { text: '', stopReason: '', inputTokens: 0, outputTokens: 0, model: '' }, error: 'Model calls need the desktop app.' });
 			return () => {};

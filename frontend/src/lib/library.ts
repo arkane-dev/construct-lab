@@ -106,6 +106,45 @@ export interface IndexStatus {
 	job: { state: string; step: string; error: string; done: number; total: number };
 }
 
+export interface QaSource {
+	n: number;
+	id: number;
+	key: string;
+	page: number;
+	text: string;
+	title: string;
+	label: string; // "Xie et al. 2024, p. 5"
+}
+export type Verdict = 'supported' | 'partial' | 'contradicted' | 'unsupported' | 'uncited' | 'unchecked';
+export interface QaSentence {
+	text: string;
+	refs: number[];
+	claim: number | null; // null: not a claim (a lead-in, a short aside)
+	verdict?: Verdict;
+	note?: string;
+}
+export interface QaResult {
+	refused: boolean;
+	blocks: { kind: 'p' | 'li'; sentences: QaSentence[] }[];
+	tally?: Record<Verdict, number>;
+	id?: number;
+}
+export interface QaCheck {
+	claim: number;
+	system: string;
+	prompt: string;
+}
+export interface SavedAnswer {
+	id: number;
+	collection: string;
+	question: string;
+	answer: string;
+	result: QaResult;
+	sources: QaSource[];
+	model: string;
+	created: number;
+}
+
 export type Metadata = Partial<Pick<Paper, 'title' | 'authors' | 'year' | 'venue' | 'doi' | 'arxiv' | 'url' | 'abstract' | 'kind' | 'source'>>;
 
 const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
@@ -136,10 +175,24 @@ export const library = {
 		backend.call<{ hits: Hit[]; note: string }>('POST', '/index/search', { query, collection, k }),
 	indexStatus: () => backend.call<IndexStatus>('GET', '/index/status'),
 	reindex: () => backend.call<{ state: string }>('POST', '/index/update'),
+	qaPrepare: (question: string, collection: string) =>
+		backend.call<{ sources: QaSource[]; system: string; prompt: string; note: string }>('POST', '/qa/prepare', { question, collection }),
+	qaClaims: (answer: string, sources: QaSource[]) =>
+		backend.call<QaResult & { checks: QaCheck[] }>('POST', '/qa/claims', { answer, sources }),
+	qaApply: (b: { answer: string; sources: QaSource[]; replies: Record<number, string>; question: string; collection: string; model: string }) =>
+		backend.call<QaResult>('POST', '/qa/apply', b),
+	answers: (collection: string) => backend.call<SavedAnswer[]>('GET', `/qa/answers?collection=${enc(collection)}`),
+	deleteAnswer: (id: number) => backend.call<{ ok: boolean }>('DELETE', `/qa/answers/${id}`),
 	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
 };
 
 /** "Yao, Shunyu" → "Yao". Three or more authors → "Yao et al." */
+/** The reader, opened at a passage: its page, highlighted by its first words. */
+export function passageHref(key: string, page: number, text: string): string {
+	const q = text.split(/\s+/).slice(0, 12).join(' ');
+	return `#/library/read?key=${encodeURIComponent(key)}&page=${page}&q=${encodeURIComponent(q)}`;
+}
+
 export function authorsShort(authors: string[]): string {
 	const fam = authors.map((a) => a.split(',')[0].trim());
 	if (fam.length === 0) return '—';

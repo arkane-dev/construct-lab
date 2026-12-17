@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { Button, Input, Panel, Tag } from '@cyberpunk-apps/neondeck';
-	import { library, authorsShort, type Hit, type IndexStatus, type Paper } from '#lib';
+	import { library, authorsShort, passageHref, type Hit, type IndexStatus, type Paper } from '#lib';
 
 	let { collection, papers, onpick }: { collection: string; papers: Paper[]; onpick: (key: string) => void } = $props();
 
@@ -51,10 +51,6 @@
 		await refresh();
 	}
 
-	function readerHref(h: Hit) {
-		const q = h.text.split(/\s+/).slice(0, 12).join(' ');
-		return `#/library/read?key=${encodeURIComponent(h.key)}&page=${h.page}&q=${encodeURIComponent(q)}`;
-	}
 	const label = (p: Paper | undefined, key: string) => (p ? `${authorsShort(p.authors)}${p.year ? ` ${p.year}` : ''}` : key);
 	const snippet = (t: string) => (t.length > 420 ? t.slice(0, 420).replace(/\s+\S*$/, '') + ' …' : t);
 </script>
@@ -93,7 +89,7 @@
 					{#if h.vector_rank}<Tag tone="info">meaning #{h.vector_rank}</Tag>{/if}
 					<span class="spacer"></span>
 					{#if h.page && p?.has_pdf}
-						<Button size="sm" href={readerHref(h)} aria-label={`Open at page ${h.page}: ${p.title}`}>Open at page {h.page}</Button>
+						<Button size="sm" href={passageHref(h.key, h.page, h.text)} aria-label={`Open at page ${h.page}: ${p.title}`}>Open at page {h.page}</Button>
 					{:else}
 						<Button size="sm" variant="outline" onclick={() => onpick(h.key)} aria-label={`Show paper: ${p?.title ?? h.key}`}>Show paper</Button>
 					{/if}

@@ -14,6 +14,17 @@ make dist VERSION=0.2.0            # release archives + SHA256SUMS in build/dist
 UI-only work without Go: `cd frontend && npm run dev`. Backend calls fall back to stubs
 (`src/lib/backend.ts`), and the status bar shows `BROWSER` instead of `NATIVE`.
 
+Browser work against the real Python service and a local model, instead of stubs:
+start the sidecar (`RC_TOKEN=<32+ chars> PYTHONPATH=src .venv/bin/python -m rc_sidecar`
+in `sidecar/`, which prints its port), then
+
+```sh
+RC_DEV_SIDECAR=http://127.0.0.1:<port> RC_DEV_TOKEN=<token> RC_DEV_LIBRARY=~/Research/library \
+RC_DEV_MODEL=qwen3-30b-a3b-16k:latest npm run dev
+```
+
+The dev server proxies the service and Ollama, and holds the token. See `vite.config.ts`.
+
 ## Layout
 | Path | What |
 |---|---|

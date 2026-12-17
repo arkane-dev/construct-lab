@@ -15,6 +15,7 @@ from .groups.extract import NounPhrases
 from .groups.service import Grouper
 from .index.api import router as index_router
 from .index.service import Index
+from .qa import api as qa_api
 
 #: Requests that change what a paper says. The index updates after each one.
 CHANGES_TEXT = ('/library/papers', '/library/import', '/library/fetch')
@@ -31,6 +32,8 @@ def create_app(token: str, library_root: str | None = None, index_on_start: bool
     app.state.index = Index(app.state.library)
     app.include_router(library_router)
     app.include_router(index_router)
+    qa_api.setup(app.state.library)
+    app.include_router(qa_api.router)
     if index_on_start:
         app.state.index.start()
 
