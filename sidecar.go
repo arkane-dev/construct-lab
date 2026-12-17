@@ -30,7 +30,7 @@ import (
 //
 // Explicit patterns: a directory pattern would skip files that start with "_", like __init__.py.
 //
-//go:embed sidecar/pyproject.toml sidecar/uv.lock sidecar/src/rc_sidecar/*.py sidecar/src/rc_sidecar/library/*.py sidecar/src/rc_sidecar/groups/*.py sidecar/src/rc_sidecar/index/*.py sidecar/src/rc_sidecar/qa/*.py
+//go:embed sidecar/pyproject.toml sidecar/uv.lock sidecar/src/rc_sidecar/*.py sidecar/src/rc_sidecar/library/*.py sidecar/src/rc_sidecar/groups/*.py sidecar/src/rc_sidecar/index/*.py sidecar/src/rc_sidecar/qa/*.py sidecar/src/rc_sidecar/review/*.py
 var sidecarFS embed.FS
 
 type SidecarStatus struct {

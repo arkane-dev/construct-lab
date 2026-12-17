@@ -228,9 +228,11 @@ class Index:
         top = np.argsort(-scores)[:depth]
         return [int(ids[i]) for i in top if np.isfinite(scores[i])]
 
-    def search(self, q: str, collection: str = '', k: int = 8, mode: str = 'hybrid') -> dict:
-        """mode: hybrid, keyword or vector. Hybrid falls back to keyword when embedding fails."""
-        keys = self._scope(collection)
+    def search(self, q: str, collection: str = '', k: int = 8, mode: str = 'hybrid', keys: set[str] | None = None,
+               per_paper: int = 0) -> dict:
+        """mode: hybrid, keyword or vector. Hybrid falls back to keyword when embedding fails.
+        keys: only these papers (overrides collection). per_paper: at most this many hits from one paper."""
+        keys = set(keys) if keys is not None else self._scope(collection)
         kw = self.keyword(q, keys) if mode in ('hybrid', 'keyword') else []
         vec, note = [], ''
         if mode in ('hybrid', 'vector'):
@@ -242,12 +244,21 @@ class Index:
         for ranking in (kw, vec):
             for r, pid in enumerate(ranking):
                 score[pid] = score.get(pid, 0.0) + 1 / (RRF_K + r + 1)
-        top = sorted(score, key=lambda i: -score[i])[:k]
-        if not top:
+        ranked = sorted(score, key=lambda i: -score[i])
+        if not ranked:
             return {'hits': [], 'note': note}
         with self.tx() as db:
             rows = {r[0]: r for r in db.execute(
-                f'SELECT id, key, page, text FROM passages WHERE id IN ({",".join("?" * len(top))})', top)}
+                f'SELECT id, key, page, text FROM passages WHERE id IN ({",".join("?" * len(ranked))})', ranked)}
+        top, seen = [], {}
+        for i in ranked:
+            key = rows[i][1]
+            if per_paper and seen.get(key, 0) >= per_paper:
+                continue
+            seen[key] = seen.get(key, 0) + 1
+            top.append(i)
+            if len(top) == k:
+                break
         kr, vr = {p: i + 1 for i, p in enumerate(kw)}, {p: i + 1 for i, p in enumerate(vec)}
         hits = [Hit(i, rows[i][1], rows[i][2], rows[i][3], round(score[i], 5), kr.get(i), vr.get(i)) for i in top]
         return {'hits': [asdict(h) for h in hits], 'note': note}
