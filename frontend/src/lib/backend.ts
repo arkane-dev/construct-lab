@@ -13,6 +13,7 @@ export type UpdateInfo = main.UpdateInfo;
 export type Project = main.Project;
 export type FileEntry = main.FileEntry;
 export type FileText = main.FileText;
+export type TermKinds = main.TermKinds;
 export type SidecarStatus = main.SidecarStatus;
 export type ProviderConfig = llm.Config;
 export type Model = llm.Model;
@@ -160,6 +161,15 @@ export const backend = {
 	newFolder: (root: string, path: string): Promise<FileEntry> => (inWails ? Go.NewFolder(root, path) : filesStub.newFolder(path)),
 	renamePath: (root: string, from: string, to: string): Promise<FileEntry> => (inWails ? Go.RenamePath(root, from, to) : filesStub.rename(from, to)),
 	deletePath: (root: string, path: string): Promise<void> => (inWails ? Go.DeletePath(root, path) : filesStub.remove(path)),
+	// Terminals in the project folder: a shell, or Claude Code. Output arrives base64-encoded.
+	termKinds: (): Promise<TermKinds> => (inWails ? Go.TermKinds() : Promise.resolve({ shell: '', claude: '' })),
+	termStart: (root: string, kind: 'shell' | 'claude', cols: number, rows: number): Promise<string> =>
+		inWails ? Go.TermStart(root, kind, cols, rows) : Promise.reject(new Error('Terminals need the desktop app.')),
+	termWrite: (id: string, data: string): Promise<void> => (inWails ? Go.TermWrite(id, data) : Promise.resolve()),
+	termResize: (id: string, cols: number, rows: number): Promise<void> => (inWails ? Go.TermResize(id, cols, rows) : Promise.resolve()),
+	termClose: (id: string): Promise<void> => (inWails ? Go.TermClose(id) : Promise.resolve()),
+	onTermData: (id: string, fn: (b64: string) => void): (() => void) => (inWails ? Rt.EventsOn('term:' + id, fn) : () => {}),
+	onTermExit: (id: string, fn: (code: number) => void): (() => void) => (inWails ? Rt.EventsOn('term:' + id + ':exit', fn) : () => {}),
 	libraryRoot: (): Promise<string> => (inWails ? Go.LibraryRoot() : Promise.resolve('~/Research/library')),
 	/** One request to the Python service. JSON answers are parsed, text comes back as a string. */
 	async call<T>(method: string, path: string, body?: unknown): Promise<T> {

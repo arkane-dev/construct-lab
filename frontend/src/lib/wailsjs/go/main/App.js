@@ -122,6 +122,26 @@ export function SidecarStatus() {
   return window['go']['main']['App']['SidecarStatus']();
 }
 
+export function TermClose(arg1) {
+  return window['go']['main']['App']['TermClose'](arg1);
+}
+
+export function TermKinds() {
+  return window['go']['main']['App']['TermKinds']();
+}
+
+export function TermResize(arg1, arg2, arg3) {
+  return window['go']['main']['App']['TermResize'](arg1, arg2, arg3);
+}
+
+export function TermStart(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['TermStart'](arg1, arg2, arg3, arg4);
+}
+
+export function TermWrite(arg1, arg2) {
+  return window['go']['main']['App']['TermWrite'](arg1, arg2);
+}
+
 export function WriteText(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['WriteText'](arg1, arg2, arg3, arg4);
 }

@@ -63,4 +63,14 @@ export function SidecarRestart():Promise<void>;
 
 export function SidecarStatus():Promise<main.SidecarStatus>;
 
+export function TermClose(arg1:string):Promise<void>;
+
+export function TermKinds():Promise<main.TermKinds>;
+
+export function TermResize(arg1:string,arg2:number,arg3:number):Promise<void>;
+
+export function TermStart(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
+
+export function TermWrite(arg1:string,arg2:string):Promise<void>;
+
 export function WriteText(arg1:string,arg2:string,arg3:string,arg4:number):Promise<main.FileText>;

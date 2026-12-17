@@ -3,12 +3,20 @@
 <script lang="ts">
 	import { SectionHeader, Button, Input, Tag, Dialog } from '@cyberpunk-apps/neondeck';
 	import { Editor, languageFor } from '@cyberpunk-apps/editor';
+	import { onMount } from 'svelte';
 	import FileTree from '#lib/FileTree.svelte';
-	import { backend, workspace, type FileEntry } from '#lib';
+	import TerminalView from '#lib/TerminalView.svelte';
+	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
+	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
 	import { code, open, save, reload, close, renamed, find, isDirty, useProject } from '#lib/code.svelte.js';
 
 	const project = $derived(workspace.project);
-	$effect(() => { if (project) useProject(project.path); });
+	$effect(() => { if (project) { useProject(project.path); useRoot(project.path); } });
+
+	let kinds = $state<TermKinds>({ shell: '', claude: '' });
+	onMount(() => { backend.termKinds().then((k) => (kinds = k)); });
+	const activeTerm = $derived(terms.sessions.find((t) => t.key === terms.active));
+	const desktop = 'go' in window;
 
 	let selected = $state<FileEntry | null>(null);
 	let version = $state(0);
@@ -186,6 +194,31 @@
 				{:else}
 					<p class="nd-meta empty">Pick a file on the left. Ctrl+S saves.</p>
 				{/if}
+
+				<div class="termbar">
+					<ul class="tabs termtabs" aria-label="Terminals">
+						{#each terms.sessions as t (t.key)}
+							<li class="tab" class:on={terms.shown && t.key === terms.active}>
+								<button aria-current={terms.shown && t.key === terms.active ? 'true' : undefined} onclick={() => { terms.active = t.key; terms.shown = true; }}>
+									{t.label}{#if t.ended !== null}<span class="ended">ended</span>{/if}
+								</button>
+								<button class="x" aria-label={`Close ${t.label}`} onclick={() => closeTerm(t.key)}>×</button>
+							</li>
+						{/each}
+					</ul>
+					<Button size="sm" variant="outline" onclick={() => startTerm('shell')} disabled={!desktop}>+ Shell</Button>
+					<Button size="sm" variant="outline" onclick={() => startTerm('claude')} disabled={!desktop || !kinds.claude}>+ Claude Code</Button>
+					{#if terms.sessions.length}
+						<Button size="sm" variant="ghost" onclick={() => (terms.shown = !terms.shown)} aria-expanded={terms.shown}>{terms.shown ? 'Hide' : 'Show'} terminals</Button>
+					{/if}
+					{#if !desktop}<span class="nd-meta">Terminals need the desktop app.</span>
+					{:else if !kinds.claude}<span class="nd-meta">Claude Code isn't on PATH.</span>{/if}
+				</div>
+				{#if terms.shown && activeTerm}
+					<div class="termarea">
+						{#key activeTerm.key}<TerminalView key={activeTerm.key} label={activeTerm.label} />{/key}
+					</div>
+				{/if}
 			</section>
 		</div>
 		<p class="nd-meta msg" role="status" aria-live="polite">{#if error}<span class="err">{error}</span>{:else}{status}{/if}</p>
@@ -222,6 +255,10 @@
 	.editor { flex: 1; min-height: 0; }
 	.note { padding: var(--nd-space-5); border: 1px solid var(--nd-line); }
 	.banner { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3); border: 1px solid var(--nd-danger); margin: var(--nd-space-2) 0; }
+	.termbar { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); align-items: center; border-top: 1px solid var(--nd-line); padding-top: var(--nd-space-2); }
+	.termtabs { border-bottom: 0; }
+	.ended { color: var(--nd-text-dim); margin-left: 0.4rem; font-size: var(--nd-text-xs); }
+	.termarea { height: 40%; min-height: 10rem; border: 1px solid var(--nd-line); margin-top: var(--nd-space-2); }
 	.filebar { display: flex; flex-wrap: wrap; gap: var(--nd-space-4); align-items: center; padding: var(--nd-space-2) 0; }
 	.filebar :global(button) { margin-left: auto; }
 	.empty { padding: var(--nd-space-6); border: 1px dashed var(--nd-line-strong, var(--nd-line)); }
