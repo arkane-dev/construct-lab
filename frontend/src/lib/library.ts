@@ -147,6 +147,29 @@ export interface SavedAnswer {
 	created: number;
 }
 
+export interface ReviewSection {
+	title: string;
+	summary: string;
+	keys: string[]; // the section's papers
+	group: string; // the group it came from, '' for "Other work"
+	answer?: string;
+	sources?: QaSource[];
+	result?: QaResult;
+}
+export interface Review {
+	id?: number;
+	collection: string;
+	title: string;
+	question: string;
+	sections: ReviewSection[];
+	model: string;
+	created?: number;
+	updated?: number;
+}
+export interface ReviewListing extends Omit<Review, 'sections'> {
+	sections: number;
+}
+
 export type Metadata = Partial<Pick<Paper, 'title' | 'authors' | 'year' | 'venue' | 'doi' | 'arxiv' | 'url' | 'abstract' | 'kind' | 'source'>>;
 
 const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
@@ -189,10 +212,34 @@ export const library = {
 		backend.call<{ todo: { id: string; system: string; prompt: string }[] }>('GET', `/library/groups/naming?collection=${enc(collection)}&force=${force}`),
 	saveGroupNames: (collection: string, replies: Record<string, string>, model: string) =>
 		backend.call<{ named: number; failed: string[] }>('POST', '/library/groups/names', { collection, replies, model }),
+	reviewOutline: (collection: string) =>
+		backend.call<{ sections: ReviewSection[]; grouped: boolean; stale: boolean | null }>('GET', `/review/outline?collection=${enc(collection)}`),
+	reviewSection: (s: { title: string; summary: string; keys: string[]; question: string }) =>
+		backend.call<{ sources: QaSource[]; system: string; prompt: string; note: string }>('POST', '/review/section', s),
+	reviewSave: (r: Review) => backend.call<{ id: number }>('POST', '/review/save', r),
+	reviews: (collection: string) => backend.call<ReviewListing[]>('GET', `/review/list?collection=${enc(collection)}`),
+	review: (id: number) => backend.call<Review>('GET', `/review/${id}`),
+	deleteReview: (id: number) => backend.call<{ ok: boolean }>('DELETE', `/review/${id}`),
+	exportReview: (id: number, format: 'markdown' | 'latex') =>
+		backend.call<{ text: string; bib: string; flags: number; cited: number }>('GET', `/review/${id}/export?format=${format}`),
 	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
 };
 
 /** "Yao, Shunyu" → "Yao". Three or more authors → "Yao et al." */
+export const verdictLabels: Record<Verdict, string> = {
+	supported: 'supported', partial: 'partly supported', contradicted: 'sources disagree',
+	unsupported: 'not in the cited passage', uncited: 'no source', unchecked: 'not checked'
+};
+
+/** "12 claims: 10 supported, 1 partly supported, 1 no source." */
+export function tallyText(r: QaResult): string {
+	if (!r.tally) return '';
+	const t = r.tally;
+	const total = Object.values(t).reduce((a, b) => a + b, 0);
+	const parts = (Object.keys(verdictLabels) as Verdict[]).filter((v) => v !== 'supported' && t[v]).map((v) => `${t[v]} ${verdictLabels[v]}`);
+	return `${total} ${total === 1 ? 'claim' : 'claims'}: ${t.supported} supported${parts.length ? ', ' + parts.join(', ') : ''}.`;
+}
+
 /** The reader, opened at a passage: its page, highlighted by its first words. */
 export function passageHref(key: string, page: number, text: string): string {
 	const q = text.split(/\s+/).slice(0, 12).join(' ');

@@ -7,11 +7,12 @@
 	import SearchPanel from '#lib/SearchPanel.svelte';
 	import PassagesPanel from '#lib/PassagesPanel.svelte';
 	import AskPanel from '#lib/AskPanel.svelte';
+	import ReviewPanel from '#lib/ReviewPanel.svelte';
 	import { backend, workspace, service, library, authorsShort, type Paper, type Metadata } from '#lib';
 
 	let scope = $state('project');
 	let view = $state('list');
-	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }, { value: 'ask', label: 'Ask' }, { value: 'inside', label: 'Search inside' }, { value: 'search', label: 'Find online' }];
+	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }, { value: 'ask', label: 'Ask' }, { value: 'review', label: 'Review' }, { value: 'inside', label: 'Search inside' }, { value: 'search', label: 'Find online' }];
 	let search = $state('');
 	let papers = $state<Paper[]>([]);
 	let selected = $state<Paper | null>(null);
@@ -211,8 +212,10 @@
 	</p>
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
-	<div class="split">
-		{#if view === 'ask'}
+	<div class="split" class:wide={view === 'review'}>
+		{#if view === 'review'}
+			<ReviewPanel {collection} {papers} where={scope === 'project' && project ? 'project' : 'library'} />
+		{:else if view === 'ask'}
 			<AskPanel {collection} where={scope === 'project' && project ? 'project' : 'library'} />
 		{:else if view === 'inside'}
 			<PassagesPanel {collection} {papers} onpick={(key) => (selected = papers.find((p) => p.key === key) ?? selected)} />
@@ -256,6 +259,7 @@
 		</Panel>
 		{/if}
 
+		{#if view !== 'review'}
 		<Panel title="Paper" index="03" accent="cyan" meta={selected?.key ?? ''}>
 			{#if selected}
 				{@const p = selected}
@@ -286,6 +290,7 @@
 				<p class="nd-meta">Pick a paper to see it here.</p>
 			{/if}
 		</Panel>
+		{/if}
 	</div>
 </div>
 
@@ -373,5 +378,6 @@
 	.cands li { display: flex; gap: var(--nd-space-4); align-items: center; justify-content: space-between; padding: var(--nd-space-3); border: 1px solid var(--nd-line); }
 	.cands div { display: grid; gap: 2px; }
 	.err { color: var(--nd-danger); }
+	.split.wide { grid-template-columns: minmax(0, 1fr); }
 	@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 </style>
