@@ -78,6 +78,16 @@ export const filesStub = {
 		for (const d of [...dirs]) if (d === from || d.startsWith(from + '/')) { dirs.delete(d); dirs.add(to + d.slice(from.length)); }
 		return { name: name(to), path: to, dir: true, size: 0, mod: 0 };
 	},
+	async stat(paths: string[]): Promise<FileEntry[]> {
+		return paths.map((p) => {
+			const f = files.get(p);
+			return { name: name(p), path: p, dir: dirs.has(p), size: f?.text.length ?? 0, mod: f?.mod ?? 0 };
+		});
+	},
+	/** Change a file as another program would, for tests. */
+	touch(path: string, text: string) {
+		put(path, text);
+	},
 	async remove(path: string): Promise<void> {
 		path = clean(path);
 		if (!path || path === 'research.toml') throw new Error('that is the project itself');

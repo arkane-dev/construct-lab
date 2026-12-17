@@ -63,6 +63,8 @@ export function SidecarRestart():Promise<void>;
 
 export function SidecarStatus():Promise<main.SidecarStatus>;
 
+export function StatPaths(arg1:string,arg2:Array<string>):Promise<Array<main.FileEntry>>;
+
 export function TermClose(arg1:string):Promise<void>;
 
 export function TermKinds():Promise<main.TermKinds>;

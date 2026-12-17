@@ -11,13 +11,29 @@
 	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
 	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
 	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
-	import { code, open, save, reload, close, renamed, find, isDirty, useProject } from '#lib/code.svelte.js';
+	import { code, open, save, reload, close, renamed, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
 
 	const project = $derived(workspace.project);
 	$effect(() => { if (project) { useProject(project.path); useRoot(project.path); useKernelRoot(project.path); } });
 
 	let kinds = $state<TermKinds>({ shell: '', claude: '' });
-	onMount(() => { backend.termKinds().then((k) => (kinds = k)); });
+	onMount(() => {
+		backend.termKinds().then((k) => (kinds = k));
+		// Other programs change files too: Claude Code, a script, git. Look every two seconds,
+		// and when the window comes back into focus. The tree refreshes every few looks.
+		let n = 0;
+		const look = async () => {
+			if (document.hidden) return;
+			const changed = await checkDisk().catch(() => false);
+			if (changed || ++n % 3 === 0) version++;
+		};
+		const timer = setInterval(look, 2000);
+		window.addEventListener('focus', look);
+		return () => {
+			clearInterval(timer);
+			window.removeEventListener('focus', look);
+		};
+	});
 	const activeTerm = $derived(terms.sessions.find((t) => t.key === terms.active));
 	const desktop = 'go' in window;
 

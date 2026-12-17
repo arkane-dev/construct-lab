@@ -122,6 +122,10 @@ export function SidecarStatus() {
   return window['go']['main']['App']['SidecarStatus']();
 }
 
+export function StatPaths(arg1, arg2) {
+  return window['go']['main']['App']['StatPaths'](arg1, arg2);
+}
+
 export function TermClose(arg1) {
   return window['go']['main']['App']['TermClose'](arg1);
 }

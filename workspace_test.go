@@ -129,3 +129,15 @@ func TestWorkspaceBinaryBigRenameDelete(t *testing.T) {
 }
 
 func timeAfter(ms int64) time.Time { return time.UnixMilli(ms + 5000) }
+
+func TestStatPaths(t *testing.T) {
+	a, root := project(t)
+	f, _ := a.WriteText(root, "code/a.py", "x", 0)
+	got, err := a.StatPaths(root, []string{"code/a.py", "code/gone.py", "../outside"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Mod != f.Mod || got[0].Size != 1 || got[1].Mod != 0 || got[2].Mod != 0 {
+		t.Fatalf("%+v", got)
+	}
+}

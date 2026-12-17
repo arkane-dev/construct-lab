@@ -262,3 +262,22 @@ func (a *App) DeletePath(root, rel string) error {
 	}
 	return os.Remove(full)
 }
+
+// StatPaths reports each path's size and mod time, for noticing changes made outside the editor
+// (by Claude Code in a terminal, say). A missing file comes back with Mod 0.
+func (a *App) StatPaths(root string, paths []string) ([]FileEntry, error) {
+	if _, err := readProject(root); err != nil {
+		return nil, err
+	}
+	out := make([]FileEntry, 0, len(paths))
+	for _, rel := range paths {
+		e := FileEntry{Name: filepath.Base(rel), Path: rel}
+		if full, err := resolveIn(root, rel); err == nil {
+			if info, err := os.Stat(full); err == nil {
+				e.Dir, e.Size, e.Mod = info.IsDir(), info.Size(), info.ModTime().UnixMilli()
+			}
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}

@@ -87,3 +87,33 @@ export function renamed(from: string, to: string) {
 	if (code.active === from) code.active = to;
 	else if (code.active.startsWith(from + '/')) code.active = to + code.active.slice(from.length);
 }
+
+/**
+ * Notice changes made outside the editor, by Claude Code in a terminal for example. A tab with
+ * no edits of its own reloads. A tab with edits keeps them and says the file changed on disk,
+ * so the save offers "Load theirs" or "Keep mine". Returns true if anything changed.
+ */
+export async function checkDisk(): Promise<boolean> {
+	const open = code.files.filter((f) => !f.binary && !f.tooBig);
+	if (!code.root || !open.length) return false;
+	const root = code.root;
+	const stats = await backend.statPaths(root, open.map((f) => f.path));
+	if (code.root !== root) return false;
+	let changed = false;
+	for (const st of stats) {
+		const f = find(st.path);
+		if (!f || st.mod === f.mod) continue;
+		changed = true;
+		if (st.mod === 0) {
+			f.error = 'This file was deleted or moved on disk. Save to write it again.';
+			f.conflict = false;
+			f.mod = 0;
+		} else if (!isDirty(f)) {
+			await reload(f.path);
+		} else {
+			f.conflict = true;
+			f.error = 'This file changed on disk since you opened it.';
+		}
+	}
+	return changed;
+}

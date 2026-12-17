@@ -160,6 +160,7 @@ export const backend = {
 	newFile: (root: string, path: string): Promise<FileEntry> => (inWails ? Go.NewFile(root, path) : filesStub.newFile(path)),
 	newFolder: (root: string, path: string): Promise<FileEntry> => (inWails ? Go.NewFolder(root, path) : filesStub.newFolder(path)),
 	renamePath: (root: string, from: string, to: string): Promise<FileEntry> => (inWails ? Go.RenamePath(root, from, to) : filesStub.rename(from, to)),
+	statPaths: (root: string, paths: string[]): Promise<FileEntry[]> => (inWails ? Go.StatPaths(root, paths).then((x) => x ?? []) : filesStub.stat(paths)),
 	deletePath: (root: string, path: string): Promise<void> => (inWails ? Go.DeletePath(root, path) : filesStub.remove(path)),
 	// Terminals in the project folder: a shell, or Claude Code. Output arrives base64-encoded.
 	termKinds: (): Promise<TermKinds> => (inWails ? Go.TermKinds() : Promise.resolve({ shell: '', claude: '' })),
