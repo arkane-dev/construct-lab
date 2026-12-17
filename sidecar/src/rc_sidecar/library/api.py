@@ -182,6 +182,26 @@ def build_groups(request: Request, body: Build):
     return {'state': job.state, 'step': job.step}
 
 
+class Names(BaseModel):
+    collection: str = ''
+    replies: dict[str, str]
+    model: str = ''
+
+
+@router.get('/groups/naming')
+def groups_to_name(request: Request, collection: str = '', force: bool = False):
+    from ..groups import naming
+    groups = request.app.state.grouper.groups(collection)['groups']
+    return {'todo': naming.todo(lib(request), collection, groups, force)}
+
+
+@router.post('/groups/names')
+def save_group_names(request: Request, body: Names):
+    from ..groups import naming
+    groups = request.app.state.grouper.groups(body.collection)['groups']
+    return naming.save(lib(request), body.collection, groups, body.replies, body.model)
+
+
 # ---- Search online and fetch
 
 

@@ -1,5 +1,5 @@
 export { app } from './config.js';
-export { backend, win, inWails } from './backend.js';
+export { backend, win, inWails, complete } from './backend.js';
 export type {
 	AppInfo, Settings, UpdateInfo, Project, SidecarStatus, ProviderConfig, ProviderKind, Model, ChatMessage, ChatRequest, ChatEnd, ChatResult
 } from './backend.js';

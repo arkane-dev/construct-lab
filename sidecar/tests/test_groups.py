@@ -100,6 +100,15 @@ def test_ids_survive_a_rebuild_and_cache_is_used(grouper):
     assert len(kept) >= len([x for x in before]) // 2
 
 
+def test_sentence_case_keeps_names():
+    from rc_sidecar.groups.naming import sentence_case
+    ctx = 'agent personas in a trust game. Claude Opus and GPT-4 agents. LLM-generated text. quantum simulation'
+    assert sentence_case('LLM-Generated Agent Personas', ctx) == 'LLM-generated agent personas'
+    assert sentence_case('In-Context Learning with Claude Opus', ctx) == 'In-Context Learning with Claude Opus'
+    assert sentence_case('Trust Game Agents', ctx) == 'Trust game agents'
+    assert sentence_case('Quantum Simulation with GPT-4', ctx) == 'Quantum simulation with GPT-4'
+
+
 def test_scope_and_api(tmp_path, monkeypatch):
     monkeypatch.setattr(service, 'CHUNK_TOKENS', 120)
     monkeypatch.setenv('RC_DATA', str(tmp_path / 'data'))
@@ -120,9 +129,29 @@ def test_scope_and_api(tmp_path, monkeypatch):
     assert g['papers'] == 4
     assert all(p['key'].startswith('des') for x in g['groups'] for p in x['papers'])
     assert c.get('/library/groups', headers=H).json()['built'] is None  # the whole library is its own scope
+
+    # Naming: a prompt per group with papers, replies stored, kept until the group changes.
+    todo = c.get('/library/groups/naming', params={'collection': 'proj'}, headers=H).json()['todo']
+    with_papers = [x for x in g['groups'] if x['papers']]
+    assert len(todo) == len(with_papers) and 'Paper 1:' in todo[0]['prompt'] and 'Key phrases:' in todo[0]['prompt']
+    replies = {t['id']: json.dumps({'name': f'topic {i}', 'summary': 'These papers study queues in simulation.'})
+               for i, t in enumerate(todo)}
+    replies[todo[0]['id']] = 'not json'
+    r = c.post('/library/groups/names', json={'collection': 'proj', 'replies': replies, 'model': 'm'}, headers=H).json()
+    assert r['named'] == len(todo) - 1 and r['failed'] == [todo[0]['id']]
+    g = c.get('/library/groups', params={'collection': 'proj'}, headers=H).json()
+    named = {x['id']: x for x in g['groups']}
+    assert named[todo[1]['id']]['name'] == 'Topic 1' and named[todo[1]['id']]['summary'] == 'Queues in simulation.'
+    assert named[todo[0]['id']]['name'] == ''
+    left = c.get('/library/groups/naming', params={'collection': 'proj'}, headers=H).json()['todo']
+    assert [t['id'] for t in left] == [todo[0]['id']], 'named groups are not asked again'
+    assert len(c.get('/library/groups/naming', params={'collection': 'proj', 'force': True}, headers=H).json()['todo']) == len(todo)
+
     lib.delete('des0')
     g = c.get('/library/groups', params={'collection': 'proj'}, headers=H).json()
     assert g['stale'] and all(p['key'] != 'des0' for x in g['groups'] for p in x['papers'])
+    assert not any(x['name'] for x in g['groups'] if any(True for _ in x['papers']) and x['id'] in replies
+                   and len(x['papers']) != len(named[x['id']]['papers'])), 'a changed group loses its name'
 
 
 SPIKE = HERE.parents[1] / 'spike' / 'qa' / 'papers'

@@ -21,6 +21,7 @@ from ..library.store import Library, Paper
 from .build import cluster, noun_graph, prune
 from .extract import NounPhrases
 from .match import match, new_id
+from . import naming
 
 CHUNK_TOKENS = 1200
 KEY_IDEAS = 8
@@ -183,6 +184,7 @@ class Grouper:
     def __post_init__(self):
         with self.lib.tx() as db:
             db.executescript(SCHEMA)
+        naming.setup(self.lib)
 
     # ---- phrases, cached by chunk text
 
@@ -301,6 +303,10 @@ class Grouper:
             'built': st[0] if st else None, 'seconds': st[1] if st else None, 'papers': st[2] if st else 0,
             'chunks': st[3] if st else 0, 'phrases': st[4] if st else 0, 'stale': stale,
             'job': {'state': job.state, 'step': job.step, 'error': job.error, 'done': job.done, 'total': job.total},
-            'groups': [{'id': g, 'level': lv, 'parent': par, 'label': lab, 'phrases': json.loads(ph),
-                        'papers': papers.get(g, [])} for g, lv, par, lab, ph in gs],
+            'groups': self._named(scope, [{'id': g, 'level': lv, 'parent': par, 'label': lab, 'phrases': json.loads(ph),
+                                           'papers': papers.get(g, [])} for g, lv, par, lab, ph in gs]),
         }
+
+    def _named(self, scope: str, groups: list[dict]) -> list[dict]:
+        naming.merge(self.lib, scope, groups)
+        return groups

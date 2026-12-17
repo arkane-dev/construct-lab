@@ -29,11 +29,11 @@ const stubGroups: Groups = {
 	built: now - 3600, seconds: 15.7, papers: 4, chunks: 120, phrases: 140, stale: true,
 	job: { state: 'idle', step: '', error: '', done: 0, total: 0 },
 	groups: [
-		{ id: 'c1', level: 0, parent: null, label: 'agent behaviors, economic behavior, human subjects', phrases: ['agent behaviors', 'economic behavior', 'human subjects', 'trust game', 'social science'],
+		{ id: 'c1', level: 0, parent: null, name: 'Economic behaviour of LLM agents', summary: 'LLM agents play economic games, and their choices are compared with human subjects.', label: 'agent behaviors, economic behavior, human subjects', phrases: ['agent behaviors', 'economic behavior', 'human subjects', 'trust game', 'social science'],
 			papers: [{ key: 'xie2024large', chunks: 20, share: 0.6 }, { key: 'gao2023large', chunks: 9, share: 0.3 }] },
-		{ id: 'c2', level: 0, parent: null, label: 'multi-agent simulation, out-of-order execution, scaling', phrases: ['multi-agent simulation', 'out-of-order execution', 'scaling', 'dependency graph'],
+		{ id: 'c2', level: 0, parent: null, name: '', summary: '', label: 'multi-agent simulation, out-of-order execution, scaling', phrases: ['multi-agent simulation', 'out-of-order execution', 'scaling', 'dependency graph'],
 			papers: [{ key: 'xie2024ai', chunks: 8, share: 0.7 }] },
-		{ id: 'c3', level: 1, parent: 'c1', label: 'trust game, repeated trust game', phrases: ['trust game', 'repeated trust game'],
+		{ id: 'c3', level: 1, parent: 'c1', name: 'Trust games', summary: '', label: 'trust game, repeated trust game', phrases: ['trust game', 'repeated trust game'],
 			papers: [{ key: 'xie2024large', chunks: 12, share: 0.4 }] }
 	]
 };
@@ -85,6 +85,9 @@ export async function browserCall<T>(method: string, path: string, _body?: unkno
 		return { hits, note: 'Keyword search only: no answer from http://localhost:11434/v1 (ConnectError)' } as T;
 	}
 	if (method === 'GET' && url.pathname === '/library/groups') return stubGroups as T;
+	if (method === 'GET' && url.pathname === '/library/groups/naming')
+		return { todo: stubGroups.groups.filter((g) => !g.name || url.searchParams.get('force') === 'true').map((g) => ({ id: g.id, system: 'Name the group.', prompt: g.label })) } as T;
+	if (method === 'POST' && url.pathname === '/library/groups/names') return { named: 0, failed: [] } as T;
 	if (method === 'POST' && url.pathname === '/library/groups/build') {
 		stubGroups.job = { state: 'done', step: '', error: '', done: 0, total: 0 };
 		stubGroups.built = Date.now() / 1000;

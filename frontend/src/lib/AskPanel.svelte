@@ -3,7 +3,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { Button, Panel, Tag, Textarea } from '@cyberpunk-apps/neondeck';
 	import {
-		backend, library, passageHref,
+		complete, library, passageHref,
 		type ChatRequest, type QaResult, type QaSentence, type QaSource, type SavedAnswer, type Verdict
 	} from '#lib';
 
@@ -49,13 +49,9 @@
 
 	/** One model call through the app (keys stay in Go). Resolves with the whole text. */
 	function call(req: ChatRequest, onText?: (t: string) => void): Promise<{ text: string; model: string }> {
-		return new Promise((resolve, reject) => {
-			stop = backend.chat('', req, onText ?? (() => {}), (end) => {
-				stop = null;
-				if (end.error) reject(new Error(end.error));
-				else resolve({ text: end.result.text, model: end.result.model });
-			});
-		});
+		const c = complete(req, onText);
+		stop = c.stop;
+		return c.done.finally(() => (stop = null));
 	}
 
 	async function ask() {

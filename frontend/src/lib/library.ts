@@ -44,7 +44,9 @@ export interface Group {
 	id: string;
 	level: number; // 0 is the top
 	parent: string | null;
-	label: string;
+	label: string; // key phrases, from the build
+	name: string; // from a model, '' until named
+	summary: string;
 	phrases: string[];
 	papers: { key: string; chunks: number; share: number }[];
 }
@@ -183,6 +185,10 @@ export const library = {
 		backend.call<QaResult>('POST', '/qa/apply', b),
 	answers: (collection: string) => backend.call<SavedAnswer[]>('GET', `/qa/answers?collection=${enc(collection)}`),
 	deleteAnswer: (id: number) => backend.call<{ ok: boolean }>('DELETE', `/qa/answers/${id}`),
+	groupsToName: (collection: string, force = false) =>
+		backend.call<{ todo: { id: string; system: string; prompt: string }[] }>('GET', `/library/groups/naming?collection=${enc(collection)}&force=${force}`),
+	saveGroupNames: (collection: string, replies: Record<string, string>, model: string) =>
+		backend.call<{ named: number; failed: string[] }>('POST', '/library/groups/names', { collection, replies, model }),
 	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
 };
 

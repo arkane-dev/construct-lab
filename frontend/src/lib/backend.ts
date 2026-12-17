@@ -188,6 +188,21 @@ export const backend = {
 	}
 };
 
+/**
+ * One model call as a promise, with the whole text at the end. `stop()` ends it early;
+ * the promise then rejects with "stopped". Empty provider or model means the defaults.
+ */
+export function complete(req: ChatRequest, onText?: (t: string) => void): { done: Promise<{ text: string; model: string }>; stop: () => void } {
+	let stop = () => {};
+	const done = new Promise<{ text: string; model: string }>((resolve, reject) => {
+		stop = backend.chat('', req, onText ?? (() => {}), (end) => {
+			if (end.error) reject(new Error(end.error));
+			else resolve({ text: end.result.text, model: end.result.model });
+		});
+	});
+	return { done, stop: () => stop() };
+}
+
 export const win = {
 	minimise: () => inWails && Rt.WindowMinimise(),
 	toggleMaximise: () => inWails && Rt.WindowToggleMaximise(),
