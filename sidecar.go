@@ -2,12 +2,12 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -306,7 +306,7 @@ func (s *Sidecar) request(ctx context.Context, port int, method, path, body stri
 // serviceError pulls FastAPI's {"detail": "..."} message out of an error response.
 func serviceError(status string, body []byte) string {
 	var e struct {
-		Detail any `json:"detail"`
+		Detail any    `json:"detail"`
 		Error  string `json:"error"`
 	}
 	if json.Unmarshal(body, &e) == nil {

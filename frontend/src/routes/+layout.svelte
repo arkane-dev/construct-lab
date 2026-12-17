@@ -6,6 +6,7 @@
 	import { app, backend, inWails, prefs, loadPrefs, listenForUpdates, workspace, service, loadWorkspace, watchService, type AppInfo } from '#lib';
 	import WindowControls from '#lib/WindowControls.svelte';
 	import UpdateBanner from '#lib/UpdateBanner.svelte';
+	import { code, isDirty } from '#lib/code.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -23,11 +24,29 @@
 		};
 	});
 
+	// Tell Go which files have unsaved edits, so closing the window asks first. Only when the
+	// list changes, not on every keystroke.
+	let lastUnsaved = '';
+	$effect(() => {
+		const paths = code.files.filter(isDirty).map((f) => f.path);
+		const key = paths.join('\n');
+		if (key !== lastUnsaved) {
+			lastUnsaved = key;
+			backend.setUnsaved(paths);
+		}
+	});
+	// Browsers get the same guard from beforeunload.
+	function beforeUnload(e: BeforeUnloadEvent) {
+		if (!inWails && code.files.some(isDirty)) e.preventDefault();
+	}
+
 	// With the hash router, page.url.hash holds the route ("#/settings"); "" means home.
 	const current = $derived(page.url.hash || '#/');
 	const viewName = $derived(app.nav.find((n) => n.href === current)?.label ?? 'Research Companion');
 	const tone = (s?: string) => (s === 'ready' ? 'success' : s === 'error' ? 'danger' : 'warning');
 </script>
+
+<svelte:window onbeforeunload={beforeUnload} />
 
 <svelte:head>
 	<title>{viewName} · Research Companion</title>

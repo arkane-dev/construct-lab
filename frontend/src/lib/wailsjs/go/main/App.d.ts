@@ -55,6 +55,8 @@ export function SaveSettings(arg1:main.Settings):Promise<void>;
 
 export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function SetUnsaved(arg1:Array<string>):Promise<void>;
+
 export function SettingsPath():Promise<string>;
 
 export function SidecarHealth():Promise<string>;

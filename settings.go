@@ -2,13 +2,13 @@ package main
 
 import (
 	"encoding/json"
-
-	"github.com/arkane-dev/neondeck/llm"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/arkane-dev/neondeck/llm"
 )
 
 // Settings are user preferences, stored as JSON in the OS config dir
@@ -34,7 +34,7 @@ type Settings struct {
 	RecentProjects []string `json:"recentProjects"`
 	// LibraryPath is the paper library's folder. Empty means ~/Research/library.
 	LibraryPath string `json:"libraryPath"`
-	LastProject    string   `json:"lastProject"`
+	LastProject string `json:"lastProject"`
 }
 
 func defaultSettings() Settings {

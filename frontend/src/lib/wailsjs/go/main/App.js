@@ -106,6 +106,10 @@ export function SaveText(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveText'](arg1, arg2, arg3);
 }
 
+export function SetUnsaved(arg1) {
+  return window['go']['main']['App']['SetUnsaved'](arg1);
+}
+
 export function SettingsPath() {
   return window['go']['main']['App']['SettingsPath']();
 }

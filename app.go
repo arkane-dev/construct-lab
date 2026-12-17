@@ -24,8 +24,9 @@ type App struct {
 	chats    chats
 	terms    terminals
 
-	mu     sync.Mutex
-	update UpdateInfo // the last check's result, which InstallUpdate installs
+	mu      sync.Mutex
+	update  UpdateInfo // the last check's result, which InstallUpdate installs
+	unsaved []string   // open files with unsaved edits, from the Code view
 }
 
 func NewApp() *App {
