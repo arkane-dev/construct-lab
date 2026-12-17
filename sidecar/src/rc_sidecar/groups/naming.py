@@ -104,17 +104,32 @@ def sentence_case(name: str, context: str) -> str:
     """Models write Title Case even when asked not to. Lowercase a capitalised word after the first
     when the source text has it in lowercase: "Agent Personas" → "agent personas", but "Claude
     Opus" and "LLM" stay, since the text never writes them in lowercase."""
-    lower = set(re.findall(r'\b[a-z][a-z-]*\b', context))
-    words = name.split(' ')
+    lower = set(re.findall(r'[a-z]+', context))
 
-    def fix(p: str) -> str:
-        return p.lower() if re.fullmatch(r'[A-Z][a-z]+', p) and p.lower() in lower else p
+    def fix(p: str, after_hyphen: bool) -> str:
+        if not re.fullmatch(r'[A-Z][a-z]+', p):
+            return p  # LLM, GPT-4, iPhone: leave
+        w = p.lower()
+        # A compound's tail (-Based, -Powered, -Driven) is never a name. Otherwise only when the
+        # papers write the word in lowercase, as is or plural.
+        return w if after_hyphen or w in lower or w + 's' in lower or w + 'es' in lower else p
 
     out = []
-    for i, w in enumerate(words):
-        parts = w.split('-')
-        out.append('-'.join(p if i == 0 and j == 0 else fix(p) for j, p in enumerate(parts)))
+    for i, word in enumerate(name.split(' ')):
+        parts = word.split('-')
+        out.append('-'.join(p if i == 0 and j == 0 else fix(p, j > 0) for j, p in enumerate(parts)))
     return ' '.join(out)
+
+
+def vocabulary(lib: Library, group: dict, chars: int = 20000) -> str:
+    """Text that shows how the group's papers write their words: the prompt, and the start of each paper."""
+    parts = [prompt(lib, group)]
+    for gp in group['papers'][:MAX_PAPERS]:
+        f = lib.folder(gp['key']) / 'content.md'
+        if f.exists():
+            with open(f, errors='replace') as fh:
+                parts.append(fh.read(chars))
+    return '\n'.join(parts)
 
 
 def save(lib: Library, scope: str, groups: list[dict], replies: dict[str, str], model: str = '') -> dict:
@@ -130,7 +145,7 @@ def save(lib: Library, scope: str, groups: list[dict], replies: dict[str, str], 
         except (ValueError, json.JSONDecodeError):
             failed.append(gid)
             continue
-        name = sentence_case(name, prompt(lib, g))
+        name = sentence_case(name, vocabulary(lib, g))
         rows.append((scope, gid, signature(g), name, summary, model, time.time()))
         named += 1
     with lib.tx() as db:

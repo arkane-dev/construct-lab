@@ -104,9 +104,12 @@ def test_sentence_case_keeps_names():
     from rc_sidecar.groups.naming import sentence_case
     ctx = 'agent personas in a trust game. Claude Opus and GPT-4 agents. LLM-generated text. quantum simulation'
     assert sentence_case('LLM-Generated Agent Personas', ctx) == 'LLM-generated agent personas'
-    assert sentence_case('In-Context Learning with Claude Opus', ctx) == 'In-Context Learning with Claude Opus'
+    assert sentence_case('In-Context Learning with Claude Opus', ctx) == 'In-context Learning with Claude Opus'
     assert sentence_case('Trust Game Agents', ctx) == 'Trust game agents'
     assert sentence_case('Quantum Simulation with GPT-4', ctx) == 'Quantum simulation with GPT-4'
+    assert sentence_case('Agent Configuration in Risk-Based Simulation', 'configuration of agents, risk, simulation') == \
+        'Agent configuration in risk-based simulation'
+    assert sentence_case('LLM-Powered Agent Simulations', 'agents') == 'LLM-powered agent Simulations'
 
 
 def test_scope_and_api(tmp_path, monkeypatch):
