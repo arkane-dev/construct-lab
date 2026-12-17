@@ -52,7 +52,8 @@ function labelOf(code: string): string {
 	return line.trim().slice(0, 60);
 }
 
-export async function run(path: string, code: string) {
+/** Runs code in the file's kernel. onstart gets the live run, which fills in as output comes. */
+export async function run(path: string, code: string, onstart?: (r: KernelRun) => void): Promise<KernelRun | undefined> {
 	const root = kernel.root;
 	// mlflow in the code logs to the project's own tracking server.
 	const t = await backend.trackingInfo(root).catch(() => null);
@@ -64,12 +65,14 @@ export async function run(path: string, code: string) {
 	list.push({ ...started, label: labelOf(code) });
 	if (list.length > KEEP) list.splice(0, list.length - KEEP);
 	let r = list[list.length - 1];
+	onstart?.(r);
 	while (!FINISHED.includes(r.state)) {
 		const next = await backend.call<KernelRun>('GET', `/kernels/runs/${r.id}?since=${r.version}&wait=1`);
 		if (kernel.root !== root) return; // another project opened meanwhile
 		Object.assign(r, next);
 		r = list.find((x) => x.id === r.id) ?? r;
 	}
+	return r;
 }
 
 const act = (what: string, path: string) => backend.call('POST', `/kernels/${what}`, { root: kernel.root, path });

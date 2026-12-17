@@ -8,6 +8,8 @@
 	import FileTree from '#lib/FileTree.svelte';
 	import TerminalView from '#lib/TerminalView.svelte';
 	import OutputPanel from '#lib/OutputPanel.svelte';
+	import NotebookView from '#lib/NotebookView.svelte';
+	import { blank as blankNotebook } from '#lib/notebook.js';
 	import type { EditorView } from '@codemirror/view';
 	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
 	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
@@ -125,6 +127,8 @@
 		await run(async () => {
 			if (a.kind === 'file') {
 				const e = await backend.newFile(project.path, path);
+				// A new notebook starts as a valid one, with one empty code cell.
+				if (/\.ipynb$/i.test(e.path)) await backend.writeText(project.path, e.path, blankNotebook(), 0);
 				selected = e;
 				await open(e.path);
 			} else if (a.kind === 'folder') {
@@ -179,8 +183,10 @@
 	// Running Python: Ctrl+Enter or the Run button.
 	let editorView = $state<EditorView | null>(null);
 	let outputShown = $state<Record<string, boolean>>({});
+	const notebook = $derived(!!active && /\.ipynb$/i.test(active.path));
 	const runnable = $derived(!!active && /\.py$/i.test(active.path) && !active.binary && !active.tooBig);
-	const showOutput = $derived(!!active && (outputShown[active.path] ?? runsFor(active.path).length > 0));
+	// Notebooks show output in their cells, not in the side panel.
+	const showOutput = $derived(!!active && !notebook && (outputShown[active.path] ?? runsFor(active.path).length > 0));
 
 	async function runAt(whole = false) {
 		if (!active || !runnable) return;
@@ -209,6 +215,8 @@
 	const name = (p: string) => p.split('/').pop() ?? p;
 	const lang = $derived(active ? languageFor(active.path).label : '');
 	const lines = $derived(active ? active.text.split('\n').length : 0);
+	// A quick count: parsing a big notebook on every keystroke would slow typing.
+	const cellCount = $derived(notebook && active ? (active.text.match(/"cell_type":/g) ?? []).length : 0);
 </script>
 
 <svelte:window onkeydown={keys} />
@@ -265,13 +273,17 @@
 							<p class="nd-meta note">{active.path} is {(active.size / 1048576).toFixed(1)} MB, too big to edit here.</p>
 						{:else}
 							{#key active.path}
-								<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} />
+								{#if notebook}
+									<NotebookView file={active} onsave={saveActive} />
+								{:else}
+									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} />
+								{/if}
 							{/key}
 						{/if}
 					</div>
 					<div class="filebar">
 						<span class="nd-meta fpath" title={active.path}>{active.path}</span>
-						<span class="nd-meta">{lang} · {lines} lines</span>
+						<span class="nd-meta">{notebook ? `Notebook · ${cellCount} cells` : `${lang} · ${lines} lines`}</span>
 						{#if isDirty(active)}<Tag tone="warning">unsaved</Tag>{:else}<Tag tone="success">saved</Tag>{/if}
 						<div class="acts">
 						{#if runnable}

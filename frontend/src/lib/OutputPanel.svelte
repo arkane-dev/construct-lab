@@ -1,7 +1,8 @@
 <!-- What running a file printed and drew: text, results, errors and plots, newest last. -->
 <script lang="ts">
 	import { Button, Tag } from '@cyberpunk-apps/neondeck';
-	import { runsFor, busy, interrupt, restart, clear, stripAnsi, FINISHED, type Output } from './kernels.svelte';
+	import { runsFor, busy, interrupt, restart, clear, FINISHED } from './kernels.svelte';
+	import OutputView from './OutputView.svelte';
 
 	let { path }: { path: string } = $props();
 	const runs = $derived(runsFor(path));
@@ -18,21 +19,6 @@
 	});
 
 	const tone = (s: string) => (s === 'done' ? 'success' : s === 'error' ? 'danger' : s === 'interrupted' ? 'warning' : 'info');
-
-	function image(o: Output): { src: string; type: string } | null {
-		const d = o.data ?? {};
-		if (d['image/png']) return { src: `data:image/png;base64,${d['image/png']}`, type: 'png' };
-		if (d['image/jpeg']) return { src: `data:image/jpeg;base64,${d['image/jpeg']}`, type: 'jpeg' };
-		// SVG as an image: scripts in it never run.
-		if (d['image/svg+xml']) return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d['image/svg+xml'])}`, type: 'svg' };
-		return null;
-	}
-
-	// A figure's text/plain is often a repr like <Figure size 640x480 with 1 Axes>: no help as alt text.
-	function altText(o: Output, n: number): string {
-		const plain = stripAnsi(o.data?.['text/plain'] ?? '').trim();
-		return plain && !/^<.*>$/s.test(plain) ? plain : `Figure from run ${n}`;
-	}
 
 	async function act(f: () => Promise<unknown>, done: string) {
 		try {
@@ -67,20 +53,7 @@
 					{#if r.step}<span class="nd-meta">{r.step}…</span>{/if}
 				</header>
 				{#if r.error}<pre class="err">{r.error}</pre>{/if}
-				{#each r.outputs as o, j (j)}
-					{#if o.output_type === 'stream'}
-						<pre class:stderr={o.name === 'stderr'}>{stripAnsi(o.text ?? '')}</pre>
-					{:else if o.output_type === 'error'}
-						<pre class="err">{stripAnsi((o.traceback ?? []).join('\n')) || `${o.ename}: ${o.evalue}`}</pre>
-					{:else}
-						{@const img = image(o)}
-						{#if img}
-							<img src={img.src} alt={altText(o, r.execution_count ?? i + 1)} />
-						{:else if o.data?.['text/plain']}
-							<pre>{stripAnsi(o.data['text/plain'])}</pre>
-						{/if}
-					{/if}
-				{/each}
+				<OutputView outputs={r.outputs} n={r.execution_count ?? i + 1} />
 				{#if !FINISHED.includes(r.state) && !r.outputs.length && !r.step}<p class="nd-meta">running…</p>{/if}
 			</article>
 		{/each}
@@ -97,8 +70,5 @@
 	header { display: flex; gap: var(--nd-space-2); align-items: center; flex-wrap: wrap; margin-bottom: var(--nd-space-2); }
 	.count { font-family: var(--nd-font-mono); color: var(--nd-text-dim); font-size: var(--nd-text-sm); }
 	.label { color: var(--nd-text-dim); font-size: var(--nd-text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 20rem; }
-	pre { margin: 0 0 var(--nd-space-2); white-space: pre-wrap; word-break: break-word; font-size: var(--nd-text-sm); background: var(--nd-void); padding: var(--nd-space-2); }
-	.stderr { color: #f6bd6a; }
-	.err { color: #ff7a8f; }
-	img { max-width: 100%; background: #fff; display: block; margin: 0 0 var(--nd-space-2); }
+	.err { color: #ff7a8f; margin: 0 0 var(--nd-space-2); white-space: pre-wrap; word-break: break-word; font-size: var(--nd-text-sm); background: var(--nd-void); padding: var(--nd-space-2); }
 </style>
