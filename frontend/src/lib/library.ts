@@ -87,6 +87,25 @@ export interface SearchQuery {
 	open_access?: boolean;
 }
 
+export interface Hit {
+	id: number;
+	key: string;
+	page: number; // 0: title and abstract
+	text: string;
+	score: number;
+	keyword_rank: number | null;
+	vector_rank: number | null;
+}
+
+export interface IndexStatus {
+	papers: number;
+	passages: number;
+	embedded: number;
+	model: string;
+	embed_error: string;
+	job: { state: string; step: string; error: string; done: number; total: number };
+}
+
 export type Metadata = Partial<Pick<Paper, 'title' | 'authors' | 'year' | 'venue' | 'doi' | 'arxiv' | 'url' | 'abstract' | 'kind' | 'source'>>;
 
 const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
@@ -113,6 +132,10 @@ export const library = {
 	search: (q: SearchQuery) => backend.call<{ results: Candidate[]; errors: Record<string, string> }>('POST', '/library/search', q),
 	fetch: (candidate: Candidate, collection: string) =>
 		backend.call<Imported & { note: string }>('POST', '/library/fetch', { candidate, collection }),
+	passages: (query: string, collection: string, k = 12) =>
+		backend.call<{ hits: Hit[]; note: string }>('POST', '/index/search', { query, collection, k }),
+	indexStatus: () => backend.call<IndexStatus>('GET', '/index/status'),
+	reindex: () => backend.call<{ state: string }>('POST', '/index/update'),
 	pdfUrl: (key: string) => `/library-files/${enc(key)}/original.pdf`
 };
 

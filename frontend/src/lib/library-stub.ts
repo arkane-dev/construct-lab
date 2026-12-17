@@ -74,6 +74,16 @@ export async function browserCall<T>(method: string, path: string, _body?: unkno
 		papers.push(p);
 		return { paper: p, duplicate: false, matched: true, note: c.pdf_url ? '' : 'No open-access PDF. Attach it by hand.' } as T;
 	}
+	if (method === 'GET' && url.pathname === '/index/status')
+		return { papers: papers.length, passages: 120, embedded: 0, model: 'nomic-embed-text', embed_error: 'no answer from http://localhost:11434/v1 (ConnectError)', job: { state: 'done', step: '', error: '', done: 0, total: 0 } } as T;
+	if (method === 'POST' && url.pathname === '/index/update') return { state: 'running' } as T;
+	if (method === 'POST' && url.pathname === '/index/search') {
+		const words = String((_body as { query: string }).query).toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+		const hits = papers
+			.filter((p) => words.some((w) => p.title.toLowerCase().includes(w)))
+			.map((p, i) => ({ id: i, key: p.key, page: i % 2 ? 0 : 3, text: `${p.title}. Agents in a trust game send money to a partner, and the amount sent measures trust. We compare $\\beta$ across models and find the agents trust humans more than other agents.`, score: 0.03 - i / 1000, keyword_rank: i + 1, vector_rank: null }));
+		return { hits, note: 'Keyword search only: no answer from http://localhost:11434/v1 (ConnectError)' } as T;
+	}
 	if (method === 'GET' && url.pathname === '/library/groups') return stubGroups as T;
 	if (method === 'POST' && url.pathname === '/library/groups/build') {
 		stubGroups.job = { state: 'done', step: '', error: '', done: 0, total: 0 };

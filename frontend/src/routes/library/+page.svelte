@@ -5,11 +5,12 @@
 	import { Markdown } from '@cyberpunk-apps/markdown';
 	import GroupsPanel from '#lib/GroupsPanel.svelte';
 	import SearchPanel from '#lib/SearchPanel.svelte';
+	import PassagesPanel from '#lib/PassagesPanel.svelte';
 	import { backend, workspace, service, library, authorsShort, type Paper, type Metadata } from '#lib';
 
 	let scope = $state('project');
 	let view = $state('list');
-	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }, { value: 'search', label: 'Find online' }];
+	const views = [{ value: 'list', label: 'List' }, { value: 'groups', label: 'Groups' }, { value: 'inside', label: 'Search inside' }, { value: 'search', label: 'Find online' }];
 	let search = $state('');
 	let papers = $state<Paper[]>([]);
 	let selected = $state<Paper | null>(null);
@@ -210,7 +211,9 @@
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	<div class="split">
-		{#if view === 'search'}
+		{#if view === 'inside'}
+			<PassagesPanel {collection} {papers} onpick={(key) => (selected = papers.find((p) => p.key === key) ?? selected)} />
+		{:else if view === 'search'}
 			<SearchPanel
 				{collection}
 				where={scope === 'project' && project ? 'project' : 'library'}

@@ -121,6 +121,15 @@ class Library:
     def folder(self, key: str) -> Path:
         return self.root / 'papers' / key
 
+    def _all(self, sql: str, args=()) -> list[sqlite3.Row]:
+        """A read on the shared connection. Requests run on several threads, so reads lock too."""
+        with self._lock:
+            return self.db.execute(sql, args).fetchall()
+
+    def _one(self, sql: str, args=()) -> sqlite3.Row | None:
+        with self._lock:
+            return self.db.execute(sql, args).fetchone()
+
     @contextmanager
     def tx(self):
         """One transaction on the shared connection, for code outside this class."""
@@ -132,7 +141,7 @@ class Library:
     def new_key(self, authors: list[str], year: int | None, title: str) -> str:
         base = base_key(authors, year, title)
         key, n = base, 0
-        while self.db.execute('SELECT 1 FROM papers WHERE key = ?', (key,)).fetchone():
+        while self._one('SELECT 1 FROM papers WHERE key = ?', (key,)):
             n += 1
             key = base + 'abcdefghijklmnopqrstuvwxyz'[(n - 1) % 26] * ((n - 1) // 26 + 1)
         return key
@@ -140,11 +149,11 @@ class Library:
     def find(self, doi: str = '', arxiv: str = '') -> str | None:
         """The key of a paper with this DOI or arXiv id, if the library has it."""
         if doi:
-            r = self.db.execute('SELECT key FROM papers WHERE lower(doi) = lower(?)', (doi,)).fetchone()
+            r = self._one('SELECT key FROM papers WHERE lower(doi) = lower(?)', (doi,))
             if r:
                 return r['key']
         if arxiv:
-            r = self.db.execute('SELECT key FROM papers WHERE arxiv = ?', (arxiv,)).fetchone()
+            r = self._one('SELECT key FROM papers WHERE arxiv = ?', (arxiv,))
             if r:
                 return r['key']
         return None
@@ -182,15 +191,15 @@ class Library:
         return self.get(key)
 
     def _paper(self, r: sqlite3.Row) -> Paper:
-        cols = [c['collection'] for c in self.db.execute('SELECT collection FROM collections WHERE key = ?', (r['key'],))]
-        n = self.db.execute('SELECT count(*) FROM notes WHERE key = ?', (r['key'],)).fetchone()[0]
+        cols = [c['collection'] for c in self._all('SELECT collection FROM collections WHERE key = ?', (r['key'],))]
+        n = self._one('SELECT count(*) FROM notes WHERE key = ?', (r['key'],))[0]
         return Paper(key=r['key'], title=r['title'], authors=json.loads(r['authors']), year=r['year'], venue=r['venue'],
                      doi=r['doi'], arxiv=r['arxiv'], url=r['url'], abstract=r['abstract'], kind=r['kind'],
                      pages=r['pages'], has_pdf=bool(r['has_pdf']), source=r['source'], extra=json.loads(r['extra']),
                      added=r['added'], updated=r['updated'], collections=cols, notes=n)
 
     def get(self, key: str) -> Paper:
-        r = self.db.execute('SELECT * FROM papers WHERE key = ?', (key,)).fetchone()
+        r = self._one('SELECT * FROM papers WHERE key = ?', (key,))
         if not r:
             raise KeyError(key)
         return self._paper(r)
@@ -208,7 +217,7 @@ class Library:
         if where:
             sql += ' WHERE ' + ' AND '.join(where)
         sql += ' ORDER BY p.added DESC'
-        return [self._paper(r) for r in self.db.execute(sql, args)]
+        return [self._paper(r) for r in self._all(sql, args)]
 
     def delete(self, key: str):
         import shutil
@@ -230,7 +239,7 @@ class Library:
     # Notes
 
     def notes(self, key: str) -> list[dict]:
-        return [dict(r) for r in self.db.execute('SELECT * FROM notes WHERE key = ? ORDER BY page, id', (key,))]
+        return [dict(r) for r in self._all('SELECT * FROM notes WHERE key = ? ORDER BY page, id', (key,))]
 
     def add_note(self, key: str, page: int, quote: str, prefix: str = '', suffix: str = '', body: str = '') -> dict:
         self.get(key)
@@ -238,14 +247,14 @@ class Library:
         with self._lock, self.db:
             cur = self.db.execute('INSERT INTO notes (key, page, quote, prefix, suffix, body, created, updated) VALUES (?,?,?,?,?,?,?,?)',
                                   (key, page, quote, prefix, suffix, body, now, now))
-        return dict(self.db.execute('SELECT * FROM notes WHERE id = ?', (cur.lastrowid,)).fetchone())
+        return dict(self._one('SELECT * FROM notes WHERE id = ?', (cur.lastrowid,)))
 
     def update_note(self, note_id: int, body: str) -> dict:
         with self._lock, self.db:
             cur = self.db.execute('UPDATE notes SET body = ?, updated = ? WHERE id = ?', (body, time.time(), note_id))
             if cur.rowcount == 0:
                 raise KeyError(note_id)
-        return dict(self.db.execute('SELECT * FROM notes WHERE id = ?', (note_id,)).fetchone())
+        return dict(self._one('SELECT * FROM notes WHERE id = ?', (note_id,)))
 
     def delete_note(self, note_id: int):
         with self._lock, self.db:

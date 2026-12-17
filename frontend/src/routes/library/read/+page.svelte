@@ -11,10 +11,13 @@
 	pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 	// The hash router keeps "?key=..." inside the hash, so read it from there. page.url makes it update.
-	const key = $derived.by(() => {
+	const params = $derived.by(() => {
 		void page.url;
-		return new URLSearchParams(location.hash.split('?')[1] ?? '').get('key') ?? '';
+		return new URLSearchParams(location.hash.split('?')[1] ?? '');
 	});
+	const key = $derived(params.get('key') ?? '');
+	// A passage to show, from a search hit: "&page=N&q=its first words".
+	const target = $derived({ page: Number(params.get('page') ?? 0), quote: params.get('q') ?? '' });
 
 	let paper = $state<Paper | null>(null);
 	let notes = $state<Note[]>([]);
@@ -58,6 +61,7 @@
 			pageCount = doc.numPages;
 			await tick();
 			watch();
+			if (target.page > 0) await showPassage(target.page, target.quote);
 		} catch (e) {
 			error = String(e);
 		}
@@ -77,6 +81,7 @@
 		reset();
 		highlight('rc-notes', []);
 		highlight('rc-active', []);
+		highlight('rc-passage', []);
 	});
 
 	// Render pages as they come near the viewport.
@@ -145,6 +150,8 @@
 		}
 		highlight('rc-notes', all);
 		highlight('rc-active', on);
+		const found = findPassage();
+		highlight('rc-passage', found ? [found] : []);
 	}
 
 	async function goTo(note: Note) {
@@ -157,6 +164,32 @@
 			const box = range.getBoundingClientRect();
 			const top = scroller.getBoundingClientRect().top;
 			scroller.scrollTop += box.top - top - scroller.clientHeight / 3;
+		}
+		paint();
+	}
+
+	// A passage from search: its page, then its words where the text layer has them.
+	// pdf.js and PDFium split text a little differently, so shorter starts are tried too.
+	let passage = $state<{ page: number; quote: string } | null>(null);
+	function findPassage(): Range | null {
+		const r = passage && rendered.get(passage.page);
+		if (!r || !passage) return null;
+		const words = passage.quote.split(/\s+/).filter(Boolean);
+		for (const n of [12, 8, 5]) {
+			if (words.length < Math.min(n, 3)) continue;
+			const range = locate(r.layer, words.slice(0, n).join(' '));
+			if (range) return range;
+		}
+		return null;
+	}
+	async function showPassage(n: number, quote: string) {
+		passage = { page: n, quote };
+		pageEls[n - 1]?.scrollIntoView({ block: 'start' });
+		await render(n);
+		const range = findPassage();
+		if (range && scroller) {
+			const box = range.getBoundingClientRect();
+			scroller.scrollTop += box.top - scroller.getBoundingClientRect().top - scroller.clientHeight / 3;
 		}
 		paint();
 	}
@@ -338,4 +371,5 @@
 	.pdf-page :global(.textLayer .endOfContent) { display: block; position: absolute; inset: 100% 0 0; user-select: none; }
 	:global(::highlight(rc-notes)) { background-color: rgb(255 210 0 / 0.4); }
 	:global(::highlight(rc-active)) { background-color: rgb(255 60 200 / 0.4); }
+	:global(::highlight(rc-passage)) { background-color: rgb(0 230 255 / 0.35); }
 </style>
