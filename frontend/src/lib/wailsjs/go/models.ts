@@ -181,6 +181,8 @@ export namespace main {
 	    providers: llm.Config[];
 	    defaultProvider: string;
 	    defaultModel: string;
+	    checkProvider: string;
+	    checkModel: string;
 	    recentProjects: string[];
 	    libraryPath: string;
 	    lastProject: string;
@@ -199,6 +201,8 @@ export namespace main {
 	        this.providers = this.convertValues(source["providers"], llm.Config);
 	        this.defaultProvider = source["defaultProvider"];
 	        this.defaultModel = source["defaultModel"];
+	        this.checkProvider = source["checkProvider"];
+	        this.checkModel = source["checkModel"];
 	        this.recentProjects = source["recentProjects"];
 	        this.libraryPath = source["libraryPath"];
 	        this.lastProject = source["lastProject"];

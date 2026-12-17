@@ -100,7 +100,7 @@ function devChat(req: ChatRequest, onText: (t: string) => void, onEnd: (e: ChatE
 const defaults = {
 	accent: 'magenta', glowSize: 1, scanlines: false, autoUpdate: true, lastUpdateCheck: '',
 	providers: [{ id: 'ollama', kind: 'openai', name: 'Ollama (this machine)', baseURL: 'http://localhost:11434/v1' }],
-	defaultProvider: 'ollama', defaultModel: '', recentProjects: [], lastProject: ''
+	defaultProvider: 'ollama', defaultModel: '', checkProvider: '', checkModel: '', recentProjects: [], lastProject: ''
 } as unknown as Settings;
 const noUpdate = { current: 'dev', latest: 'dev', available: false, canInstall: false, why: '', notes: '', pageUrl: '' } as UpdateInfo;
 const browserInfo = {
@@ -192,10 +192,14 @@ export const backend = {
  * One model call as a promise, with the whole text at the end. `stop()` ends it early;
  * the promise then rejects with "stopped". Empty provider or model means the defaults.
  */
-export function complete(req: ChatRequest, onText?: (t: string) => void): { done: Promise<{ text: string; model: string }>; stop: () => void } {
+export function complete(
+	req: ChatRequest,
+	onText?: (t: string) => void,
+	providerId = ''
+): { done: Promise<{ text: string; model: string }>; stop: () => void } {
 	let stop = () => {};
 	const done = new Promise<{ text: string; model: string }>((resolve, reject) => {
-		stop = backend.chat('', req, onText ?? (() => {}), (end) => {
+		stop = backend.chat(providerId, req, onText ?? (() => {}), (end) => {
 			if (end.error) reject(new Error(end.error));
 			else resolve({ text: end.result.text, model: end.result.model });
 		});

@@ -5,7 +5,7 @@
 	import CitedText from './CitedText.svelte';
 	import SourceList from './SourceList.svelte';
 	import {
-		complete, library, tallyText,
+		checker, complete, library, tallyText,
 		type ChatRequest, type QaResult, type QaSource, type SavedAnswer
 	} from '#lib';
 
@@ -39,8 +39,8 @@
 	onDestroy(() => stop?.());
 
 	/** One model call through the app (keys stay in Go). Resolves with the whole text. */
-	function call(req: ChatRequest, onText?: (t: string) => void): Promise<{ text: string; model: string }> {
-		const c = complete(req, onText);
+	function call(req: ChatRequest, onText?: (t: string) => void, provider = ''): Promise<{ text: string; model: string }> {
+		const c = complete(req, onText, provider);
 		stop = c.stop;
 		return c.done.finally(() => (stop = null));
 	}
@@ -70,7 +70,8 @@
 			for (const [i, c] of claims.checks.entries()) {
 				if (stopped) break;
 				progress = `checking claim ${i + 1} of ${claims.checks.length}`;
-				replies[c.claim] = (await call({ model: '', system: c.system, messages: [{ role: 'user', text: c.prompt }], maxTokens: 400 })).text;
+				const ck = checker();
+				replies[c.claim] = (await call({ model: ck.model, system: c.system, messages: [{ role: 'user', text: c.prompt }], maxTokens: 400 }, undefined, ck.provider)).text;
 			}
 			const result = await library.qaApply({ answer: answer.text, sources: prep.sources, replies, question: q, collection, model: answer.model });
 			shown = { question: q, result, sources: prep.sources, model: answer.model };

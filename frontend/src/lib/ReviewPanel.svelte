@@ -4,7 +4,7 @@
 	import { Button, Checkbox, Input, Panel, Textarea } from '@cyberpunk-apps/neondeck';
 	import CitedText from './CitedText.svelte';
 	import SourceList from './SourceList.svelte';
-	import { backend, complete, library, tallyText, type Paper, type Review, type ReviewListing, type ReviewSection } from '#lib';
+	import { backend, checker, complete, library, tallyText, type Paper, type Review, type ReviewListing, type ReviewSection } from '#lib';
 
 	let { collection, papers, where }: { collection: string; papers: Paper[]; where: string } = $props();
 
@@ -59,8 +59,9 @@
 		plan = next;
 	}
 
-	function call(system: string, prompt: string, maxTokens: number, onText?: (t: string) => void) {
-		const c = complete({ model: '', system, messages: [{ role: 'user', text: prompt }], maxTokens }, onText);
+	function call(system: string, prompt: string, maxTokens: number, onText?: (t: string) => void, check = false) {
+		const ck = check ? checker() : { provider: '', model: '' };
+		const c = complete({ model: ck.model, system, messages: [{ role: 'user', text: prompt }], maxTokens }, onText, ck.provider);
 		stopFn = c.stop;
 		return c.done.finally(() => (stopFn = null));
 	}
@@ -77,7 +78,7 @@
 		for (const [i, c] of claims.checks.entries()) {
 			if (stopped) throw new Error('stopped');
 			progress = `section ${n} of ${of}: checking claim ${i + 1} of ${claims.checks.length}`;
-			replies[c.claim] = (await call(c.system, c.prompt, 400)).text;
+			replies[c.claim] = (await call(c.system, c.prompt, 400, undefined, true)).text;
 		}
 		const result = await library.qaApply({ answer: answer.text, sources: prep.sources, replies, question: '', collection, model: answer.model });
 		return { section: { ...s, answer: answer.text, sources: prep.sources, result }, model: answer.model };

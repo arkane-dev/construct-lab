@@ -127,7 +127,19 @@
 			<datalist id="default-models">
 				{#each defaultModels as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
 			</datalist>
+			<Select
+				label="Claim checks"
+				bind:value={prefs.value.checkProvider}
+				options={[{ value: '', label: 'The default model' }, ...providers.map((p) => ({ value: p.id, label: p.name || p.id }))]}
+			/>
+			{#if prefs.value.checkProvider}
+				<Input label="Checking model" bind:value={prefs.value.checkModel} list="check-models" placeholder="a different model from the default" />
+				<datalist id="check-models">
+					{#each tests[prefs.value.checkProvider]?.models ?? [] as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+				</datalist>
+			{/if}
 		</div>
+		<p class="nd-meta hint">Answers and reviews are checked claim by claim. A different model from the one that wrote them is a fairer judge.</p>
 	{/if}
 
 	<div class="row">

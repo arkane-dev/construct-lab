@@ -29,3 +29,10 @@ export async function savePrefs() {
 	apply(prefs.value);
 	await backend.saveSettings(prefs.value);
 }
+
+/** The provider and model for claim checks: the ones set for checking, or '' for the defaults. */
+export function checker(): { provider: string; model: string } {
+	const s = prefs.value;
+	if (!s?.checkProvider) return { provider: '', model: '' };
+	return { provider: s.checkProvider, model: s.checkModel ?? '' };
+}

@@ -25,6 +25,10 @@ type Settings struct {
 	Providers       []llm.Config `json:"providers"`
 	DefaultProvider string       `json:"defaultProvider"` // a provider id
 	DefaultModel    string       `json:"defaultModel"`
+	// Claim checks in Q&A and reviews. Empty means the default provider and model. A second model
+	// that didn't write the text is a fairer judge of it.
+	CheckProvider string `json:"checkProvider"`
+	CheckModel    string `json:"checkModel"`
 
 	// Projects, most recent first. Paths to project folders.
 	RecentProjects []string `json:"recentProjects"`
