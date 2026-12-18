@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -245,7 +246,10 @@ func (a *App) launch(root string, l Launch) (Launch, error) {
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(l.Dir))
 	token := newToken()
 	cmd.Env = append(os.Environ(), "MLFLOW_TRACKING_URI="+ts.url, "MLFLOW_TRACKING_TOKEN="+token,
-		"PYTHONUNBUFFERED=1", "RC_LAUNCH_ID="+l.ID)
+		"PYTHONUNBUFFERED=1", "RC_LAUNCH_ID="+l.ID,
+		// UTF-8 output, as the log is read. On Windows Python would write the log in the
+		// ANSI code page, and mlflow's run-end emoji then crashes the script.
+		"PYTHONUTF8=1", "PYTHONIOENCODING=utf-8")
 	cmd.Stdout, cmd.Stderr = logf, logf
 	ownGroup(cmd)
 	hideWindow(cmd)
@@ -539,11 +543,8 @@ func snapshot(root, script, dst string) string {
 	return strings.Join(note, " ")
 }
 
-const freezeCode = `import sys, importlib.metadata as m
-print(sys.version.split()[0])
-for d in sorted(m.distributions(), key=lambda d: (d.metadata["Name"] or "").lower()):
-    if d.metadata["Name"]:
-        print(f"{d.metadata['Name']}=={d.version}")`
+//go:embed freeze.py
+var freezeCode string
 
 // freeze writes the environment's packages, and returns the Python version.
 func freeze(py, dst string) (string, error) {

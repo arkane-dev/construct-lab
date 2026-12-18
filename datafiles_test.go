@@ -61,3 +61,10 @@ func TestDiffPackages(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePackagesSkipsMarkers(t *testing.T) {
+	got := parsePackages("# Python 3.12.1\nnumpy==2.1.0\npywin32==312 ; (sys_platform == 'win32')\n")
+	if got["numpy"] != "2.1.0" || got["pywin32"] != "312" || len(got) != 2 {
+		t.Errorf("got %v", got)
+	}
+}

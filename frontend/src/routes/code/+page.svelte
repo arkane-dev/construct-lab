@@ -69,22 +69,31 @@
 
 	// Launch: run the file as a recorded program, with arguments, here or on a cluster. The Runs
 	// view shows it. The last choice of where and with what resources is kept per project.
-	type LaunchForm = { path: string; args: string; target: string; res: Resources };
+	// Number fields stay empty, not 0, so their placeholders show the cluster's defaults.
+	type ResForm = Omit<Resources, 'nodes' | 'cpus' | 'gpus'> & { nodes: number | ''; cpus: number | ''; gpus: number | '' };
+	type LaunchForm = { path: string; args: string; target: string; res: ResForm };
 	let launchFor = $state<LaunchForm | null>(null);
 	let launchOpen = $state(false);
 	let launchErr = $state('');
 	const clusters = $derived(prefs.value?.clusters ?? []);
 	const argsKey = (p: string) => `rc.launchArgs.${project?.path}:${p}`;
 	const placeKey = () => `rc.launchPlace.${project?.path}`;
-	const noRes = (): Resources => ({ partition: '', time: '', nodes: 0, cpus: 0, mem: '', gpus: 0, extra: '' }) as Resources;
+	const noRes = (): ResForm => ({ partition: '', time: '', nodes: '', cpus: '', mem: '', gpus: '', extra: '' }) as ResForm;
+	const blank = (n: unknown) => (Number(n) > 0 ? Number(n) : '');
 	function askLaunch() {
 		if (!active) return;
-		let place: { target: string; res: Resources } = { target: '', res: noRes() };
+		let place: { target: string; res: Partial<ResForm> } = { target: '', res: noRes() };
 		try {
 			place = { ...place, ...JSON.parse(localStorage.getItem(placeKey()) ?? '{}') };
 		} catch {}
 		if (place.target && !clusters.some((c) => c.id === place.target)) place.target = '';
-		launchFor = { path: active.path, args: localStorage.getItem(argsKey(active.path)) ?? '', target: place.target, res: { ...noRes(), ...place.res } };
+		const res = { ...noRes(), ...place.res };
+		launchFor = {
+			path: active.path,
+			args: localStorage.getItem(argsKey(active.path)) ?? '',
+			target: place.target,
+			res: { ...res, nodes: blank(res.nodes), cpus: blank(res.cpus), gpus: blank(res.gpus) }
+		};
 		launchErr = '';
 		launchOpen = true;
 	}

@@ -198,8 +198,9 @@ func parsePackages(text string) map[string]string {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		name, ver, _ := strings.Cut(line, "==")
-		out[strings.ToLower(name)] = ver
+		line, _, _ = strings.Cut(line, ";") // a platform marker, from freeze.py
+		name, ver, _ := strings.Cut(strings.TrimSpace(line), "==")
+		out[strings.ToLower(name)] = strings.TrimSpace(ver)
 	}
 	return out
 }

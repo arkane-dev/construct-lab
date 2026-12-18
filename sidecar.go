@@ -216,6 +216,7 @@ func (s *Sidecar) Start() {
 		"RC_TOKEN="+token,
 		"PYTHONPATH="+filepath.Join(src, "src"),
 		"PYTHONUNBUFFERED=1",
+		"PYTHONUTF8=1", // the log pipe in UTF-8 on Windows too
 		// One environment for every version of the service: uv syncs it to the lock on start.
 		"UV_PROJECT_ENVIRONMENT="+filepath.Join(root, "sidecar", "env"),
 		"RC_LIBRARY="+s.app.libraryRoot(),
