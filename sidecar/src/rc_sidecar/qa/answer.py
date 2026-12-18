@@ -112,8 +112,29 @@ def is_claim(text: str) -> bool:
     return len(re.findall(r'[A-Za-z]{2,}', bare)) >= 4 and not bare.endswith(':')
 
 
-def claims(answer: str, sources: list[dict]) -> dict:
-    """The answer as blocks of sentences, each claim numbered, and a check for each cited claim."""
+#: The most sources a sentence takes from its paragraph, nearest first.
+MAX_INHERITED = 6
+
+
+def nearby_refs(items: list[dict], i: int, cap: int = MAX_INHERITED) -> list[int]:
+    """The sources of the cited sentences around item i in its paragraph, nearest first. An
+    opening sentence sums up the ones after it, a closing one the ones before."""
+    order = sorted((j for j in range(len(items)) if j != i and items[j]['refs'] and not items[j].get('added')),
+                   key=lambda j: (abs(j - i), j))
+    out: list[int] = []
+    for j in order:
+        for n in items[j]['refs']:
+            if n not in out and len(out) < cap:
+                out.append(n)
+    return out
+
+
+def claims(answer: str, sources: list[dict], fill: str | dict | None = None) -> dict:
+    """The answer as blocks of sentences, each claim numbered, and a check for each cited claim.
+
+    fill gives sources to claims that cite none: 'inherit' takes them from the cited sentences
+    in the same paragraph, a dict maps a claim number to the sources to use. Those claims are
+    marked 'added', and checked against those sources like any other."""
     text = clean(answer)
     if refused(text):
         return {'refused': True, 'blocks': [], 'checks': []}
@@ -130,14 +151,59 @@ def claims(answer: str, sources: list[dict]) -> dict:
             item['text'] = re.sub(r'\s+([.,;:!?])', r'\1', item['text'])
             if is_claim(s):
                 item['claim'] = cid
-                if item['refs']:
-                    cited = '\n\n'.join(f"[{n}] ({by_n[n]['label']}) {by_n[n]['text']}" for n in item['refs'])
-                    checks.append({'claim': cid, 'system': CHECK_SYSTEM, 'prompt': f'Excerpts:\n\n{cited}\n\nClaim: {item["text"]}'})
                 cid += 1
             out.append(item)
         if out:
             blocks.append({'kind': kind, 'sentences': out})
+    # Lists are one block per bullet. A bullet takes from the bullets around it, as a paragraph would.
+    if fill:
+        groups: list[list[dict]] = []
+        for b in blocks:
+            if b['kind'] == 'li' and groups and groups[-1][0]['kind'] == 'li':
+                groups[-1].append(b)
+            else:
+                groups.append([b])
+        for g in groups:
+            items = [x for b in g for x in b['sentences']]
+            for i, item in enumerate(items):
+                if item['claim'] is None or item['refs']:
+                    continue
+                refs = nearby_refs(items, i) if fill == 'inherit' else [
+                    n for n in fill.get(item['claim'], fill.get(str(item['claim']), [])) if n in by_n]
+                if refs:
+                    item['refs'], item['added'] = refs, True
+    for b in blocks:
+        for item in b['sentences']:
+            if item['claim'] is not None and item['refs']:
+                cited = '\n\n'.join(f"[{n}] ({by_n[n]['label']}) {by_n[n]['text']}" for n in item['refs'])
+                checks.append({'claim': item['claim'], 'system': CHECK_SYSTEM, 'prompt': f'Excerpts:\n\n{cited}\n\nClaim: {item["text"]}'})
     return {'refused': False, 'blocks': blocks, 'checks': checks}
+
+
+CITE_SYSTEM = """You add sources to one sentence of a literature review that has none.
+You get the sentence, its paragraph, and numbered excerpts.
+
+Reply with the numbers of the excerpts that support the sentence, like [2][5]. At most four.
+If no excerpt supports it, reply with exactly: NONE"""
+
+
+def uncited(answer: str, sources: list[dict]) -> list[dict]:
+    """A prompt for each claim that cites nothing, asking which excerpts support it."""
+    out = claims(answer, sources)
+    excerpts = '\n\n'.join(f"[{s['n']}] ({s['label']}) {s['text']}" for s in sources)
+    prompts = []
+    for b in out['blocks']:
+        para = ' '.join(x['text'] for x in b['sentences'])
+        for x in b['sentences']:
+            if x['claim'] is not None and not x['refs']:
+                prompts.append({'claim': x['claim'], 'system': CITE_SYSTEM,
+                                'prompt': f'Excerpts:\n\n{excerpts}\n\nParagraph: {para}\n\nSentence: {x["text"]}'})
+    return prompts
+
+
+def parse_cites(reply: str, count: int) -> list[int]:
+    reply = THINK.sub('', reply or '')
+    return [] if 'NONE' in reply.upper() and not CITES.search(reply) else refs_in(reply, count)[:4]
 
 
 def parse_verdict(reply: str) -> tuple[str, str]:
@@ -155,9 +221,9 @@ def parse_verdict(reply: str) -> tuple[str, str]:
     return v, str(data.get('note') or '').strip()
 
 
-def apply(answer: str, sources: list[dict], replies: dict) -> dict:
+def apply(answer: str, sources: list[dict], replies: dict, fill: str | dict | None = None) -> dict:
     """claims() plus a verdict on every claim. Uncited claims are 'uncited'."""
-    out = claims(answer, sources)
+    out = claims(answer, sources, fill)
     replies = {int(k): v for k, v in (replies or {}).items()}
     tally = {v: 0 for v in (*VERDICTS, 'uncited', 'unchecked')}
     for b in out['blocks']:

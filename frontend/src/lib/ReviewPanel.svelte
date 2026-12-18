@@ -73,14 +73,16 @@
 		progress = `section ${n} of ${of}: writing "${s.title}"`;
 		streaming = '';
 		const answer = await call(prep.system, prep.prompt, 2500, (t) => (streaming += t));
-		const claims = await library.qaClaims(answer.text, prep.sources);
+		// Opening and summing-up sentences often cite nothing. They take the sources of the
+		// sentences around them and are checked against those like any claim.
+		const claims = await library.qaClaims(answer.text, prep.sources, 'inherit');
 		const replies: Record<number, string> = {};
 		for (const [i, c] of claims.checks.entries()) {
 			if (stopped) throw new Error('stopped');
 			progress = `section ${n} of ${of}: checking claim ${i + 1} of ${claims.checks.length}`;
 			replies[c.claim] = (await call(c.system, c.prompt, 400, undefined, true)).text;
 		}
-		const result = await library.qaApply({ answer: answer.text, sources: prep.sources, replies, question: '', collection, model: answer.model });
+		const result = await library.qaApply({ answer: answer.text, sources: prep.sources, replies, question: '', collection, model: answer.model, fill: 'inherit' });
 		return { section: { ...s, answer: answer.text, sources: prep.sources, result }, model: answer.model };
 	}
 

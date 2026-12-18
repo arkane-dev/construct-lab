@@ -149,3 +149,26 @@ def test_live_qa_on_spike_papers(tmp_path):
                'results': str(tmp_path.parent / 'qa-results.json')}
     print('\n' + json.dumps(summary, indent=1))
     assert summary['answered'] >= 16 and sum(r['refused'] for r in oos) == len(oos)
+
+
+def test_fill_inherit_takes_nearest_paragraph_sources():
+    text = ('Studies of agents disagree on how human they look. One study found close matches [1]. '
+            'Another found gaps in trust games [2][3].\n\nThis paragraph has nothing cited at all here.')
+    out = qa.claims(text, SOURCES, 'inherit')
+    first = out['blocks'][0]['sentences'][0]
+    assert first['refs'] == [1, 2, 3] and first['added']
+    assert not out['blocks'][1]['sentences'][0]['refs']  # no cited neighbour: still uncited
+    assert {c['claim'] for c in out['checks']} == {0, 1, 2}
+    res = qa.apply(text, SOURCES, {}, 'inherit')
+    assert res['tally']['uncited'] == 1 and res['tally']['unchecked'] == 3
+
+
+def test_fill_from_model_and_parse_cites():
+    text = 'Agents can mirror survey answers well in several settings. One study found close matches [1].'
+    prompts = qa.uncited(text, SOURCES)
+    assert [p['claim'] for p in prompts] == [0] and 'Sentence: Agents can mirror' in prompts[0]['prompt']
+    assert qa.parse_cites('<think>x</think>[2][4]', 4) == [2, 4]
+    assert qa.parse_cites('NONE', 4) == [] and qa.parse_cites('[9]', 4) == []
+    out = qa.claims(text, SOURCES, {'0': [2, 9]})
+    s = out['blocks'][0]['sentences'][0]
+    assert s['refs'] == [2] and s['added']

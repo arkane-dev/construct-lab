@@ -40,11 +40,14 @@ def prepare(request: Request, body: Prepare):
 class Claims(BaseModel):
     answer: str
     sources: list[dict]
+    #: 'inherit': a claim that cites nothing takes the sources of the cited sentences in its
+    #: paragraph, and is checked against them. Reviews use it for opening and summing-up sentences.
+    fill: str = ''
 
 
 @router.post('/claims')
 def claims(body: Claims):
-    return qa.claims(body.answer, body.sources)
+    return qa.claims(body.answer, body.sources, 'inherit' if body.fill == 'inherit' else None)
 
 
 class Apply(Claims):
@@ -57,7 +60,7 @@ class Apply(Claims):
 
 @router.post('/apply')
 def apply(request: Request, body: Apply):
-    out = qa.apply(body.answer, body.sources, body.replies)
+    out = qa.apply(body.answer, body.sources, body.replies, 'inherit' if body.fill == 'inherit' else None)
     if body.save and body.question:
         with request.app.state.library.tx() as db:
             cur = db.execute('INSERT INTO answers (collection, question, answer, result, sources, model, created) '

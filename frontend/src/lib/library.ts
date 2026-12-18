@@ -122,6 +122,7 @@ export interface QaSentence {
 	text: string;
 	refs: number[];
 	claim: number | null; // null: not a claim (a lead-in, a short aside)
+	added?: boolean; // the refs came from the sentences around it, not from the model
 	verdict?: Verdict;
 	note?: string;
 }
@@ -202,9 +203,10 @@ export const library = {
 	reindex: () => backend.call<{ state: string }>('POST', '/index/update'),
 	qaPrepare: (question: string, collection: string) =>
 		backend.call<{ sources: QaSource[]; system: string; prompt: string; note: string }>('POST', '/qa/prepare', { question, collection }),
-	qaClaims: (answer: string, sources: QaSource[]) =>
-		backend.call<QaResult & { checks: QaCheck[] }>('POST', '/qa/claims', { answer, sources }),
-	qaApply: (b: { answer: string; sources: QaSource[]; replies: Record<number, string>; question: string; collection: string; model: string }) =>
+	/** fill 'inherit': a sentence that cites nothing takes the sources of the cited sentences around it. */
+	qaClaims: (answer: string, sources: QaSource[], fill = '') =>
+		backend.call<QaResult & { checks: QaCheck[] }>('POST', '/qa/claims', { answer, sources, fill }),
+	qaApply: (b: { answer: string; sources: QaSource[]; replies: Record<number, string>; question: string; collection: string; model: string; fill?: string }) =>
 		backend.call<QaResult>('POST', '/qa/apply', b),
 	answers: (collection: string) => backend.call<SavedAnswer[]>('GET', `/qa/answers?collection=${enc(collection)}`),
 	deleteAnswer: (id: number) => backend.call<{ ok: boolean }>('DELETE', `/qa/answers/${id}`),
