@@ -17,8 +17,16 @@ The app finds uv on PATH, or in the folders its installers use (`~/.local/bin`, 
 Homebrew, WinGet). If uv is missing, the home page says so and gives the install page.
 
 git is optional. Each new project is a git repo from the start, made by the app (go-git). The
-Project page sets its upstream, and shows one set with the git CLI. Pushing and pulling still
-need git or another git tool.
+Project page commits, pushes and pulls, and sets the upstream. An upstream set with the git CLI
+shows there too.
+
+- **With git installed,** push and pull run it, so your ssh config, keys and credential helpers
+  work as in a terminal.
+- **Without git,** an SSH upstream uses ssh-agent, or a key in `~/.ssh` with no passphrase. An
+  https upstream uses an access token saved on the Project page, in `git-tokens.json` next to
+  the settings (owner-only). An upstream in a folder needs git.
+- **Pull only fast-forwards.** If both sides have new commits, merge them with git.
+- **Commits leave data out.** Files in `data/` stay out of git, except DVC pointer files.
 
 On Windows, ssh (for Slurm clusters) is the OpenSSH client that ships with Windows 10 and 11. A
 key file must be readable by you only, or ssh refuses it:

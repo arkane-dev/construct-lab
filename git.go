@@ -80,6 +80,14 @@ type GitInfo struct {
 	Remote   string `json:"remote"`
 	URL      string `json:"url"`
 	Tracking bool   `json:"tracking"` // the branch is set to track Remote
+	// Changes is the files a commit would take. Data is the changed files in data/ it leaves out.
+	Changes int `json:"changes"`
+	Data    int `json:"data"`
+	// Ahead and Behind count commits against the upstream branch, as of the last push or pull.
+	// Synced is false before the first one.
+	Ahead  int  `json:"ahead"`
+	Behind int  `json:"behind"`
+	Synced bool `json:"synced"`
 }
 
 // ProjectGit reads the repo's branch and upstream from .git/config.
@@ -118,6 +126,8 @@ func readGit(dir string) (GitInfo, error) {
 	if r, ok := cfg.Remotes[info.Remote]; ok && len(r.URLs) > 0 {
 		info.URL = r.URLs[0]
 	}
+	info.Changes, info.Data = changes(repo)
+	info.Ahead, info.Behind, info.Synced = aheadBehind(repo, info.Remote, info.Branch)
 	return info, nil
 }
 

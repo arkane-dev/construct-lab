@@ -30,6 +30,10 @@ export function CloseProject() {
   return window['go']['main']['App']['CloseProject']();
 }
 
+export function CommitProject(arg1, arg2) {
+  return window['go']['main']['App']['CommitProject'](arg1, arg2);
+}
+
 export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
@@ -40,6 +44,10 @@ export function DeletePath(arg1, arg2) {
 
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
+}
+
+export function GitTokenHost(arg1) {
+  return window['go']['main']['App']['GitTokenHost'](arg1);
 }
 
 export function InstallUpdate() {
@@ -134,6 +142,14 @@ export function ProviderModels(arg1) {
   return window['go']['main']['App']['ProviderModels'](arg1);
 }
 
+export function PullProject(arg1) {
+  return window['go']['main']['App']['PullProject'](arg1);
+}
+
+export function PushProject(arg1) {
+  return window['go']['main']['App']['PushProject'](arg1);
+}
+
 export function ReadText(arg1, arg2) {
   return window['go']['main']['App']['ReadText'](arg1, arg2);
 }
@@ -164,6 +180,10 @@ export function RunExperiments(arg1) {
 
 export function RunModels(arg1, arg2) {
   return window['go']['main']['App']['RunModels'](arg1, arg2);
+}
+
+export function SaveGitToken(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveGitToken'](arg1, arg2, arg3);
 }
 
 export function SaveSettings(arg1) {

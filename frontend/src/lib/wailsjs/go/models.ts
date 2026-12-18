@@ -338,6 +338,11 @@ export namespace main {
 	    remote: string;
 	    url: string;
 	    tracking: boolean;
+	    changes: number;
+	    data: number;
+	    ahead: number;
+	    behind: number;
+	    synced: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new GitInfo(source);
@@ -351,6 +356,11 @@ export namespace main {
 	        this.remote = source["remote"];
 	        this.url = source["url"];
 	        this.tracking = source["tracking"];
+	        this.changes = source["changes"];
+	        this.data = source["data"];
+	        this.ahead = source["ahead"];
+	        this.behind = source["behind"];
+	        this.synced = source["synced"];
 	    }
 	}
 	export class Resources {
@@ -624,6 +634,22 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.shell = source["shell"];
 	        this.claude = source["claude"];
+	    }
+	}
+	export class TokenInfo {
+	    host: string;
+	    saved: boolean;
+	    kind: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TokenInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.saved = source["saved"];
+	        this.kind = source["kind"];
 	    }
 	}
 	export class TrackingInfo {

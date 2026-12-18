@@ -13,6 +13,11 @@ export type Settings = main.Settings;
 export type UpdateInfo = main.UpdateInfo;
 export type Project = main.Project;
 export type GitInfo = main.GitInfo;
+export type TokenInfo = main.TokenInfo;
+
+// The browser preview's repo: two changed files and one data file, never pushed.
+const stubGit = (over: Partial<GitInfo> = {}): GitInfo =>
+	({ repo: true, branch: 'main', commit: 'abc1234', remote: '', url: '', tracking: false, changes: 2, data: 1, ahead: 0, behind: 0, synced: false, ...over }) as GitInfo;
 export type FileEntry = main.FileEntry;
 export type FileText = main.FileText;
 export type TermKinds = main.TermKinds;
@@ -149,10 +154,16 @@ export const backend = {
 	// Projects
 	createProject: (parent: string, name: string): Promise<Project> => (inWails ? Go.CreateProject(parent, name) : Promise.resolve(stubProject)),
 	openProject: (dir: string): Promise<Project> => (inWails ? Go.OpenProject(dir) : Promise.resolve(stubProject)),
-	projectGit: (root: string): Promise<GitInfo> =>
-		inWails ? Go.ProjectGit(root) : Promise.resolve({ repo: true, branch: 'main', commit: 'abc1234', remote: '', url: '', tracking: false } as GitInfo),
+	projectGit: (root: string): Promise<GitInfo> => (inWails ? Go.ProjectGit(root) : Promise.resolve(stubGit())),
 	setProjectUpstream: (root: string, url: string): Promise<GitInfo> =>
-		inWails ? Go.SetProjectUpstream(root, url) : Promise.resolve({ repo: true, branch: 'main', commit: 'abc1234', remote: 'origin', url, tracking: true } as GitInfo),
+		inWails ? Go.SetProjectUpstream(root, url) : Promise.resolve(stubGit({ remote: 'origin', url, tracking: true })),
+	commitProject: (root: string, message: string): Promise<GitInfo> =>
+		inWails ? Go.CommitProject(root, message) : Promise.resolve(stubGit({ changes: 0, ahead: 1 })),
+	pushProject: (root: string): Promise<GitInfo> => (inWails ? Go.PushProject(root) : Promise.resolve(stubGit({ ahead: 0 }))),
+	pullProject: (root: string): Promise<GitInfo> => (inWails ? Go.PullProject(root) : Promise.resolve(stubGit({ behind: 0 }))),
+	gitTokenHost: (url: string): Promise<TokenInfo> =>
+		inWails ? Go.GitTokenHost(url) : Promise.resolve({ host: url.startsWith('https://') ? new URL(url).host : '', saved: false, kind: url.startsWith('https://') ? 'https' : 'ssh' } as TokenInfo),
+	saveGitToken: (url: string, user: string, token: string): Promise<void> => (inWails ? Go.SaveGitToken(url, user, token) : Promise.resolve()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),
 	lastProject: (): Promise<Project> => (inWails ? Go.LastProject() : Promise.reject(new Error('none'))),

@@ -18,11 +18,15 @@ export function CheckForUpdate():Promise<main.UpdateInfo>;
 
 export function CloseProject():Promise<void>;
 
+export function CommitProject(arg1:string,arg2:string):Promise<main.GitInfo>;
+
 export function CreateProject(arg1:string,arg2:string):Promise<main.Project>;
 
 export function DeletePath(arg1:string,arg2:string):Promise<void>;
 
 export function GetSettings():Promise<main.Settings>;
+
+export function GitTokenHost(arg1:string):Promise<main.TokenInfo>;
 
 export function InstallUpdate():Promise<void>;
 
@@ -70,6 +74,10 @@ export function ProjectGit(arg1:string):Promise<main.GitInfo>;
 
 export function ProviderModels(arg1:string):Promise<Array<llm.Model>>;
 
+export function PullProject(arg1:string):Promise<main.GitInfo>;
+
+export function PushProject(arg1:string):Promise<main.GitInfo>;
+
 export function ReadText(arg1:string,arg2:string):Promise<main.FileText>;
 
 export function RecentProjects():Promise<Array<main.Project>>;
@@ -85,6 +93,8 @@ export function RunArtifacts(arg1:string,arg2:string,arg3:string):Promise<Array<
 export function RunExperiments(arg1:string):Promise<Array<main.ExperimentSummary>>;
 
 export function RunModels(arg1:string,arg2:string):Promise<Array<tracking.LoggedModel>>;
+
+export function SaveGitToken(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function SaveSettings(arg1:main.Settings):Promise<void>;
 
