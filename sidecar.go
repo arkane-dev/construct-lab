@@ -102,20 +102,48 @@ func unpackSidecar(root string) (string, error) {
 	return dir, os.WriteFile(filepath.Join(dir, ".complete"), nil, 0o644)
 }
 
-// findUV looks on PATH, then in the app's own bin folder.
+// findUV looks on PATH, then where uv's installers put it. An app opened from the desktop
+// may not get the shell's PATH (macOS), so the usual folders are checked by name.
 func findUV(root string) (string, error) {
 	if p, err := exec.LookPath("uv"); err == nil {
 		return p, nil
 	}
+	for _, p := range uvPlaces(root) {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p, nil
+		}
+	}
+	return "", errors.New(uvMissing)
+}
+
+const uvMissing = "uv isn't installed. The app needs it to run Python. " +
+	"Install it from https://docs.astral.sh/uv/getting-started/installation/ and restart the app"
+
+func uvPlaces(root string) []string {
 	name := "uv"
 	if runtime.GOOS == "windows" {
 		name = "uv.exe"
 	}
-	p := filepath.Join(root, "bin", name)
-	if _, err := os.Stat(p); err == nil {
-		return p, nil
+	dirs := []string{filepath.Join(root, "bin")}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".cargo", "bin"))
 	}
-	return "", errors.New("uv isn't installed. Install it from https://docs.astral.sh/uv/ and restart the app")
+	if v := os.Getenv("XDG_BIN_HOME"); v != "" {
+		dirs = append(dirs, v)
+	}
+	if runtime.GOOS == "darwin" {
+		dirs = append(dirs, "/opt/homebrew/bin", "/usr/local/bin")
+	}
+	if runtime.GOOS == "windows" {
+		if v := os.Getenv("LOCALAPPDATA"); v != "" {
+			dirs = append(dirs, filepath.Join(v, "Microsoft", "WinGet", "Links"))
+		}
+	}
+	out := make([]string, len(dirs))
+	for i, d := range dirs {
+		out[i] = filepath.Join(d, name)
+	}
+	return out
 }
 
 func newToken() string {
@@ -190,6 +218,7 @@ func (s *Sidecar) Start() {
 		"UV_PROJECT_ENVIRONMENT="+filepath.Join(root, "sidecar", "env"),
 		"RC_LIBRARY="+s.app.libraryRoot(),
 		"RC_DATA="+root,
+		"RC_UV="+uv, // kernels make project environments with the same uv
 	)
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()

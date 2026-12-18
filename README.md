@@ -2,7 +2,21 @@
 
 Desktop app: Wails v2 (Go) + SvelteKit (Svelte 5) + NEONDECK.
 
-## Setup
+## Requirements
+
+Users need [uv](https://docs.astral.sh/uv/getting-started/installation/) installed. The app
+uses it to run its Python service and to make each project's `.venv`. uv installs Python
+itself, so nothing else is needed.
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh                        # Linux, macOS
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   # Windows
+```
+
+The app finds uv on PATH, or in the folders its installers use (`~/.local/bin`, `~/.cargo/bin`,
+Homebrew, WinGet). If uv is missing, the home page says so and gives the install page.
+
+## Setup (development)
 ```bash
 source .venv/bin/activate          # node/npm live in the venv (uv + nodeenv)
 make dev                           # live reload

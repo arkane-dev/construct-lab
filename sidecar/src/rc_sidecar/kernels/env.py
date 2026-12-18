@@ -23,7 +23,7 @@ class EnvError(RuntimeError):
 
 
 def find_uv() -> str:
-    for path in (shutil.which('uv'), '~/.local/bin/uv', '~/.cargo/bin/uv'):
+    for path in (os.environ.get('RC_UV'), shutil.which('uv'), '~/.local/bin/uv', '~/.cargo/bin/uv'):
         if path and Path(path).expanduser().is_file():
             return str(Path(path).expanduser())
     return ''
