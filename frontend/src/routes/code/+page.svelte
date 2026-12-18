@@ -290,7 +290,7 @@
 						{:else}
 							{#key active.path}
 								{#if notebook}
-									<NotebookView file={active} onsave={saveActive} />
+									<NotebookView path={active.path} onsave={saveActive} />
 								{:else}
 									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} extensions={langExt} />
 								{/if}

@@ -5,13 +5,44 @@
 	import { Button, Select } from '@cyberpunk-apps/neondeck';
 	import { Editor } from '@cyberpunk-apps/editor';
 	import { Markdown } from '@cyberpunk-apps/markdown';
-	import { tick } from 'svelte';
+	import { tick, untrack, onMount, onDestroy } from 'svelte';
+	import type { Extension } from '@codemirror/state';
+	import { notebookSupport, syncNotebook, closeNotebook } from './lsp.svelte';
 	import OutputView from './OutputView.svelte';
 	import { run as runCode, interrupt, restart, busy, FINISHED, type KernelRun } from './kernels.svelte';
 	import { parse, serialize, newCell, type Notebook, type Cell, type CellType } from './notebook';
-	import type { OpenFile } from './code.svelte';
+	import { code, find, type OpenFile } from './code.svelte';
 
-	let { file, onsave }: { file: OpenFile; onsave?: () => void } = $props();
+	// The file comes from the Code view's store by path: edits write to the store, not to a prop.
+	let { path, onsave }: { path: string; onsave?: () => void } = $props();
+	const file = $derived(find(path) as OpenFile);
+
+	// Completion, hover and diagnostics in code cells. The server reads the code cells in order,
+	// so a name defined in one cell is known in the next.
+	const root = code.root;
+	const noExt: Extension = [];
+	let support = $state.raw<((id: string) => Extension) | null>(null);
+	const exts = new Map<string, Extension>();
+	function extFor(id: string): Extension {
+		if (!support) return noExt;
+		let e = exts.get(id);
+		if (!e) exts.set(id, (e = support(id)));
+		return e;
+	}
+	const codeCells = () => (nb ? nb.cells.filter((c) => c.cell_type === 'code').map((c) => ({ id: c.id, source: c.source })) : []);
+	let gone = false;
+	onMount(() => {
+		if (!('go' in window) || !root) return;
+		notebookSupport(root, path).then((s) => {
+			if (gone || !s) return;
+			syncNotebook(root, path, codeCells());
+			support = s;
+		});
+	});
+	onDestroy(() => {
+		gone = true;
+		closeNotebook(root, path);
+	});
 
 	let nb = $state<Notebook | null>(null);
 	let error = $state('');
@@ -30,6 +61,13 @@
 			error = String((e as Error)?.message ?? e);
 		}
 		last = text;
+	});
+
+	// Which cells are code, in order. When that changes, the server gets the new list.
+	const codeKey = $derived(nb ? nb.cells.map((c) => (c.cell_type === 'code' ? c.id : '-')).join(',') : '');
+	$effect(() => {
+		void codeKey;
+		if (support) untrack(() => syncNotebook(root, path, codeCells()));
 	});
 
 	function commit() {
@@ -190,6 +228,7 @@
 						<div class="src">
 							<Editor
 								value={cell.source}
+								extensions={cell.cell_type === 'code' ? extFor(cell.id) : noExt}
 								language={cell.cell_type === 'code' ? 'python' : cell.cell_type === 'markdown' ? 'markdown' : 'text'}
 								label={`Cell ${i + 1}, ${cell.cell_type}`}
 								onchange={(v) => {

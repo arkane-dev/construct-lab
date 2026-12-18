@@ -18,6 +18,8 @@ import {
 	type Transport
 } from '@codemirror/lsp-client';
 import { backend } from './backend';
+import { ProjectWorkspace, cellUri, type NotebookCell } from './lsp-workspace';
+import { open as openFile } from './code.svelte';
 
 export const lsp = $state<{ root: string; state: 'off' | 'starting' | 'ready' | 'error'; message: string }>({
 	root: '',
@@ -128,6 +130,7 @@ function stop() {
 function connect(root: string): Conn {
 	const client = new LSPClient({
 		rootUri: fileUri(root, ''),
+		workspace: (client) => new ProjectWorkspace(client, { show: (uri) => show(root, uri) }),
 		timeout: 10000,
 		sanitizeHTML: sanitize,
 		extensions: [
@@ -200,6 +203,61 @@ function connect(root: string): Conn {
 		}
 	})();
 	return c;
+}
+
+/** The project path of a file URI, or null if the file is outside the project. */
+export function relPath(root: string, uri: string): string | null {
+	if (!uri.startsWith('file://')) return null;
+	let p = decodeURIComponent(uri.slice('file://'.length));
+	if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1); // file:///C:/… on Windows
+	const r = root.replace(/\\/g, '/').replace(/\/+$/, '');
+	const windows = /^[A-Za-z]:/.test(r);
+	const [a, b] = windows ? [p.toLowerCase(), r.toLowerCase()] : [p, r];
+	return a.startsWith(b + '/') ? p.slice(r.length + 1) : null;
+}
+
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+function notice(text: string) {
+	lsp.message = text;
+	clearTimeout(noticeTimer);
+	noticeTimer = setTimeout(() => lsp.message === text && (lsp.message = ''), 8000);
+}
+
+// Go to definition in another file: open it in a tab. Library code outside the project, such
+// as the standard library's stubs, can't open here.
+function show(root: string, uri: string): boolean {
+	const rel = relPath(root, uri);
+	if (rel === null) {
+		const name = decodeURIComponent(uri).split('/').pop();
+		notice(`That definition is in ${name}, outside the project. It can't open here.`);
+		return false;
+	}
+	openFile(rel).catch((e) => notice(String((e as Error)?.message ?? e)));
+	return true;
+}
+
+const workspaceOf = (root: string) => (conn?.root === root ? (conn.client.workspace as ProjectWorkspace) : null);
+
+/**
+ * Language support for a notebook's code cells. Returns a function that gives each cell's
+ * editor its extension, or null if the server can't run. Call syncNotebook first, then
+ * whenever cells are added, removed, moved or retyped.
+ */
+export async function notebookSupport(root: string, path: string): Promise<((cellId: string) => Extension) | null> {
+	if (conn && conn.root !== root) stop();
+	if (!conn) conn = connect(root);
+	const client = await conn.ready;
+	if (!client) return null;
+	const nb = fileUri(root, path);
+	return (id) => client.plugin(cellUri(nb, id), 'python');
+}
+
+export function syncNotebook(root: string, path: string, cells: NotebookCell[]) {
+	workspaceOf(root)?.setNotebook(fileUri(root, path), cells);
+}
+
+export function closeNotebook(root: string, path: string) {
+	workspaceOf(root)?.closeNotebook(fileUri(root, path));
 }
 
 /** Language support for one Python file of a project, or nothing if the server can't run. */
