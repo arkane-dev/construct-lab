@@ -50,6 +50,8 @@ export function LspStart(arg1:string):Promise<main.LspInfo>;
 
 export function LspStop(arg1:string):Promise<void>;
 
+export function MakeProjectRepo(arg1:string):Promise<main.Project>;
+
 export function MetricHistory(arg1:string,arg2:string,arg3:string):Promise<Array<tracking.Metric>>;
 
 export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;
@@ -63,6 +65,8 @@ export function OpenURL(arg1:string):Promise<void>;
 export function PickFiles(arg1:string,arg2:string,arg3:string):Promise<Array<string>>;
 
 export function PickFolder(arg1:string):Promise<string>;
+
+export function ProjectGit(arg1:string):Promise<main.GitInfo>;
 
 export function ProviderModels(arg1:string):Promise<Array<llm.Model>>;
 
@@ -87,6 +91,8 @@ export function SaveSettings(arg1:main.Settings):Promise<void>;
 export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SearchRuns(arg1:string,arg2:Array<string>,arg3:string,arg4:Array<string>):Promise<Array<tracking.Run>>;
+
+export function SetProjectUpstream(arg1:string,arg2:string):Promise<main.GitInfo>;
 
 export function SetUnsaved(arg1:Array<string>):Promise<void>;
 

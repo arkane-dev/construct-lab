@@ -94,6 +94,10 @@ export function LspStop(arg1) {
   return window['go']['main']['App']['LspStop'](arg1);
 }
 
+export function MakeProjectRepo(arg1) {
+  return window['go']['main']['App']['MakeProjectRepo'](arg1);
+}
+
 export function MetricHistory(arg1, arg2, arg3) {
   return window['go']['main']['App']['MetricHistory'](arg1, arg2, arg3);
 }
@@ -120,6 +124,10 @@ export function PickFiles(arg1, arg2, arg3) {
 
 export function PickFolder(arg1) {
   return window['go']['main']['App']['PickFolder'](arg1);
+}
+
+export function ProjectGit(arg1) {
+  return window['go']['main']['App']['ProjectGit'](arg1);
 }
 
 export function ProviderModels(arg1) {
@@ -168,6 +176,10 @@ export function SaveText(arg1, arg2, arg3) {
 
 export function SearchRuns(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SearchRuns'](arg1, arg2, arg3, arg4);
+}
+
+export function SetProjectUpstream(arg1, arg2) {
+  return window['go']['main']['App']['SetProjectUpstream'](arg1, arg2);
 }
 
 export function SetUnsaved(arg1) {

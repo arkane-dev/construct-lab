@@ -561,6 +561,9 @@ func freeze(py, dst string) (string, error) {
 }
 
 func gitState(root string) (commit string, dirty bool) {
+	if _, err := exec.LookPath("git"); err != nil {
+		return headState(root) // no git program: go-git reads the repo
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	git := func(args ...string) ([]byte, error) {

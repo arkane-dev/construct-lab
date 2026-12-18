@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { SectionHeader, Panel, Button, Input, Tag, Dialog, Readout } from '@cyberpunk-apps/neondeck';
 	import { backend, workspace, service, openProject, createProject, closeProject } from '#lib';
+	import GitPanel from '#lib/GitPanel.svelte';
 
 	let newOpen = $state(false);
 	let newName = $state('');
@@ -63,9 +64,6 @@
 						<li><code>{name}</code><span class="nd-meta">{what}</span></li>
 					{/each}
 				</ul>
-				{#if !p.git}
-					<p class="nd-meta warn">This project has no git repo. Install git, then run <code>git init</code> in the folder.</p>
-				{/if}
 				<div class="row">
 					<Button variant="outline" onclick={closeProject}>Close project</Button>
 				</div>
@@ -93,12 +91,14 @@
 					</details>
 				{/if}
 			</Panel>
+
+			<GitPanel root={p.path} />
 		</div>
 	{:else}
 		<SectionHeader index="01" zh="项目" title="Projects" meta="no project open" />
 		<div class="grid">
 			<Panel title="Start" index="02" glow>
-				<p>A project is a folder with your code, data, runs, paper and notes, in one git repo.</p>
+				<p>A project is a folder with your code, data, runs, paper and notes, in one git repo. The repo is made for you.</p>
 				<div class="row">
 					<Button onclick={() => (newOpen = true)}>New project</Button>
 					<Button variant="outline" onclick={openFolder}>Open a folder…</Button>
@@ -170,7 +170,6 @@
 	.log { max-height: 16rem; overflow: auto; }
 	details { margin-top: var(--nd-space-4); }
 	.err { color: var(--nd-danger); margin-top: var(--nd-space-3); }
-	.warn { color: var(--nd-warning); margin-top: var(--nd-space-3); }
 	@media (max-width: 1100px) {
 		.grid { grid-template-columns: 1fr; }
 		.grid :global(.span-2) { grid-column: auto; }

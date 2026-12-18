@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -39,7 +38,7 @@ type ProjectMeta struct {
 type Project struct {
 	Path string      `json:"path"`
 	Meta ProjectMeta `json:"meta"`
-	Git  bool        `json:"git"` // false if git wasn't found when it was made
+	Git  bool        `json:"git"` // false for a project made before repos were automatic
 }
 
 const projectGitignore = `# Research companion: run outputs and caches stay out of git.
@@ -103,28 +102,9 @@ func createProjectAt(dir, name string) (Project, error) {
 		_ = os.WriteFile(filepath.Join(dir, d, ".gitkeep"), nil, 0o644)
 	}
 	p := Project{Path: dir, Meta: meta}
-	if _, err := exec.LookPath("git"); err == nil {
-		p.Git = initGit(dir) == nil
-	}
+	// go-git, not the git program: every new project is a repo, with or without git installed.
+	p.Git = initRepo(dir) == nil
 	return p, nil
-}
-
-// initGit makes the repo and its first commit. The user's own git identity is used.
-func initGit(dir string) error {
-	steps := [][]string{
-		{"init", "-q", "-b", "main"},
-		{"add", "-A"},
-		{"commit", "-q", "-m", "New research project"},
-	}
-	for _, s := range steps {
-		cmd := exec.Command("git", s...)
-		cmd.Dir = dir
-		hideWindow(cmd)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("git %s: %v: %s", s[0], err, strings.TrimSpace(string(out)))
-		}
-	}
-	return nil
 }
 
 func newProjectID() string { return newToken()[:16] }

@@ -331,6 +331,28 @@ export namespace main {
 	        this.tooBig = source["tooBig"];
 	    }
 	}
+	export class GitInfo {
+	    repo: boolean;
+	    branch: string;
+	    commit: string;
+	    remote: string;
+	    url: string;
+	    tracking: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new GitInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repo = source["repo"];
+	        this.branch = source["branch"];
+	        this.commit = source["commit"];
+	        this.remote = source["remote"];
+	        this.url = source["url"];
+	        this.tracking = source["tracking"];
+	    }
+	}
 	export class Resources {
 	    partition: string;
 	    time: string;

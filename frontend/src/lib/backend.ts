@@ -12,6 +12,7 @@ export type AppInfo = main.AppInfo;
 export type Settings = main.Settings;
 export type UpdateInfo = main.UpdateInfo;
 export type Project = main.Project;
+export type GitInfo = main.GitInfo;
 export type FileEntry = main.FileEntry;
 export type FileText = main.FileText;
 export type TermKinds = main.TermKinds;
@@ -148,6 +149,11 @@ export const backend = {
 	// Projects
 	createProject: (parent: string, name: string): Promise<Project> => (inWails ? Go.CreateProject(parent, name) : Promise.resolve(stubProject)),
 	openProject: (dir: string): Promise<Project> => (inWails ? Go.OpenProject(dir) : Promise.resolve(stubProject)),
+	projectGit: (root: string): Promise<GitInfo> =>
+		inWails ? Go.ProjectGit(root) : Promise.resolve({ repo: true, branch: 'main', commit: 'abc1234', remote: '', url: '', tracking: false } as GitInfo),
+	setProjectUpstream: (root: string, url: string): Promise<GitInfo> =>
+		inWails ? Go.SetProjectUpstream(root, url) : Promise.resolve({ repo: true, branch: 'main', commit: 'abc1234', remote: 'origin', url, tracking: true } as GitInfo),
+	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),
 	lastProject: (): Promise<Project> => (inWails ? Go.LastProject() : Promise.reject(new Error('none'))),
 	closeProject: (): Promise<void> => (inWails ? Go.CloseProject() : Promise.resolve()),
