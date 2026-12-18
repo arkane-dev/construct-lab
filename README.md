@@ -16,6 +16,14 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 The app finds uv on PATH, or in the folders its installers use (`~/.local/bin`, `~/.cargo/bin`,
 Homebrew, WinGet). If uv is missing, the home page says so and gives the install page.
 
+git is optional. Each new project is a git repo from the start, made by the app (go-git). The
+Project page sets its upstream, and shows one set with the git CLI. Pushing and pulling still
+need git or another git tool.
+
+On Windows, ssh (for Slurm clusters) is the OpenSSH client that ships with Windows 10 and 11. A
+key file must be readable by you only, or ssh refuses it:
+`icacls <key> /inheritance:r /grant:r "%USERNAME%:F"`.
+
 ## Setup (development)
 ```bash
 source .venv/bin/activate          # node/npm live in the venv (uv + nodeenv)
