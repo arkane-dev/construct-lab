@@ -28,3 +28,6 @@ spike/runs/mlruns/
 # Python service: caches
 __pycache__/
 .pytest_cache/
+
+# Test Slurm cluster: SSH key made by cluster.sh
+dev/slurm/.keys/
