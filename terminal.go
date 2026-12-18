@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -67,6 +69,20 @@ func shellCommand() []string {
 	return []string{"sh"}
 }
 
+// fullPath finds a bare command name on PATH. Anything else, or a name not found, is kept.
+func fullPath(name string) string {
+	if filepath.IsAbs(name) || strings.ContainsAny(name, `/\`) {
+		return name
+	}
+	if p, err := exec.LookPath(name); err == nil {
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs
+		}
+		return p
+	}
+	return name
+}
+
 func (a *App) TermKinds() TermKinds {
 	k := TermKinds{Shell: shellCommand()[0]}
 	if p, err := exec.LookPath("claude"); err == nil {
@@ -114,7 +130,9 @@ func (t *terminals) start(dir string, argv []string, cols, rows int, env []strin
 	if cols > 0 && rows > 0 {
 		_ = pt.Resize(cols, rows)
 	}
-	cmd := pt.Command(argv[0], argv[1:]...)
+	// A full path: go-pty on Windows looks a bare name up in cmd.Dir first, and then fails
+	// with "C:\\project\\powershell.exe: file does not exist".
+	cmd := pt.Command(fullPath(argv[0]), argv[1:]...)
 	cmd.Dir = dir
 	cmd.Env = append(append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=research-companion"), env...)
 	if err := cmd.Start(); err != nil {

@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/base64"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -105,5 +106,19 @@ func TestTermStartNeedsProject(t *testing.T) {
 	_, root := project(t)
 	if _, err := a.TermStart(root, "rm -rf", 80, 24); err == nil {
 		t.Fatal("unknown kinds should be refused")
+	}
+}
+
+func TestFullPath(t *testing.T) {
+	abs := filepath.Join(t.TempDir(), "x")
+	if got := fullPath(abs); got != abs {
+		t.Errorf("an absolute path changed: %q", got)
+	}
+	if got := fullPath("no-such-command-here"); got != "no-such-command-here" {
+		t.Errorf("an unknown name changed: %q", got)
+	}
+	got := fullPath("go")
+	if !filepath.IsAbs(got) {
+		t.Errorf("go on PATH: got %q, want a full path", got)
 	}
 }

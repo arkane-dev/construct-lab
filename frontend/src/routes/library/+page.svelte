@@ -208,7 +208,7 @@
 		</div>
 	</div>
 	<p class="nd-meta status" role="status" aria-live="polite">
-		{#if !ready}The Python service is {service.status?.state ?? 'starting'}.{:else if loading}&gt; loading…{:else}{progress}{/if}
+		{#if !ready}{service.status?.state === 'error' && service.status.error ? `The Python service didn't start. ${service.status.error}.` : `The Python service is ${service.status?.state ?? 'starting'}.`}{:else if loading}&gt; loading…{:else}{progress}{/if}
 	</p>
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 

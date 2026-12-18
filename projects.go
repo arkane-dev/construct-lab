@@ -119,6 +119,7 @@ func initGit(dir string) error {
 	for _, s := range steps {
 		cmd := exec.Command("git", s...)
 		cmd.Dir = dir
+		hideWindow(cmd)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("git %s: %v: %s", s[0], err, strings.TrimSpace(string(out)))
 		}

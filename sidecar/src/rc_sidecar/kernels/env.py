@@ -75,7 +75,8 @@ class ProjectPython:
     def _check(self) -> None:
         if not self.python.exists():
             raise EnvError(f'Python not found: {self.python}')
-        r = subprocess.run([str(self.python), '-c', 'import ipykernel'], capture_output=True, timeout=60)
+        r = subprocess.run([str(self.python), '-c', 'import ipykernel'], capture_output=True, timeout=60,
+                           stdin=subprocess.DEVNULL)
         if r.returncode:
             how = f'uv pip install --python {self.python} ipykernel' if self.uv else f'{self.python} -m pip install ipykernel'
             raise EnvError(f'{self.python} has no ipykernel, which running code needs. Add it with: {how}')
@@ -94,7 +95,9 @@ class ProjectPython:
     @staticmethod
     def _sh(cmd: list[str]) -> None:
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=SETUP_TIMEOUT)
+            # stdin closed: on Windows a child that inherits the service's stdin pipe (through
+            # uv run) can hang before it starts. Seen with a venv's python.exe launcher.
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=SETUP_TIMEOUT, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise EnvError(f'Python setup failed: {e}') from None
         if r.returncode:

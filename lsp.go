@@ -84,6 +84,7 @@ func (a *App) LspStart(root string) (LspInfo, error) {
 	}
 	cmd := exec.Command(bin, "--stdio")
 	cmd.Dir = p.Path
+	hideWindow(cmd)
 	cmd.Env = os.Environ()
 	if py != "" {
 		// Lets the server find the project's packages even before it reads its settings.

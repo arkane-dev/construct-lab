@@ -210,6 +210,8 @@ func (s *Sidecar) Start() {
 	token := newToken()
 	cmd := exec.Command(uv, "run", "--frozen", "--no-dev", "--project", src, "--python", "3.12", "python", "-m", "rc_sidecar")
 	cmd.Dir = src
+	// Without this, Windows opens a console window for uv, and its children share it.
+	hideWindow(cmd)
 	cmd.Env = append(os.Environ(),
 		"RC_TOKEN="+token,
 		"PYTHONPATH="+filepath.Join(src, "src"),

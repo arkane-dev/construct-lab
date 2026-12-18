@@ -248,6 +248,7 @@ func (a *App) launch(root string, l Launch) (Launch, error) {
 		"PYTHONUNBUFFERED=1", "RC_LAUNCH_ID="+l.ID)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	ownGroup(cmd)
+	hideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		logf.Close()
 		return Launch{}, err
@@ -548,7 +549,9 @@ for d in sorted(m.distributions(), key=lambda d: (d.metadata["Name"] or "").lowe
 func freeze(py, dst string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, py, "-c", freezeCode).Output()
+	freeze := exec.CommandContext(ctx, py, "-c", freezeCode)
+	hideWindow(freeze)
+	out, err := freeze.Output()
 	if err != nil {
 		return "", err
 	}
@@ -559,11 +562,16 @@ func freeze(py, dst string) (string, error) {
 func gitState(root string) (commit string, dirty bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "HEAD").Output()
+	git := func(args ...string) ([]byte, error) {
+		c := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+		hideWindow(c)
+		return c.Output()
+	}
+	out, err := git("rev-parse", "HEAD")
 	if err != nil {
 		return "", false
 	}
-	st, _ := exec.CommandContext(ctx, "git", "-C", root, "status", "--porcelain").Output()
+	st, _ := git("status", "--porcelain")
 	return strings.TrimSpace(string(out)), len(bytes.TrimSpace(st)) > 0
 }
 
