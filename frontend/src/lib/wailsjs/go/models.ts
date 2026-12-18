@@ -135,6 +135,58 @@ export namespace main {
 	        this.size = source["size"];
 	    }
 	}
+	export class Cluster {
+	    id: string;
+	    name: string;
+	    host: string;
+	    port: number;
+	    keyFile: string;
+	    workDir: string;
+	    partition: string;
+	    account: string;
+	    setup: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Cluster(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.keyFile = source["keyFile"];
+	        this.workDir = source["workDir"];
+	        this.partition = source["partition"];
+	        this.account = source["account"];
+	        this.setup = source["setup"];
+	    }
+	}
+	export class ClusterCheck {
+	    home: string;
+	    arch: string;
+	    slurm: string;
+	    partitions: string[];
+	    uv: string;
+	    python: string;
+	    problems: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ClusterCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.home = source["home"];
+	        this.arch = source["arch"];
+	        this.slurm = source["slurm"];
+	        this.partitions = source["partitions"];
+	        this.uv = source["uv"];
+	        this.python = source["python"];
+	        this.problems = source["problems"];
+	    }
+	}
 	export class PackageChange {
 	    name: string;
 	    then: string;
@@ -279,6 +331,30 @@ export namespace main {
 	        this.tooBig = source["tooBig"];
 	    }
 	}
+	export class Resources {
+	    partition: string;
+	    time: string;
+	    nodes: number;
+	    cpus: number;
+	    mem: string;
+	    gpus: number;
+	    extra: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Resources(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.partition = source["partition"];
+	        this.time = source["time"];
+	        this.nodes = source["nodes"];
+	        this.cpus = source["cpus"];
+	        this.mem = source["mem"];
+	        this.gpus = source["gpus"];
+	        this.extra = source["extra"];
+	    }
+	}
 	export class Launch {
 	    id: string;
 	    script: string;
@@ -296,6 +372,13 @@ export namespace main {
 	    dataFiles: number;
 	    dataBytes: number;
 	    runs: string[];
+	    cluster?: string;
+	    clusterName?: string;
+	    resources?: Resources;
+	    jobId?: string;
+	    remoteDir?: string;
+	    logOffset?: number;
+	    outputs?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Launch(source);
@@ -319,7 +402,32 @@ export namespace main {
 	        this.dataFiles = source["dataFiles"];
 	        this.dataBytes = source["dataBytes"];
 	        this.runs = source["runs"];
+	        this.cluster = source["cluster"];
+	        this.clusterName = source["clusterName"];
+	        this.resources = this.convertValues(source["resources"], Resources);
+	        this.jobId = source["jobId"];
+	        this.remoteDir = source["remoteDir"];
+	        this.logOffset = source["logOffset"];
+	        this.outputs = source["outputs"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class LogChunk {
 	    text: string;
@@ -407,6 +515,7 @@ export namespace main {
 		}
 	}
 	
+	
 	export class Settings {
 	    accent: string;
 	    glowSize: number;
@@ -421,6 +530,7 @@ export namespace main {
 	    recentProjects: string[];
 	    libraryPath: string;
 	    lastProject: string;
+	    clusters: Cluster[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -441,6 +551,7 @@ export namespace main {
 	        this.recentProjects = source["recentProjects"];
 	        this.libraryPath = source["libraryPath"];
 	        this.lastProject = source["lastProject"];
+	        this.clusters = this.convertValues(source["clusters"], Cluster);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

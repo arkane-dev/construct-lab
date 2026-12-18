@@ -25,6 +25,7 @@ type App struct {
 	terms    terminals
 	tracking trackers
 	lsp      langServers
+	remote   remotes // launches on clusters
 
 	mu      sync.Mutex
 	update  UpdateInfo // the last check's result, which InstallUpdate installs
@@ -48,6 +49,7 @@ func (a *App) startup(ctx context.Context) {
 func (a *App) shutdown(ctx context.Context) {
 	a.terms.closeAll()
 	a.stopLaunches()
+	a.remote.quit() // jobs keep running on their clusters. Only uploads in progress stop.
 	a.tracking.stopAll()
 	a.lsp.stopAll()
 	a.sidecar.Stop()

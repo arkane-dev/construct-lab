@@ -35,6 +35,9 @@ type Settings struct {
 	// LibraryPath is the paper library's folder. Empty means ~/Research/library.
 	LibraryPath string `json:"libraryPath"`
 	LastProject string `json:"lastProject"`
+
+	// Slurm clusters for launches, reached over SSH.
+	Clusters []Cluster `json:"clusters"`
 }
 
 func defaultSettings() Settings {

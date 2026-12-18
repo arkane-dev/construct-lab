@@ -4,7 +4,7 @@
 	import { Panel, Button, Tag } from '@cyberpunk-apps/neondeck';
 	import { onMount } from 'svelte';
 	import { backend, type Launch, type Drift } from '#lib';
-	import { joinArgs, launchTone, started, FOCUS_LAUNCH } from './runs';
+	import { joinArgs, launchTone, started, isActive, FOCUS_LAUNCH } from './runs';
 
 	// poke: bump it to make the panel look again (and open a launch someone asked for).
 	let { root, poke = 0, onruns }: { root: string; poke?: number; onruns?: (launch: string) => void } = $props();
@@ -92,8 +92,8 @@
 	onMount(() => {
 		const timer = setInterval(() => {
 			if (document.hidden) return;
-			if (list.some((l) => l.state === 'running')) refresh();
-			if (open && (logState === 'running' || logState === '')) readLog();
+			if (list.some((l) => isActive(l.state))) refresh();
+			if (open && (isActive(logState) || logState === '')) readLog();
 		}, 1000);
 		return () => clearInterval(timer);
 	});
@@ -111,7 +111,7 @@
 	const nothingChanged = (d: Drift) => d.changed.length + d.added.length + d.removed.length + d.packages.length === 0 && d.python[0] === d.python[1];
 
 	function took(l: Launch): string {
-		const end = l.ended || (l.state === 'running' ? Date.now() : 0);
+		const end = l.ended || (isActive(l.state) ? Date.now() : 0);
 		if (!end) return '';
 		const s = Math.round((end - l.started) / 1000);
 		return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
@@ -124,9 +124,9 @@
 			{#each shown as l (l.id)}
 				<li class:open={open === l.id}>
 					<div class="row">
-						<Tag tone={launchTone(l.state)} pulse={l.state === 'running'}>{l.state}</Tag>
+						<Tag tone={launchTone(l.state)} pulse={isActive(l.state)}>{l.state}</Tag>
 						<code class="cmd" title={`${l.script} ${joinArgs(l.args)}`}>{l.script}{l.args.length ? ' ' + joinArgs(l.args) : ''}</code>
-						<span class="nd-meta">{started(l.started)}{took(l) ? ` · ${took(l)}` : ''}</span>
+						<span class="nd-meta">{started(l.started)}{took(l) ? ` · ${took(l)}` : ''}{l.cluster ? ` · ${l.clusterName || l.cluster}${l.jobId ? ` job ${l.jobId}` : ''}` : ''}</span>
 						{#if l.runs.length}
 							<button type="button" class="link" onclick={() => onruns?.(l.id)}>{l.runs.length} {l.runs.length === 1 ? 'run' : 'runs'}</button>
 						{:else}
@@ -134,8 +134,10 @@
 						{/if}
 						<span class="btns">
 							<Button size="sm" variant="ghost" onclick={() => show(l.id)} aria-expanded={open === l.id}>{open === l.id ? 'Hide' : 'Output'}</Button>
-							{#if l.state === 'running'}
-								<Button size="sm" variant="outline" onclick={() => act(() => backend.stopLaunch(l.id), 'Stopped.')}>Stop</Button>
+							{#if l.state === 'fetching'}
+								<span class="nd-meta">copying results</span>
+							{:else if isActive(l.state)}
+								<Button size="sm" variant="outline" onclick={() => act(() => backend.stopLaunch(l.id), l.cluster ? 'Cancel sent to Slurm.' : 'Stopped.')}>{l.cluster ? 'Cancel job' : 'Stop'}</Button>
 							{:else}
 								<Button size="sm" variant="outline" onclick={() => again(l)} title="The copy of the code this launch ran, with the same arguments">Run again</Button>
 							{/if}
@@ -148,11 +150,17 @@
 							<dt>Git</dt><dd>{l.commit ? l.commit.slice(0, 10) + (l.dirty ? ', with uncommitted changes' : '') : 'not a git repo'}</dd>
 							<dt>Data</dt><dd>{l.dataFiles} {l.dataFiles === 1 ? 'file' : 'files'} in data/, {bytes(l.dataBytes)}</dd>
 							<dt>Folder</dt><dd>{l.dir}</dd>
-							{#if l.state !== 'running'}<dt>Exit code</dt><dd>{l.exitCode}</dd>{/if}
+							{#if l.cluster}
+								<dt>Cluster</dt><dd>{l.clusterName || l.cluster}{l.jobId ? `, Slurm job ${l.jobId}` : ''}</dd>
+								{#if l.resources}{@const r = l.resources}<dt>Asked for</dt><dd>{[r.partition && `partition ${r.partition}`, r.time && `time ${r.time}`, r.cpus && `${r.cpus} CPUs`, r.mem && `${r.mem} memory`, r.gpus && `${r.gpus} GPUs`, r.nodes > 1 && `${r.nodes} nodes`].filter(Boolean).join(', ') || 'the defaults'}</dd>{/if}
+								{#if l.remoteDir}<dt>On the cluster</dt><dd>{l.remoteDir}</dd>{/if}
+								{#if l.outputs}<dt>Outputs</dt><dd>{l.outputs} {l.outputs === 1 ? 'file' : 'files'} in runs/launches/{l.id}/outputs</dd>{/if}
+							{/if}
+							{#if !isActive(l.state)}<dt>Exit code</dt><dd>{l.exitCode}</dd>{/if}
 							{#if l.note}<dt>Note</dt><dd>{l.note}</dd>{/if}
 						</dl>
 						{#if packages?.id === l.id}<pre class="pk" aria-label="Packages at launch">{packages.text}</pre>{/if}
-						{#if l.state !== 'running'}
+						{#if !isActive(l.state)}
 							<div class="drift" aria-live="polite">
 								<Button size="sm" variant="ghost" onclick={() => checkDrift(l)} disabled={checking}>{checking ? 'Checking…' : 'What changed since?'}</Button>
 								{#if drift?.id === l.id}
@@ -178,7 +186,7 @@
 							</div>
 						{/if}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-						<pre class="log" bind:this={logEl} tabindex="0" role="log" aria-label={`Output of ${l.script}`}>{log || (logState === 'running' ? 'Waiting for output…' : 'No output.')}</pre>
+						<pre class="log" bind:this={logEl} tabindex="0" role="log" aria-label={`Output of ${l.script}`}>{log || (isActive(logState) ? 'Waiting for output…' : 'No output.')}</pre>
 					{/if}
 				</li>
 			{/each}

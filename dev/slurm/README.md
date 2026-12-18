@@ -34,4 +34,4 @@ ssh -i dev/slurm/.keys/id_ed25519 -p 2222 researcher@127.0.0.1
 - Cgroups are off: containers have no systemd. Slurm doesn't enforce `--mem` or CPU binding. Jobs see all the host's CPUs.
 - Every container shares one munge key, baked into the image. Test use only.
 - No GPUs. Use `--gres` only against a real cluster.
-- Python is Debian's 3.13 on every node. No uv yet.
+- Python is Debian's 3.13 on every node. uv is in `/usr/local/bin`, so launches get the Python version of the project's `.venv`. `uv` downloads it, so the containers need internet access.

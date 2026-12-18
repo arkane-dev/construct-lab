@@ -18,6 +18,10 @@ export function ChatStart(arg1, arg2, arg3) {
   return window['go']['main']['App']['ChatStart'](arg1, arg2, arg3);
 }
 
+export function CheckCluster(arg1) {
+  return window['go']['main']['App']['CheckCluster'](arg1);
+}
+
 export function CheckForUpdate() {
   return window['go']['main']['App']['CheckForUpdate']();
 }
@@ -52,6 +56,10 @@ export function LaunchDrift(arg1, arg2) {
 
 export function LaunchLog(arg1, arg2, arg3) {
   return window['go']['main']['App']['LaunchLog'](arg1, arg2, arg3);
+}
+
+export function LaunchOnCluster(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['LaunchOnCluster'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function LaunchPackages(arg1, arg2) {

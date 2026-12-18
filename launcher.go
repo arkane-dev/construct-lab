@@ -47,6 +47,15 @@ type Launch struct {
 	DataFiles int      `json:"dataFiles"`      // files in data/ at launch
 	DataBytes int64    `json:"dataBytes"`
 	Runs      []string `json:"runs"` // run ids, filled when read
+
+	// On a cluster. Cluster is "" for a launch on this machine.
+	Cluster     string     `json:"cluster,omitempty"` // cluster id from settings
+	ClusterName string     `json:"clusterName,omitempty"`
+	Resources   *Resources `json:"resources,omitempty"`
+	JobID       string     `json:"jobId,omitempty"`     // Slurm's
+	RemoteDir   string     `json:"remoteDir,omitempty"` // the launch's folder on the cluster
+	LogOffset   int64      `json:"logOffset,omitempty"` // bytes of the job's output copied here
+	Outputs     int        `json:"outputs,omitempty"`   // files fetched into outputs/
 }
 
 const (
@@ -119,7 +128,28 @@ func (a *App) LaunchScript(root, script string, args []string) (Launch, error) {
 	}
 	rel := filepath.ToSlash(mustRel(p.Path, full))
 	l := Launch{Script: rel, Args: args, Dir: filepath.ToSlash(filepath.Dir(rel))}
-	return a.launch(p.Path, l, "")
+	return a.launch(p.Path, l)
+}
+
+// LaunchOnCluster runs a Python file of the project as a Slurm job on a cluster from settings.
+func (a *App) LaunchOnCluster(root, script string, args []string, cluster string, res Resources) (Launch, error) {
+	p, err := readProject(root)
+	if err != nil {
+		return Launch{}, err
+	}
+	full, err := inside(p.Path, script)
+	if err != nil {
+		return Launch{}, err
+	}
+	if info, err := os.Stat(full); err != nil || info.IsDir() {
+		return Launch{}, fmt.Errorf("%s is not a file", script)
+	}
+	if err := res.check(); err != nil {
+		return Launch{}, err
+	}
+	rel := filepath.ToSlash(mustRel(p.Path, full))
+	l := Launch{Script: rel, Args: args, Dir: filepath.ToSlash(filepath.Dir(rel)), Cluster: cluster, Resources: &res}
+	return a.launch(p.Path, l)
 }
 
 // RerunLaunch runs a launch again: its copy of the code, the same arguments and folder.
@@ -140,32 +170,29 @@ func (a *App) RerunLaunch(root, id string) (Launch, error) {
 	if _, err := os.Stat(snap); err != nil {
 		return Launch{}, fmt.Errorf("the copy of %s from launch %s is gone", old.Script, src)
 	}
-	l := Launch{Script: old.Script, Args: old.Args, Dir: old.Dir, From: src}
-	return a.launch(p.Path, l, snap)
+	l := Launch{Script: old.Script, Args: old.Args, Dir: old.Dir, From: src, Cluster: old.Cluster, Resources: old.Resources}
+	return a.launch(p.Path, l)
 }
 
-func (a *App) launch(root string, l Launch, scriptPath string) (Launch, error) {
+// record makes the launch's folder and its record: a copy of the code, the packages, the
+// git commit and what data/ held. It returns the folder that mirrors the project for the
+// run: this launch's copy, or for a rerun the first launch's.
+func record(root string, l *Launch) (codeDir string, err error) {
 	py := venvPython(root)
 	if _, err := os.Stat(py); err != nil {
-		return Launch{}, errors.New("this project has no .venv yet. Run a file in the Code view once to make it")
-	}
-	ts, err := a.tracking.get(root)
-	if err != nil {
-		return Launch{}, err
+		return "", errors.New("this project has no .venv yet. Run a file in the Code view once to make it")
 	}
 	l.ID = time.Now().UTC().Format("20060102-150405") + "-" + newToken()[:6]
 	l.Started = time.Now().UnixMilli()
-	l.State = "running"
 	l.Runs = []string{}
 	dir := launchDir(root, l.ID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return Launch{}, err
+		return "", err
 	}
-
-	// The record: code, packages, commit.
+	codeDir = filepath.Join(launchDir(root, l.From), "code")
 	if l.From == "" {
-		l.Note = snapshot(root, l.Script, filepath.Join(dir, "code"))
-		scriptPath = filepath.Join(dir, "code", filepath.FromSlash(l.Script))
+		codeDir = filepath.Join(dir, "code")
+		l.Note = snapshot(root, l.Script, codeDir)
 	}
 	l.Python, _ = freeze(py, filepath.Join(dir, "requirements.txt"))
 	l.Commit, l.Dirty = gitState(root)
@@ -177,6 +204,25 @@ func (a *App) launch(root string, l Launch, scriptPath string) (Launch, error) {
 			l.DataBytes += f.Size
 		}
 	}
+	return codeDir, nil
+}
+
+func (a *App) launch(root string, l Launch) (Launch, error) {
+	if l.Cluster != "" {
+		return a.launchRemote(root, l)
+	}
+	ts, err := a.tracking.get(root)
+	if err != nil {
+		return Launch{}, err
+	}
+	codeDir, err := record(root, &l)
+	if err != nil {
+		return Launch{}, err
+	}
+	l.State = "running"
+	dir := launchDir(root, l.ID)
+	py := venvPython(root)
+	scriptPath := filepath.Join(codeDir, filepath.FromSlash(l.Script))
 
 	tags := []tracking.Tag{
 		{Key: launchTag, Value: l.ID},
@@ -257,6 +303,9 @@ func (a *App) launch(root string, l Launch, scriptPath string) (Launch, error) {
 
 // StopLaunch ends a running launch and the processes it started.
 func (a *App) StopLaunch(id string) error {
+	if a.remote.has(id) {
+		return a.stopRemote(id)
+	}
 	a.tracking.reg.mu.Lock()
 	live := a.tracking.reg.live[id]
 	if live != nil {
@@ -311,7 +360,9 @@ func (a *App) Launches(root string) ([]Launch, error) {
 		if err != nil {
 			continue
 		}
-		if l.State == "running" && !a.isLive(l.ID) {
+		if l.Cluster != "" {
+			l.State = a.remoteState(p.Path, l)
+		} else if l.State == "running" && !a.isLive(l.ID) {
 			l.State = "lost" // the app quit while it ran
 		}
 		l.Runs = byLaunch[l.ID]
@@ -342,7 +393,9 @@ func (a *App) LaunchLog(root, id string, offset int64) (LogChunk, error) {
 		return LogChunk{}, err
 	}
 	state := l.State
-	if a.isLive(id) {
+	if l.Cluster != "" {
+		state = a.remoteState(root, l)
+	} else if a.isLive(id) {
 		state = "running"
 	} else if state == "running" {
 		state = "lost"

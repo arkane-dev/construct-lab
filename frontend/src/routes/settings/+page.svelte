@@ -4,6 +4,7 @@
 	import { backend, prefs, savePrefs, update, checkForUpdate, installUpdate } from '#lib';
 	import ModelsPanel from '#lib/ModelsPanel.svelte';
 	import TryModel from '#lib/TryModel.svelte';
+	import ClustersPanel from '#lib/ClustersPanel.svelte';
 
 	const accents = ['magenta', 'cyan', 'yellow', 'red', 'violet', 'jade', 'gold'];
 	let saved = $state(false);
@@ -20,7 +21,8 @@
 	{#if prefs.value}
 		<ModelsPanel />
 		<TryModel />
-		<Panel title="Appearance" index="04">
+		<ClustersPanel />
+		<Panel title="Appearance" index="05">
 			<fieldset>
 				<legend class="nd-label">Accent</legend>
 				<div class="accents">
@@ -48,7 +50,7 @@
 				{#if saved}<Tag tone="success" dot>saved</Tag>{/if}
 			</div>
 		</Panel>
-		<Panel title="Updates" index="05">
+		<Panel title="Updates" index="06">
 			<label class="check">
 				<input type="checkbox" bind:checked={prefs.value.autoUpdate} onchange={save} />
 				<span class="nd-label">Check for updates once a day</span>

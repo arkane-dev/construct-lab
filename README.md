@@ -54,6 +54,9 @@ The dev server proxies the service and Ollama, and holds the token. See `vite.co
 | `tracking/` | the MLflow-compatible tracking server (REST API 2.0, SQLite) and its conformance suite |
 | `runs.go` | one tracking server per open project, and the Runs view's reads |
 | `launcher.go` | launches: a script run as its own program, recorded (command, copy of `code/`, packages, output) so it can run again |
+| `cluster.go`, `slurm.go` | launches on Slurm clusters over the system's `ssh`: send code and data, make the environment, submit, watch, copy runs and outputs back |
+| `remote/` | `make trackingd` builds the tracking server for Linux clusters here. The app embeds it and runs it beside each job |
+| `dev/slurm/` | a small Slurm cluster in Docker for testing launches. `RC_SLURM_TEST=1 go test -run Cluster` runs a job on it |
 | `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels |
 
 ## Release

@@ -79,5 +79,9 @@ export const joinArgs = (args: string[]) => args.map((a) => (a === '' || /[\s"'\
 
 export const launchTone = (s: string) => (s === 'finished' ? 'success' : s === 'failed' ? 'danger' : s === 'running' ? 'info' : 'warning');
 
+/** States in which a launch can still change: on this machine or on a cluster. */
+export const ACTIVE = ['running', 'preparing', 'queued', 'fetching'];
+export const isActive = (s: string) => ACTIVE.includes(s);
+
 /** The Code view asks the Runs view to open a launch it started. */
 export const FOCUS_LAUNCH = 'rc.focusLaunch';

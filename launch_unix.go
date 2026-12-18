@@ -25,3 +25,5 @@ func killGroup(cmd *exec.Cmd, done <-chan struct{}) {
 		}
 	}(cmd.Process.Pid)
 }
+
+func hideWindow(cmd *exec.Cmd) {}

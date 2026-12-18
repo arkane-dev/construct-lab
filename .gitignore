@@ -31,3 +31,6 @@ __pycache__/
 
 # Test Slurm cluster: SSH key made by cluster.sh
 dev/slurm/.keys/
+
+# The tracking server for clusters: built by make trackingd
+remote/trackingd-*

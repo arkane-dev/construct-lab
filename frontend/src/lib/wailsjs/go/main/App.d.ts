@@ -12,6 +12,8 @@ export function ChatCancel(arg1:string):Promise<void>;
 
 export function ChatStart(arg1:string,arg2:string,arg3:llm.Request):Promise<void>;
 
+export function CheckCluster(arg1:main.Cluster):Promise<main.ClusterCheck>;
+
 export function CheckForUpdate():Promise<main.UpdateInfo>;
 
 export function CloseProject():Promise<void>;
@@ -29,6 +31,8 @@ export function LastProject():Promise<main.Project>;
 export function LaunchDrift(arg1:string,arg2:string):Promise<main.Drift>;
 
 export function LaunchLog(arg1:string,arg2:string,arg3:number):Promise<main.LogChunk>;
+
+export function LaunchOnCluster(arg1:string,arg2:string,arg3:Array<string>,arg4:string,arg5:main.Resources):Promise<main.Launch>;
 
 export function LaunchPackages(arg1:string,arg2:string):Promise<string>;
 

@@ -22,7 +22,9 @@ case "$1" in
     # The key comes from cluster.sh. Copy it so ownership and mode are right.
     install -d -o researcher -g researcher -m 700 /home/researcher/.ssh
     install -o researcher -g researcher -m 600 /keys/id_ed25519.pub /home/researcher/.ssh/authorized_keys
-    ssh-keygen -A >/dev/null
-    exec /usr/sbin/sshd -D -e ;;
+    # The host key lives in .keys/, so it stays the same when the cluster is rebuilt.
+    install -m 600 /keys/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key
+    install -m 644 /keys/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ed25519_key.pub
+    exec /usr/sbin/sshd -D -e -h /etc/ssh/ssh_host_ed25519_key ;;
   *) exec "$@" ;;
 esac

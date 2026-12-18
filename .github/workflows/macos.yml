@@ -72,6 +72,7 @@ jobs:
         working-directory: research-companion
         run: |
           (cd frontend && npm ci --no-audit --no-fund)
+          make trackingd
           wails build -platform darwin/universal -clean
 
       - name: Ad-hoc sign, zip and attach to the release

@@ -21,6 +21,9 @@ export type ArtifactEntry = main.ArtifactEntry;
 export type Run = tracking.Run;
 export type Metric = tracking.Metric;
 export type Launch = main.Launch;
+export type Cluster = main.Cluster;
+export type ClusterCheck = main.ClusterCheck;
+export type Resources = main.Resources;
 export type LogChunk = main.LogChunk;
 export type Drift = main.Drift;
 export type LoggedModel = tracking.LoggedModel;
@@ -206,6 +209,11 @@ export const backend = {
 	/** Run a project script as a recorded launch: its command, code, packages and output are kept. */
 	launchScript: (root: string, script: string, args: string[]): Promise<Launch> =>
 		inWails ? Go.LaunchScript(root, script, args) : needsApp(),
+	/** Run a project script as a Slurm job on a cluster from settings. */
+	launchOnCluster: (root: string, script: string, args: string[], cluster: string, res: Resources): Promise<Launch> =>
+		inWails ? Go.LaunchOnCluster(root, script, args, cluster, res) : needsApp(),
+	/** Connect to a cluster and report its Slurm, partitions, uv and Python. */
+	checkCluster: (c: Cluster): Promise<ClusterCheck> => (inWails ? Go.CheckCluster(c) : needsApp()),
 	rerunLaunch: (root: string, id: string): Promise<Launch> => (inWails ? Go.RerunLaunch(root, id) : needsApp()),
 	stopLaunch: (id: string): Promise<void> => (inWails ? Go.StopLaunch(id) : Promise.resolve()),
 	launches: (root: string): Promise<Launch[]> => (inWails ? Go.Launches(root) : Promise.resolve([])),

@@ -1,7 +1,7 @@
 <!-- Code: the project's files in a tree, open files in tabs, a CodeMirror editor.
      Saves are refused if the file changed on disk since it was opened, so nothing is lost. -->
 <script lang="ts">
-	import { SectionHeader, Button, Input, Tag, Dialog } from '@cyberpunk-apps/neondeck';
+	import { SectionHeader, Button, Input, Select, Tag, Dialog } from '@cyberpunk-apps/neondeck';
 	import { Editor, languageFor } from '@cyberpunk-apps/editor';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -15,7 +15,7 @@
 	import { lsp, problems, pythonSupport } from '#lib/lsp.svelte.js';
 	import { openLintPanel } from '@codemirror/lint';
 	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
-	import { backend, workspace, type FileEntry, type TermKinds } from '#lib';
+	import { backend, workspace, prefs, type FileEntry, type TermKinds, type Resources } from '#lib';
 	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
 	import { splitArgs, FOCUS_LAUNCH } from '#lib/runs.js';
 	import { code, open, save, reload, close, renamed, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
@@ -67,20 +67,31 @@
 	let ask = $state<{ kind: 'file' | 'folder' | 'rename'; value: string } | null>(null);
 	let askOpen = $state(false);
 
-	// Launch: run the file as a recorded program, with arguments. The Runs view shows it.
-	let launchFor = $state<{ path: string; args: string } | null>(null);
+	// Launch: run the file as a recorded program, with arguments, here or on a cluster. The Runs
+	// view shows it. The last choice of where and with what resources is kept per project.
+	type LaunchForm = { path: string; args: string; target: string; res: Resources };
+	let launchFor = $state<LaunchForm | null>(null);
 	let launchOpen = $state(false);
 	let launchErr = $state('');
+	const clusters = $derived(prefs.value?.clusters ?? []);
 	const argsKey = (p: string) => `rc.launchArgs.${project?.path}:${p}`;
+	const placeKey = () => `rc.launchPlace.${project?.path}`;
+	const noRes = (): Resources => ({ partition: '', time: '', nodes: 0, cpus: 0, mem: '', gpus: 0, extra: '' }) as Resources;
 	function askLaunch() {
 		if (!active) return;
-		launchFor = { path: active.path, args: localStorage.getItem(argsKey(active.path)) ?? '' };
+		let place: { target: string; res: Resources } = { target: '', res: noRes() };
+		try {
+			place = { ...place, ...JSON.parse(localStorage.getItem(placeKey()) ?? '{}') };
+		} catch {}
+		if (place.target && !clusters.some((c) => c.id === place.target)) place.target = '';
+		launchFor = { path: active.path, args: localStorage.getItem(argsKey(active.path)) ?? '', target: place.target, res: { ...noRes(), ...place.res } };
 		launchErr = '';
 		launchOpen = true;
 	}
 	async function doLaunch() {
 		if (!launchFor || !project) return;
-		const { path, args } = launchFor;
+		const { path, args, target } = launchFor;
+		const res = { ...launchFor.res, nodes: Number(launchFor.res.nodes) || 0, cpus: Number(launchFor.res.cpus) || 0, gpus: Number(launchFor.res.gpus) || 0 } as Resources;
 		launchErr = '';
 		try {
 			const f = find(path);
@@ -89,8 +100,11 @@
 				launchErr = 'The file changed on disk since you opened it. Save it from the editor first.';
 				return;
 			}
-			const l = await backend.launchScript(project.path, path, splitArgs(args));
+			const l = target
+				? await backend.launchOnCluster(project.path, path, splitArgs(args), target, res)
+				: await backend.launchScript(project.path, path, splitArgs(args));
 			localStorage.setItem(argsKey(path), args);
+			localStorage.setItem(placeKey(), JSON.stringify({ target, res }));
 			sessionStorage.setItem(FOCUS_LAUNCH, l.id);
 			launchOpen = false;
 			// goto, not location.hash: the hash router reloads the page on a bare hash change.
@@ -368,16 +382,36 @@
 	{/snippet}
 </Dialog>
 
-<Dialog bind:open={launchOpen} title="Launch" size="sm">
+<Dialog bind:open={launchOpen} title="Launch" size={launchFor?.target ? 'md' : 'sm'}>
 	{#if launchFor}
 		<form onsubmit={(e) => { e.preventDefault(); doLaunch(); }}>
-			<p class="nd-meta">Runs <code>{launchFor.path}</code> as its own program in the project's <code>.venv</code>. mlflow runs it makes are kept with the command, a copy of <code>code/</code> and the package list, so you can run it again later.</p>
+			{#if clusters.length}
+				<Select label="Run on" bind:value={launchFor.target} options={[{ value: '', label: 'This machine' }, ...clusters.map((c) => ({ value: c.id, label: `${c.name} (Slurm)` }))]} />
+			{/if}
+			{#if launchFor.target}
+				{@const c = clusters.find((x) => x.id === launchFor?.target)}
+				<p class="nd-meta">Sends <code>{launchFor.path}</code>, a copy of <code>code/</code> and the changed files of <code>data/</code> to {c?.name}, makes an environment there with the <code>.venv</code>'s packages, and submits a job. Its mlflow runs and new files come back when it ends.</p>
+				<div class="res">
+					<Input label="Partition" bind:value={launchFor.res.partition} placeholder={c?.partition || 'default'} />
+					<Input label="Time limit" bind:value={launchFor.res.time} placeholder="minutes or HH:MM:SS" />
+					<Input label="CPUs" type="number" bind:value={launchFor.res.cpus} placeholder="1" />
+					<Input label="Memory" bind:value={launchFor.res.mem} placeholder="8G" />
+					<Input label="GPUs" type="number" bind:value={launchFor.res.gpus} placeholder="0" />
+					<Input label="Nodes" type="number" bind:value={launchFor.res.nodes} placeholder="1" />
+				</div>
+				<label class="extra">
+					<span class="nd-label">More sbatch options, one per line</span>
+					<textarea bind:value={launchFor.res.extra} rows="2" spellcheck="false" placeholder="--qos=long"></textarea>
+				</label>
+			{:else}
+				<p class="nd-meta">Runs <code>{launchFor.path}</code> as its own program in the project's <code>.venv</code>. mlflow runs it makes are kept with the command, a copy of <code>code/</code> and the package list, so you can run it again later.</p>
+			{/if}
 			<Input label="Arguments" bind:value={launchFor.args} placeholder="--seed 1 --rounds 20" error={launchErr} />
 		</form>
 	{/if}
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (launchOpen = false)}>Cancel</Button>
-		<Button onclick={doLaunch}>Launch</Button>
+		<Button onclick={doLaunch}>{launchFor?.target ? 'Submit' : 'Launch'}</Button>
 	{/snippet}
 </Dialog>
 
@@ -412,4 +446,9 @@
 	.empty { padding: var(--nd-space-6); border: 1px dashed var(--nd-line-strong, var(--nd-line)); }
 	.msg { min-height: 1.5em; margin: var(--nd-space-2) 0 0; }
 	.err { color: var(--nd-danger); }
+	form { display: grid; gap: var(--nd-space-3); }
+	.res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--nd-space-3); }
+	.extra { display: grid; gap: var(--nd-space-2); }
+	.extra textarea { background: var(--nd-surface-1); color: var(--nd-text); border: 1px solid var(--nd-line-strong); font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); padding: var(--nd-space-2); resize: vertical; }
+	.extra textarea:focus-visible { outline: 2px solid var(--nd-focus); outline-offset: 1px; }
 </style>

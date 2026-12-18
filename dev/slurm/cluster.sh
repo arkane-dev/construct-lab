@@ -6,7 +6,9 @@ key=.keys/id_ed25519
 ssh_opts=(-i "$key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 case "${1:-}" in
   up)
-    [ -f "$key" ] || { mkdir -p .keys; ssh-keygen -q -t ed25519 -N '' -C rc-slurm -f "$key"; }
+    mkdir -p .keys
+    [ -f "$key" ] || ssh-keygen -q -t ed25519 -N '' -C rc-slurm -f "$key"
+    [ -f .keys/ssh_host_ed25519_key ] || ssh-keygen -q -t ed25519 -N '' -C rc-slurm-host -f .keys/ssh_host_ed25519_key
     docker compose up -d --build
     echo "Waiting for the nodes..."
     for _ in $(seq 60); do
