@@ -1650,6 +1650,40 @@ export namespace main {
 	}
 	
 	
+	export class SyncBox {
+	    page: number;
+	    x: number;
+	    y: number;
+	    w: number;
+	    h: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SyncBox(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.page = source["page"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.w = source["w"];
+	        this.h = source["h"];
+	    }
+	}
+	export class SyncSpot {
+	    file: string;
+	    line: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SyncSpot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.line = source["line"];
+	    }
+	}
 	
 	export class TermKinds {
 	    shell: string;

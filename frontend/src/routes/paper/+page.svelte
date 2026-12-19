@@ -9,7 +9,7 @@
 	import FileTree from '#lib/FileTree.svelte';
 	import PdfView from '#lib/PdfView.svelte';
 	import { backend, workspace, inWails, type FileEntry } from '#lib';
-	import type { PaperState, TexProblem, SetupProgress } from '#lib/backend.js';
+	import type { PaperState, TexProblem, SetupProgress, SyncBox } from '#lib/backend.js';
 	import { code, open, save, reload, close, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
 	import { paper, usePaperProject, isPaperFile, buildOnSave } from '#lib/paper.svelte.js';
 
@@ -241,6 +241,44 @@
 		});
 	});
 
+	// --- SyncTeX: from the cursor's line to the PDF, and from a double-click back ---
+	let marks = $state<{ boxes: SyncBox[] } | null>(null);
+	const syncable = $derived(!!active && /\.(tex|ltx|sty|cls)$/i.test(active.path) && !!mainInfo?.pdf);
+	async function showInPdf() {
+		if (!project || !active || !editorView) return;
+		const line = editorView.state.doc.lineAt(editorView.state.selection.main.head).number;
+		error = '';
+		try {
+			const boxes = await backend.syncToPDF(project.path, paper.main, active.path, line);
+			if (!boxes.length) status = `Line ${line} of ${name(active.path)} isn't in the PDF. Build first if you've added it.`;
+			else {
+				marks = { boxes };
+				status = `Line ${line} is on page ${boxes[0].page}.`;
+			}
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+	async function fromPdf(page: number, x: number, y: number) {
+		if (!project || !paper.main) return;
+		error = '';
+		try {
+			const spot = await backend.syncToSource(project.path, paper.main, page, x, y);
+			await show(spot.file);
+			jumpTo = { path: spot.file, line: spot.line };
+			status = `Page ${page} comes from ${spot.file.replace(/^paper\//, '')}, line ${spot.line}.`;
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+	function editorKeys(e: KeyboardEvent) {
+		// Ctrl+Alt+J: show the cursor's line in the PDF, as in LaTeX Workshop.
+		if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'j' && syncable) {
+			e.preventDefault();
+			showInPdf();
+		}
+	}
+
 	const name = (p: string) => p.split('/').pop() ?? p;
 	const where = (p: TexProblem) => (p.file ? `${p.file.replace(/^paper\//, '')}${p.line ? `:${p.line}` : ''}` : '');
 	const tone = (l: string) => (l === 'error' ? 'danger' : l === 'warning' ? 'warning' : 'info');
@@ -346,7 +384,7 @@
 								{/if}
 							</div>
 						{/if}
-						<div class="editor">
+						<div class="editor" onkeydowncapture={editorKeys}>
 							{#if active.binary}
 								<p class="nd-meta pad">{active.path} isn't text ({active.size.toLocaleString()} bytes).</p>
 							{:else if active.tooBig}
@@ -360,6 +398,7 @@
 						<div class="filebar">
 							<span class="nd-meta fpath" title={active.path}>{active.path}</span>
 							{#if isDirty(active)}<Tag tone="warning">unsaved</Tag>{:else}<Tag tone="success">saved</Tag>{/if}
+							{#if syncable}<Button size="sm" variant="outline" onclick={showInPdf} title="Ctrl+Alt+J. Double-click the PDF to come back.">Show in PDF</Button>{/if}
 							<Button size="sm" onclick={saveActive} disabled={!isDirty(active)}>Save</Button>
 						</div>
 					{:else}
@@ -399,7 +438,7 @@
 
 				<section class="preview" aria-label="PDF preview">
 					{#if pdfUrl}
-						<PdfView url={pdfUrl} label={`${name(paper.main)} as a PDF`} />
+						<PdfView url={pdfUrl} label={`${name(paper.main)} as a PDF. Double-click a place to open its line.`} {marks} onpick={fromPdf} />
 					{:else}
 						<p class="nd-meta pad empty">{st.tectonic.ready ? 'Build to see the PDF.' : 'Set up LaTeX to build the PDF.'}</p>
 					{/if}

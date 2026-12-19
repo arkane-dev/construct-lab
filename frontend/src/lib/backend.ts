@@ -38,6 +38,8 @@ export type PaperMain = main.PaperMain;
 export type PaperImport = main.PaperImport;
 export type BuildResult = main.BuildResult;
 export type TexProblem = main.TexProblem;
+export type SyncBox = main.SyncBox;
+export type SyncSpot = main.SyncSpot;
 export type TectonicStatus = main.TectonicStatus;
 /** Sent as "paper:setup" while Tectonic is fetched and its cache warmed. */
 export type SetupProgress = { stage: 'download' | 'warm'; done: number; total: number; note: string };
@@ -271,6 +273,9 @@ export const backend = {
 		inWails ? Go.NewPaper(root, template, title, author) : needsApp(),
 	importPaperTemplate: (root: string, src: string): Promise<PaperImport> => (inWails ? Go.ImportPaperTemplate(root, src) : needsApp()),
 	buildPaper: (root: string, main: string): Promise<BuildResult> => (inWails ? Go.BuildPaper(root, main) : needsApp()),
+	syncToPDF: (root: string, main: string, file: string, line: number): Promise<SyncBox[]> => (inWails ? Go.SyncToPDF(root, main, file, line) : needsApp()),
+	syncToSource: (root: string, main: string, page: number, x: number, y: number): Promise<SyncSpot> =>
+		inWails ? Go.SyncToSource(root, main, page, x, y) : needsApp(),
 	onPaperSetup: (fn: (p: SetupProgress) => void): (() => void) => (inWails ? Rt.EventsOn('paper:setup', fn) : () => {}),
 	onPaperBuild: (fn: (p: { root: string; note: string; n: number }) => void): (() => void) => (inWails ? Rt.EventsOn('paper:build', fn) : () => {}),
 	/** The URL of a built PDF, for pdf.js. mod makes a new build load fresh. */

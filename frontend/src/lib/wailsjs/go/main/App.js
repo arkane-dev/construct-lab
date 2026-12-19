@@ -358,6 +358,14 @@ export function StopLaunch(arg1) {
   return window['go']['main']['App']['StopLaunch'](arg1);
 }
 
+export function SyncToPDF(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SyncToPDF'](arg1, arg2, arg3, arg4);
+}
+
+export function SyncToSource(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['SyncToSource'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function TermClose(arg1) {
   return window['go']['main']['App']['TermClose'](arg1);
 }

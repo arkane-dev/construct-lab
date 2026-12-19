@@ -182,6 +182,10 @@ export function StatPaths(arg1:string,arg2:Array<string>):Promise<Array<main.Fil
 
 export function StopLaunch(arg1:string):Promise<void>;
 
+export function SyncToPDF(arg1:string,arg2:string,arg3:string,arg4:number):Promise<Array<main.SyncBox>>;
+
+export function SyncToSource(arg1:string,arg2:string,arg3:number,arg4:number,arg5:number):Promise<main.SyncSpot>;
+
 export function TermClose(arg1:string):Promise<void>;
 
 export function TermKinds():Promise<main.TermKinds>;

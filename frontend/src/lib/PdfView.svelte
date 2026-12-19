@@ -1,6 +1,8 @@
 <!-- PdfView: a PDF drawn with pdf.js, for the paper preview. Pages draw as they scroll near.
      When the URL changes (a new build), the new PDF loads behind the old one and each page is
-     swapped once it's drawn, so the place you're reading stays put. -->
+     swapped once it's drawn, so the place you're reading stays put. `marks` highlights boxes
+     (in PDF points from a page's top-left) and scrolls to the first. A double-click reports
+     its place in the same units through `onpick`. -->
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
 	import * as pdfjs from 'pdfjs-dist';
@@ -9,12 +11,16 @@
 
 	pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+	export type Mark = { page: number; x: number; y: number; w: number; h: number };
 	interface Props {
 		url: string;
 		/** The accessible name of the pages. */
 		label?: string;
+		/** Boxes to highlight. A new object scrolls to the first again. */
+		marks?: { boxes: Mark[] } | null;
+		onpick?: (page: number, x: number, y: number) => void;
 	}
-	let { url, label = 'PDF pages' }: Props = $props();
+	let { url, label = 'PDF pages', marks = null, onpick }: Props = $props();
 
 	let error = $state('');
 	let pageCount = $state(0);
@@ -150,11 +156,30 @@
 		return () => ro.disconnect();
 	});
 
+	// Show the first mark: scroll so it sits a third of the way down.
+	$effect(() => {
+		const m = marks?.boxes[0];
+		if (!m || !scroller || !pageCount) return;
+		const el = pageEls[m.page - 1];
+		if (!el) return;
+		const host = el.parentElement as HTMLElement;
+		const top = host.offsetTop - scroller.offsetTop + m.y * scale;
+		scroller.scrollTo({ top: Math.max(0, top - scroller.clientHeight / 3), behavior: 'smooth' });
+	});
+
+	function pick(e: MouseEvent) {
+		if (!onpick) return;
+		const host = (e.target as HTMLElement).closest('.pdf-page') as HTMLElement | null;
+		if (!host) return;
+		const r = host.getBoundingClientRect();
+		onpick(Number(host.dataset.page), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
+	}
+
 	function onScroll() {
 		if (!scroller) return;
 		const mid = scroller.scrollTop + scroller.clientHeight / 3;
 		let n = 1;
-		for (const el of pageEls.slice(0, pageCount)) if (el && el.offsetTop - scroller.offsetTop <= mid) n = Number(el.dataset.page);
+		for (const el of pageEls.slice(0, pageCount)) if (el && el.parentElement!.offsetTop - scroller.offsetTop <= mid) n = Number(el.dataset.page);
 		current = n;
 	}
 </script>
@@ -171,9 +196,18 @@
 	</div>
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex: the scroll area takes focus so keys can scroll it -->
-	<section class="pages" bind:this={scroller} onscroll={onScroll} tabindex="0" aria-label={label}>
+	<section class="pages" bind:this={scroller} onscroll={onScroll} ondblclick={pick} tabindex="0" aria-label={label}>
 		{#each sizes as s, i (i)}
-			<div class="pdf-page" data-page={i + 1} bind:this={pageEls[i]} style:width="{s.w * scale}px" style:height="{s.h * scale}px" style:--total-scale-factor={scale}></div>
+			<div class="pdf-page" data-page={i + 1} style:width="{s.w * scale}px" style:height="{s.h * scale}px" style:--total-scale-factor={scale}>
+				<div class="draw" data-page={i + 1} bind:this={pageEls[i]}></div>
+				{#if marks}
+					{#key marks}
+						{#each marks.boxes.filter((m) => m.page === i + 1) as m, j (j)}
+							<div class="mark" style:left="{m.x * scale - 2}px" style:top="{m.y * scale - 2}px" style:width="{Math.max(m.w, 6) * scale + 4}px" style:height="{m.h * scale + 4}px"></div>
+						{/each}
+					{/key}
+				{/if}
+			</div>
 		{/each}
 	</section>
 </div>
@@ -186,6 +220,11 @@
 	.pages { overflow: auto; padding: var(--nd-space-4); display: grid; justify-content: center; align-content: start; gap: var(--nd-space-4); background: var(--nd-bg); border: 1px solid var(--nd-line); }
 	.pages:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: -2px; }
 	.pdf-page { position: relative; background: #fff; box-shadow: 0 0 0 1px var(--nd-line); }
+	.draw { position: absolute; inset: 0; }
+	/* Shown, then faded, so it marks the place without hiding the text. */
+	.mark { position: absolute; pointer-events: none; z-index: 2; background: rgb(255 60 200 / 0.18); outline: 2px solid rgb(255 60 200 / 0.9); animation: fade 2.5s ease-in 1.5s forwards; }
+	@keyframes fade { to { opacity: 0; } }
+	@media (prefers-reduced-motion: reduce) { .mark { animation: none; } }
 	.err { color: var(--nd-danger); margin: 0; }
 
 	/* pdf.js text layer: transparent text over the canvas, there to select and search. From pdf.js (Apache-2.0). */
