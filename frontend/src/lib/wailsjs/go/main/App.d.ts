@@ -48,6 +48,8 @@ export function LibraryRoot():Promise<string>;
 
 export function ListDir(arg1:string,arg2:string):Promise<Array<main.FileEntry>>;
 
+export function LockPlan(arg1:string,arg2:string,arg3:boolean):Promise<main.PlanState>;
+
 export function LspSend(arg1:string,arg2:string):Promise<void>;
 
 export function LspStart(arg1:string):Promise<main.LspInfo>;
@@ -70,11 +72,21 @@ export function PickFiles(arg1:string,arg2:string,arg3:string):Promise<Array<str
 
 export function PickFolder(arg1:string):Promise<string>;
 
+export function PlanAsPredicted(arg1:string):Promise<string>;
+
+export function PlanDiff(arg1:string,arg2:string,arg3:string):Promise<Array<main.PlanChange>>;
+
+export function PlanMarkdown(arg1:string,arg2:string):Promise<string>;
+
+export function PlanState(arg1:string):Promise<main.PlanState>;
+
 export function ProjectGit(arg1:string):Promise<main.GitInfo>;
 
 export function ProviderModels(arg1:string):Promise<Array<llm.Model>>;
 
 export function PullProject(arg1:string):Promise<main.GitInfo>;
+
+export function PushPlanLock(arg1:string,arg2:string):Promise<main.PlanState>;
 
 export function PushProject(arg1:string):Promise<main.GitInfo>;
 
@@ -95,6 +107,8 @@ export function RunExperiments(arg1:string):Promise<Array<main.ExperimentSummary
 export function RunModels(arg1:string,arg2:string):Promise<Array<tracking.LoggedModel>>;
 
 export function SaveGitToken(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function SavePlan(arg1:string,arg2:main.Plan):Promise<main.PlanState>;
 
 export function SaveSettings(arg1:main.Settings):Promise<void>;
 
@@ -127,6 +141,8 @@ export function TermResize(arg1:string,arg2:number,arg3:number):Promise<void>;
 export function TermStart(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
 export function TermWrite(arg1:string,arg2:string):Promise<void>;
+
+export function TestCatalog():Promise<Array<main.TestInfo>>;
 
 export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
 

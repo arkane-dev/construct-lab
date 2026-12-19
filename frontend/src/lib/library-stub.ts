@@ -41,6 +41,13 @@ let lastNote = 0;
 
 export async function browserCall<T>(method: string, path: string, _body?: unknown): Promise<T> {
 	const url = new URL(path, 'http://stub');
+	if (method === 'POST' && url.pathname === '/stats/power') {
+		// A rough stand-in: the normal approximation for two groups. The app uses pingouin.
+		const b = _body as { effect: number; power: number; alpha: number };
+		const z = (p: number) => Math.sqrt(2) * erfinv(2 * p - 1);
+		const n = Math.ceil((2 * (z(1 - b.alpha / 2) + z(b.power)) ** 2) / b.effect ** 2);
+		return { n, counts: 'per group', effect: 'd', power: b.power, alpha: b.alpha, note: 'Browser preview: an approximation.' } as T;
+	}
 	if (method === 'GET' && url.pathname === '/library/papers') {
 		const c = url.searchParams.get('collection') ?? '';
 		const s = (url.searchParams.get('q') ?? '').toLowerCase();
@@ -96,4 +103,20 @@ export async function browserCall<T>(method: string, path: string, _body?: unkno
 	}
 	if (method === 'GET' && url.pathname === '/library/export/bibtex') return '@misc{stub,\n  title = {Browser preview}\n}\n' as T;
 	throw new Error('The library needs the desktop app.');
+}
+
+// For the power stand-in above. Giles's single-precision approximation is close enough here.
+function erfinv(x: number): number {
+	const w = -Math.log((1 - x) * (1 + x));
+	let p: number;
+	if (w < 5) {
+		const v = w - 2.5;
+		p = 2.81022636e-8;
+		for (const c of [3.43273939e-7, -3.5233877e-6, -4.39150654e-6, 0.00021858087, -0.00125372503, -0.00417768164, 0.246640727, 1.50140941]) p = c + p * v;
+	} else {
+		const v = Math.sqrt(w) - 3;
+		p = -0.000200214257;
+		for (const c of [0.000100950558, 0.00134934322, -0.00367342844, 0.00573950773, -0.0076224613, 0.00943887047, 1.00167406, 2.83297682]) p = c + p * v;
+	}
+	return p * x;
 }

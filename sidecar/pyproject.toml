@@ -12,6 +12,7 @@ dependencies = [
   "httpx>=0.29.0",
   "jupyter-client>=8.6",
   "numpy>=2.0",
+  "pingouin>=0.7",
   "pypdfium2>=5.15.2",
   "textblob>=0.20.1",
   "uvicorn>=0.30",

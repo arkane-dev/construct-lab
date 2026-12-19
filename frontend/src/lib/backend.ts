@@ -1,6 +1,7 @@
 // Typed access to the Go backend. Inside Wails, calls go through the generated bindings.
 // In a plain browser (`npm run dev` without Wails) they fall back to stubs, so the UI can be
 // built and screenshot-tested without the desktop shell.
+import { planStub } from './plan-stub';
 import * as Go from './wailsjs/go/main/App';
 import { filesStub } from './files-stub';
 import * as Rt from './wailsjs/runtime/runtime';
@@ -14,6 +15,12 @@ export type UpdateInfo = main.UpdateInfo;
 export type Project = main.Project;
 export type GitInfo = main.GitInfo;
 export type TokenInfo = main.TokenInfo;
+export type Plan = main.Plan;
+export type Hypothesis = main.Hypothesis;
+export type PlanState = main.PlanState;
+export type PlanLock = main.Lock;
+export type PlanChange = main.PlanChange;
+export type TestInfo = main.TestInfo;
 
 // The browser preview's repo: two changed files and one data file, never pushed.
 const stubGit = (over: Partial<GitInfo> = {}): GitInfo =>
@@ -164,6 +171,17 @@ export const backend = {
 	gitTokenHost: (url: string): Promise<TokenInfo> =>
 		inWails ? Go.GitTokenHost(url) : Promise.resolve({ host: url.startsWith('https://') ? new URL(url).host : '', saved: false, kind: url.startsWith('https://') ? 'https' : 'ssh' } as TokenInfo),
 	saveGitToken: (url: string, user: string, token: string): Promise<void> => (inWails ? Go.SaveGitToken(url, user, token) : Promise.resolve()),
+	// The analysis plan (analysis/plan.toml) and its locks
+	testCatalog: (): Promise<TestInfo[]> => (inWails ? Go.TestCatalog() : planStub.catalog()),
+	planState: (root: string): Promise<PlanState> => (inWails ? Go.PlanState(root) : planStub.state()),
+	savePlan: (root: string, p: Plan): Promise<PlanState> => (inWails ? Go.SavePlan(root, p) : planStub.save(p)),
+	lockPlan: (root: string, reason: string, push: boolean): Promise<PlanState> =>
+		inWails ? Go.LockPlan(root, reason, push) : planStub.lock(reason, push),
+	pushPlanLock: (root: string, tag: string): Promise<PlanState> => (inWails ? Go.PushPlanLock(root, tag) : planStub.state()),
+	/** What changed from a lock to the next, or to the plan now when to is "". */
+	planDiff: (root: string, from: string, to: string): Promise<PlanChange[]> => (inWails ? Go.PlanDiff(root, from, to) : planStub.diff()),
+	planMarkdown: (root: string, tag: string): Promise<string> => (inWails ? Go.PlanMarkdown(root, tag) : planStub.markdown(tag)),
+	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),
 	lastProject: (): Promise<Project> => (inWails ? Go.LastProject() : Promise.reject(new Error('none'))),

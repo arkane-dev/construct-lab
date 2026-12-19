@@ -206,10 +206,18 @@ func (a *App) sync(root string, push bool) (GitInfo, error) {
 // cliSync pushes or pulls with the git program. It never waits on a prompt: git and ssh fail
 // instead, and the error says what to set up.
 func cliSync(ctx context.Context, dir string, info GitInfo, push bool, tok gitToken) error {
-	args := []string{"pull", "--ff-only", info.Remote, info.Branch}
 	if push {
-		args = []string{"push", info.Remote, "HEAD:refs/heads/" + info.Branch}
+		return cliPush(ctx, dir, info, "HEAD:refs/heads/"+info.Branch, tok)
 	}
+	return cliGit(ctx, dir, []string{"pull", "--ff-only", info.Remote, info.Branch}, tok, false)
+}
+
+// cliPush pushes one refspec to the upstream.
+func cliPush(ctx context.Context, dir string, info GitInfo, refspec string, tok gitToken) error {
+	return cliGit(ctx, dir, []string{"push", info.Remote, refspec}, tok, true)
+}
+
+func cliGit(ctx context.Context, dir string, args []string, tok gitToken, push bool) error {
 	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
 	if os.Getenv("GIT_SSH_COMMAND") == "" && gitConfig(dir, "core.sshCommand") == "" {
 		env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new")
@@ -274,6 +282,10 @@ func explain(out string, push bool) error {
 
 // goSync pushes or pulls with go-git, for a machine with no git program.
 func goSync(ctx context.Context, dir string, info GitInfo, push bool, tok gitToken) error {
+	ref := plumbing.NewBranchReferenceName(info.Branch)
+	if push {
+		return goPush(ctx, dir, info, string(ref+":"+ref), tok)
+	}
 	repo, err := git.PlainOpen(dir)
 	if err != nil {
 		return err
@@ -282,19 +294,29 @@ func goSync(ctx context.Context, dir string, info GitInfo, push bool, tok gitTok
 	if err != nil {
 		return err
 	}
-	ref := plumbing.NewBranchReferenceName(info.Branch)
-	if push {
-		err = repo.PushContext(ctx, &git.PushOptions{
-			RemoteName: info.Remote,
-			RefSpecs:   []config.RefSpec{config.RefSpec(ref + ":" + ref)},
-			Auth:       auth,
-		})
-	} else {
-		var wt *git.Worktree
-		if wt, err = repo.Worktree(); err == nil {
-			err = wt.PullContext(ctx, &git.PullOptions{RemoteName: info.Remote, ReferenceName: ref, SingleBranch: true, Auth: auth})
-		}
+	var wt *git.Worktree
+	if wt, err = repo.Worktree(); err == nil {
+		err = wt.PullContext(ctx, &git.PullOptions{RemoteName: info.Remote, ReferenceName: ref, SingleBranch: true, Auth: auth})
 	}
+	return goErr(ctx, err, false)
+}
+
+// goPush pushes one refspec with go-git.
+func goPush(ctx context.Context, dir string, info GitInfo, refspec string, tok gitToken) error {
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return err
+	}
+	auth, err := authFor(info.URL, tok)
+	if err != nil {
+		return err
+	}
+	err = repo.PushContext(ctx, &git.PushOptions{RemoteName: info.Remote, RefSpecs: []config.RefSpec{config.RefSpec(refspec)}, Auth: auth})
+	return goErr(ctx, err, true)
+}
+
+// goErr turns a go-git error into what to do next.
+func goErr(ctx context.Context, err error, push bool) error {
 	switch {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
 		return nil

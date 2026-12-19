@@ -90,6 +90,10 @@ export function ListDir(arg1, arg2) {
   return window['go']['main']['App']['ListDir'](arg1, arg2);
 }
 
+export function LockPlan(arg1, arg2, arg3) {
+  return window['go']['main']['App']['LockPlan'](arg1, arg2, arg3);
+}
+
 export function LspSend(arg1, arg2) {
   return window['go']['main']['App']['LspSend'](arg1, arg2);
 }
@@ -134,6 +138,22 @@ export function PickFolder(arg1) {
   return window['go']['main']['App']['PickFolder'](arg1);
 }
 
+export function PlanAsPredicted(arg1) {
+  return window['go']['main']['App']['PlanAsPredicted'](arg1);
+}
+
+export function PlanDiff(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PlanDiff'](arg1, arg2, arg3);
+}
+
+export function PlanMarkdown(arg1, arg2) {
+  return window['go']['main']['App']['PlanMarkdown'](arg1, arg2);
+}
+
+export function PlanState(arg1) {
+  return window['go']['main']['App']['PlanState'](arg1);
+}
+
 export function ProjectGit(arg1) {
   return window['go']['main']['App']['ProjectGit'](arg1);
 }
@@ -144,6 +164,10 @@ export function ProviderModels(arg1) {
 
 export function PullProject(arg1) {
   return window['go']['main']['App']['PullProject'](arg1);
+}
+
+export function PushPlanLock(arg1, arg2) {
+  return window['go']['main']['App']['PushPlanLock'](arg1, arg2);
 }
 
 export function PushProject(arg1) {
@@ -184,6 +208,10 @@ export function RunModels(arg1, arg2) {
 
 export function SaveGitToken(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveGitToken'](arg1, arg2, arg3);
+}
+
+export function SavePlan(arg1, arg2) {
+  return window['go']['main']['App']['SavePlan'](arg1, arg2);
 }
 
 export function SaveSettings(arg1) {
@@ -248,6 +276,10 @@ export function TermStart(arg1, arg2, arg3, arg4) {
 
 export function TermWrite(arg1, arg2) {
   return window['go']['main']['App']['TermWrite'](arg1, arg2);
+}
+
+export function TestCatalog() {
+  return window['go']['main']['App']['TestCatalog']();
 }
 
 export function TrackingInfo(arg1) {

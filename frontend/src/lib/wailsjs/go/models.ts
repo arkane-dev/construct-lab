@@ -95,6 +95,24 @@ export namespace llm {
 
 export namespace main {
 	
+	export class AnalysisPlan {
+	    exclusions: string;
+	    missing: string;
+	    assumptions: string;
+	    correction: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnalysisPlan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.exclusions = source["exclusions"];
+	        this.missing = source["missing"];
+	        this.assumptions = source["assumptions"];
+	        this.correction = source["correction"];
+	    }
+	}
 	export class AppInfo {
 	    name: string;
 	    version: string;
@@ -185,6 +203,24 @@ export namespace main {
 	        this.uv = source["uv"];
 	        this.python = source["python"];
 	        this.problems = source["problems"];
+	    }
+	}
+	export class DataFile {
+	    path: string;
+	    size: number;
+	    mod: number;
+	    hash?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.size = source["size"];
+	        this.mod = source["mod"];
+	        this.hash = source["hash"];
 	    }
 	}
 	export class PackageChange {
@@ -363,6 +399,38 @@ export namespace main {
 	        this.synced = source["synced"];
 	    }
 	}
+	export class Hypothesis {
+	    id: string;
+	    statement: string;
+	    outcome: string;
+	    predictors: string[];
+	    test: string;
+	    sided: string;
+	    alpha: number;
+	    sesoi: number;
+	    framework: string;
+	    priorScale: number;
+	    bfThreshold: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Hypothesis(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.statement = source["statement"];
+	        this.outcome = source["outcome"];
+	        this.predictors = source["predictors"];
+	        this.test = source["test"];
+	        this.sided = source["sided"];
+	        this.alpha = source["alpha"];
+	        this.sesoi = source["sesoi"];
+	        this.framework = source["framework"];
+	        this.priorScale = source["priorScale"];
+	        this.bfThreshold = source["bfThreshold"];
+	    }
+	}
 	export class Resources {
 	    partition: string;
 	    time: string;
@@ -461,6 +529,56 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class Lock {
+	    version: number;
+	    time: string;
+	    hash: string;
+	    reason?: string;
+	    author: string;
+	    dataSeen: string;
+	    data: DataFile[];
+	    tag: string;
+	    pushed?: string;
+	    pushedTo?: string;
+	    pushErr?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Lock(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.time = source["time"];
+	        this.hash = source["hash"];
+	        this.reason = source["reason"];
+	        this.author = source["author"];
+	        this.dataSeen = source["dataSeen"];
+	        this.data = this.convertValues(source["data"], DataFile);
+	        this.tag = source["tag"];
+	        this.pushed = source["pushed"];
+	        this.pushedTo = source["pushedTo"];
+	        this.pushErr = source["pushErr"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class LogChunk {
 	    text: string;
 	    offset: number;
@@ -494,6 +612,150 @@ export namespace main {
 	    }
 	}
 	
+	export class Sample {
+	    n: number;
+	    unit: string;
+	    perGroup: boolean;
+	    rationale: string;
+	    stopping: string;
+	    maxN: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Sample(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.n = source["n"];
+	        this.unit = source["unit"];
+	        this.perGroup = source["perGroup"];
+	        this.rationale = source["rationale"];
+	        this.stopping = source["stopping"];
+	        this.maxN = source["maxN"];
+	    }
+	}
+	export class Study {
+	    title: string;
+	    question: string;
+	    design: string;
+	    dataStatus: string;
+	    dataNote: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Study(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.question = source["question"];
+	        this.design = source["design"];
+	        this.dataStatus = source["dataStatus"];
+	        this.dataNote = source["dataNote"];
+	    }
+	}
+	export class Plan {
+	    study: Study;
+	    hypotheses: Hypothesis[];
+	    sample: Sample;
+	    analysis: AnalysisPlan;
+	    exploratory: string;
+	    other: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Plan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.study = this.convertValues(source["study"], Study);
+	        this.hypotheses = this.convertValues(source["hypotheses"], Hypothesis);
+	        this.sample = this.convertValues(source["sample"], Sample);
+	        this.analysis = this.convertValues(source["analysis"], AnalysisPlan);
+	        this.exploratory = source["exploratory"];
+	        this.other = source["other"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PlanChange {
+	    field: string;
+	    from: string;
+	    to: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlanChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.field = source["field"];
+	        this.from = source["from"];
+	        this.to = source["to"];
+	    }
+	}
+	export class PlanState {
+	    plan: Plan;
+	    exists: boolean;
+	    error: string;
+	    hash: string;
+	    locks: Lock[];
+	    changed: boolean;
+	    problems: string[];
+	    dataSince: string[];
+	    upstream: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlanState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.plan = this.convertValues(source["plan"], Plan);
+	        this.exists = source["exists"];
+	        this.error = source["error"];
+	        this.hash = source["hash"];
+	        this.locks = this.convertValues(source["locks"], Lock);
+	        this.changed = source["changed"];
+	        this.problems = source["problems"];
+	        this.dataSince = source["dataSince"];
+	        this.upstream = source["upstream"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ProjectMeta {
 	    id: string;
 	    name: string;
@@ -546,6 +808,7 @@ export namespace main {
 		    return a;
 		}
 	}
+	
 	
 	
 	export class Settings {
@@ -622,6 +885,7 @@ export namespace main {
 	        this.log = source["log"];
 	    }
 	}
+	
 	export class TermKinds {
 	    shell: string;
 	    claude: string;
@@ -634,6 +898,30 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.shell = source["shell"];
 	        this.claude = source["claude"];
+	    }
+	}
+	export class TestInfo {
+	    id: string;
+	    name: string;
+	    family: string;
+	    effect: string;
+	    power: string;
+	    bayes: boolean;
+	    groups: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new TestInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.family = source["family"];
+	        this.effect = source["effect"];
+	        this.power = source["power"];
+	        this.bayes = source["bayes"];
+	        this.groups = source["groups"];
 	    }
 	}
 	export class TokenInfo {

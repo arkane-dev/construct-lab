@@ -21,6 +21,7 @@ from .kernels.pool import KernelPool
 from .qa import api as qa_api
 from .review import api as review_api
 from .review import draft as review_draft
+from .stats import api as stats_api
 
 #: Requests that change what a paper says. The index updates after each one.
 CHANGES_TEXT = ('/library/papers', '/library/import', '/library/fetch')
@@ -51,6 +52,7 @@ def create_app(token: str, library_root: str | None = None, index_on_start: bool
     # Kernel specs go in the app's data folder; each project's points at its own Python.
     app.state.kernels = KernelPool(data / 'kernels', python=kernel_python or os.environ.get('RC_KERNEL_PYTHON', ''))
     app.include_router(kernels_api.router)
+    app.include_router(stats_api.router)
     if index_on_start:
         app.state.index.start()
 
