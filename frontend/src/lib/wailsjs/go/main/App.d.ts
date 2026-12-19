@@ -64,6 +64,8 @@ export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;
 
 export function NewFolder(arg1:string,arg2:string):Promise<main.FileEntry>;
 
+export function OSFTokenSaved():Promise<boolean>;
+
 export function OpenProject(arg1:string):Promise<main.Project>;
 
 export function OpenURL(arg1:string):Promise<void>;
@@ -108,6 +110,8 @@ export function RunModels(arg1:string,arg2:string):Promise<Array<tracking.Logged
 
 export function SaveGitToken(arg1:string,arg2:string,arg3:string):Promise<void>;
 
+export function SaveOSFToken(arg1:string):Promise<void>;
+
 export function SavePlan(arg1:string,arg2:main.Plan):Promise<main.PlanState>;
 
 export function SaveSettings(arg1:main.Settings):Promise<void>;
@@ -115,6 +119,8 @@ export function SaveSettings(arg1:main.Settings):Promise<void>;
 export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SearchRuns(arg1:string,arg2:Array<string>,arg3:string,arg4:Array<string>):Promise<Array<tracking.Run>>;
+
+export function SendPlanToOSF(arg1:string,arg2:string,arg3:boolean):Promise<main.OSFDraft>;
 
 export function SetProjectUpstream(arg1:string,arg2:string):Promise<main.GitInfo>;
 

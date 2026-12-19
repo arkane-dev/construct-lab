@@ -541,6 +541,7 @@ export namespace main {
 	    pushed?: string;
 	    pushedTo?: string;
 	    pushErr?: string;
+	    osfUrl?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Lock(source);
@@ -559,6 +560,7 @@ export namespace main {
 	        this.pushed = source["pushed"];
 	        this.pushedTo = source["pushedTo"];
 	        this.pushErr = source["pushErr"];
+	        this.osfUrl = source["osfUrl"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -609,6 +611,26 @@ export namespace main {
 	        this.id = source["id"];
 	        this.root = source["root"];
 	        this.python = source["python"];
+	    }
+	}
+	export class OSFDraft {
+	    id: string;
+	    url: string;
+	    template: string;
+	    filled: number;
+	    left: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new OSFDraft(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.url = source["url"];
+	        this.template = source["template"];
+	        this.filled = source["filled"];
+	        this.left = source["left"];
 	    }
 	}
 	

@@ -21,6 +21,7 @@ export type PlanState = main.PlanState;
 export type PlanLock = main.Lock;
 export type PlanChange = main.PlanChange;
 export type TestInfo = main.TestInfo;
+export type OSFDraft = main.OSFDraft;
 
 // The browser preview's repo: two changed files and one data file, never pushed.
 const stubGit = (over: Partial<GitInfo> = {}): GitInfo =>
@@ -181,6 +182,13 @@ export const backend = {
 	/** What changed from a lock to the next, or to the plan now when to is "". */
 	planDiff: (root: string, from: string, to: string): Promise<PlanChange[]> => (inWails ? Go.PlanDiff(root, from, to) : planStub.diff()),
 	planMarkdown: (root: string, tag: string): Promise<string> => (inWails ? Go.PlanMarkdown(root, tag) : planStub.markdown(tag)),
+	osfTokenSaved: (): Promise<boolean> => (inWails ? Go.OSFTokenSaved() : Promise.resolve(false)),
+	saveOSFToken: (token: string): Promise<void> => (inWails ? Go.SaveOSFToken(token) : Promise.resolve()),
+	/** Makes an OSF draft registration from a locked version. accept: the user agreed to OSF's acceptable use terms. */
+	sendPlanToOSF: (root: string, tag: string, accept: boolean): Promise<OSFDraft> =>
+		inWails
+			? Go.SendPlanToOSF(root, tag, accept)
+			: Promise.resolve({ id: 'abc12', url: 'https://osf.io/registries/drafts/abc12/', template: 'OSF Preregistration, version 4', filled: 14, left: ['Foreknowledge of data or evidence', 'Study type', 'Blinding of experimental treatments'] } as OSFDraft),
 	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),

@@ -3,7 +3,8 @@
 <script lang="ts">
 	import { Panel, Button, Tag, Dialog, Textarea, Checkbox } from '@cyberpunk-apps/neondeck';
 	import { Markdown } from '@cyberpunk-apps/markdown';
-	import { backend, type PlanState, type PlanChange } from './backend';
+	import { backend, type PlanState, type PlanChange, type OSFDraft } from './backend';
+	import { Input } from '@cyberpunk-apps/neondeck';
 	import { say } from './plan';
 
 	let { root, st, onstate, saving }: { root: string; st: PlanState; onstate: (s: PlanState) => void; saving: boolean } = $props();
@@ -75,6 +76,43 @@
 			error = say(e);
 		}
 	}
+	// OSF: a draft registration from a locked version.
+	let osfOpen = $state(false);
+	let osfTag = $state('');
+	let osfSaved = $state(false);
+	let osfToken = $state('');
+	let osfAccept = $state(false);
+	let osfDraft = $state<OSFDraft | null>(null);
+	async function osfStart(tag: string) {
+		osfTag = tag;
+		osfDraft = null;
+		osfAccept = false;
+		error = '';
+		osfSaved = await backend.osfTokenSaved();
+		osfOpen = true;
+	}
+	async function osfSend() {
+		busy = true;
+		error = '';
+		try {
+			if (!osfSaved) {
+				await backend.saveOSFToken(osfToken);
+				osfToken = '';
+				osfSaved = true;
+			}
+			osfDraft = await backend.sendPlanToOSF(root, osfTag, osfAccept);
+			onstate(await backend.planState(root));
+		} catch (e) {
+			error = say(e);
+		} finally {
+			busy = false;
+		}
+	}
+	async function osfForget() {
+		await backend.saveOSFToken('');
+		osfSaved = false;
+	}
+
 	let copied = $state('');
 	async function copy() {
 		if (!view) return;
@@ -138,6 +176,11 @@
 					</p>
 					<div class="row">
 						<Button type="button" variant="outline" size="sm" onclick={() => open(`Plan ${l.tag}`, () => backend.planMarkdown(root, l.tag), true)}>View {l.tag}</Button>
+						{#if l.osfUrl}
+							<Button type="button" variant="outline" size="sm" arrow onclick={() => backend.openURL(l.osfUrl!)}>Open the OSF draft</Button>
+						{:else}
+							<Button type="button" variant="outline" size="sm" onclick={() => osfStart(l.tag)}>Send {l.tag} to OSF</Button>
+						{/if}
 						{#if !l.pushed && st.upstream}
 							<Button type="button" variant="outline" size="sm" disabled={busy} onclick={() => act(() => backend.pushPlanLock(root, l.tag), () => `${l.tag} is on ${st.upstream}.`)}>Push {l.tag}</Button>
 						{/if}
@@ -180,6 +223,35 @@
 	{/snippet}
 </Dialog>
 
+<Dialog bind:open={osfOpen} title={`Send ${osfTag} to OSF`} size="md">
+	{#if osfDraft}
+		<p role="status">OSF has a draft registration of {osfTag}. Template: {osfDraft.template}. The app filled {osfDraft.filled} text answers.</p>
+		{#if osfDraft.left.length}
+			<p>Finish these on OSF, then submit it there:</p>
+			<ul>{#each osfDraft.left as q (q)}<li>{q}</li>{/each}</ul>
+		{/if}
+		<p class="nd-meta">Submitting, an embargo and approval all happen on OSF. The registration's date is OSF's record of when the plan existed.</p>
+	{:else}
+		<p>This makes a draft registration on OSF from {osfTag}, on the "OSF Preregistration" template. The app fills the text answers from the plan, and adds the plan's SHA-256 and git tag. You pick the study type, blinding and data status on OSF, and submit it there.</p>
+		{#if osfSaved}
+			<p class="nd-meta">An OSF token is saved. <button type="button" class="link" onclick={osfForget}>Remove it</button></p>
+		{:else}
+			<Input label="OSF personal access token" type="password" autocomplete="off" bind:value={osfToken} hint="Make one at osf.io/settings/tokens with the osf.full_write scope. It stays on this machine, readable only by you." />
+		{/if}
+		<Checkbox label="I agree to OSF's acceptable use terms" bind:checked={osfAccept} hint="OSF asks for this before it makes a draft registration." />
+	{/if}
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
+	{#snippet footer()}
+		{#if osfDraft}
+			<Button type="button" variant="outline" onclick={() => (osfOpen = false)}>Close</Button>
+			<Button type="button" arrow onclick={() => backend.openURL(osfDraft!.url)}>Open on OSF</Button>
+		{:else}
+			<Button type="button" variant="outline" onclick={() => (osfOpen = false)}>Cancel</Button>
+			<Button type="button" onclick={osfSend} disabled={busy || !osfAccept || (!osfSaved && !osfToken.trim())}>{busy ? 'Sending…' : 'Send to OSF'}</Button>
+		{/if}
+	{/snippet}
+</Dialog>
+
 <Dialog bind:open={viewOpen} title={view?.title ?? ''} size="lg">
 	{#if view}
 		{#if view.md}<Markdown source={view.text} />{:else}<pre class="text">{view.text}</pre>{/if}
@@ -204,5 +276,6 @@
 	p { margin: var(--nd-space-2) 0; }
 	.err { color: var(--nd-danger); }
 	.warn { color: var(--nd-warning); }
+	.link { background: none; border: 0; padding: 0; color: var(--nd-accent-2); text-decoration: underline; cursor: pointer; font: inherit; }
 	.text { white-space: pre-wrap; font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); margin: 0; }
 </style>

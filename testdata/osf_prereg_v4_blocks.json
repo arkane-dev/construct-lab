@@ -1,0 +1,703 @@
+{
+ "data": [
+  {
+   "attributes": {
+    "block_type": "page-heading",
+    "display_text": "Overview",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Research questions or hypotheses",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-2",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Foreknowledge of data or evidence",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "single-select-input",
+    "display_text": "",
+    "registration_response_key": "344-4",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Data does not yet exist. No part of the data that will be used for this analysis plan exists, and no part will be generated until after this plan is registered.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Data exists but the authors cannot observe it yet. At least some of the data that will be used for this analysis plan exists but is inaccessible to the authors and will remain so until after this plan is registered.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Data exists but the authors have not observed it yet. At least some of the data that will be used for this analysis plan exists and is possible for the authors to access. However, the authors certify that they have not accessed any of that data and will not do so until after this plan is registered.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Only people other than the authors have observed the data. At least some of the data that will be used for this analysis plan has been accessed by people other than the authors. However, the authors certify that they have not observed any of that data and will not do so until after this plan is registered.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Authors’ limited observation of the data could not influence their analysis decisions. At least some of the data that will be used for this analysis plan has been accessed and observed by the authors. However, the authors certify that they have not sufficiently observed relevant evidence to influence their analysis decisions for this analysis plan and will not do so until after this plan is registered.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Authors have observed the data, but have not performed the proposed analyses. At least some of the data that will be used for this analysis plan has been accessed and observed by the authors. The authors have sufficiently observed relevant evidence to influence their analysis decisions or conclusions. However, the authors have not yet performed any of the proposed analyses in this plan and will not do so until after this plan is registered.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Authors have observed the data. The authors cannot certify meeting any of the levels above given prior access and observation of the data relevant to this analysis plan. ",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Analyses in this plan have been conducted already. At least some of the analyses described in this analysis plan have been conducted by the authors making this a retrospective registration.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Explanation of foreknowledge and managing unintended influences ",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-14",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "page-heading",
+    "display_text": "Research Design",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Study type",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "multi-select-input",
+    "display_text": "",
+    "registration_response_key": "344-17",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Randomized Experiment: Must include random assignment of subjects to treatments or conditions. This usually includes lab experiments, field experiments, intervention experiments, randomized controlled trials, and A/B testing.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Non-randomized study: Does not include random assignment of subjects to treatments or conditions. This usually includes correlational studies, observational studies, surveys, natural experiments, real-world evidence studies, regression discontinuity designs, and descriptive studies.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Systematic review: A meta-analysis or other form of systematic review of existing research including scoping reviews.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Adjustment or control-based design: The association between variables is adjusted or controlled for a set of other factors that would otherwise influence the estimation of that relationship. Note that typically this is performed in order to eliminate influences to help isolate some causal effect. If there is a reason other than isolating a causal effect for controlling for variables, please describe it.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Quasi-experimental design: The strategy to identify or estimate a causal relationship takes advantage of some particular feature(s) or circumstance(s) that helps avoid much of the need for adjustment or control variables. This may include instrumental variables, \"natural\" experiments, interrupted time series designs, difference-in-difference designs, synthetic controls, or related approaches.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Descriptive study: Describing some features of a dataset or sample, but typically not for the purposes of informing a causal effect.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Simulation study: Using existing or synthetic data to assess performance of a model, mimic operation of an existing or proposed system, or predict possible outcomes in a controlled context. This may include demonstration of methods, many varieties of modeling, prediction of policy impacts, simulating behavior or outcomes in a population, and other designs.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Other",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Intention for causal interpretation",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "multi-select-input",
+    "display_text": "",
+    "registration_response_key": "344-27",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "No causal relationship inferred: This study is not intended to inform a causal relationship. ",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Indirect inference on causal relationship(s): This study is intended to examine a potential causal relationship, but is not designed to isolate the specific causal effect. This work may inform causal inference indirectly or advance insight toward future estimation of a causal relationship. ",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Direct inference on causal relationship(s): This study is intended to infer or estimate a causal relationship between two or more variables. It is designed specifically for the purposes of causal inference or identification.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Blinding of experimental treatments",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "multi-select-input",
+    "display_text": "",
+    "registration_response_key": "344-32",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "No blinding is involved.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Subjects will not be aware of the assigned treatment during data collection (either because the subjects are not human participants or because of blinding procedures).",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Researchers who interact with the subjects (human or non-human) will not be aware of the assigned treatments during data collection.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "select-input-option",
+    "display_text": "Researchers or observers who code or interpret data for analysis will not be aware of the assigned treatments during coding.",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Additional blinding during research or analysis",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-38",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Study design",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-40",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "file-input",
+    "display_text": "",
+    "registration_response_key": "344-42",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Randomization",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-44",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "page-heading",
+    "display_text": "Sampling",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Data collection procedures",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-47",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Data collection procedures - File upload",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "file-input",
+    "display_text": "",
+    "registration_response_key": "344-49",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Sample size",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-51",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Sample size rationale",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-53",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Starting and stopping rules",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-55",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "page-heading",
+    "display_text": "Variables",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Manipulated variables",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-58",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "file-input",
+    "display_text": "",
+    "registration_response_key": "344-60",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Measured variables",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-62",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Measured variables - File upload",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "file-input",
+    "display_text": "",
+    "registration_response_key": "344-64",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Indices",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-66",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Indices - File upload",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "file-input",
+    "display_text": "",
+    "registration_response_key": "344-68",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "page-heading",
+    "display_text": "Analysis Plan",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Statistical models",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-71",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Statistical models - File upload",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "file-input",
+    "display_text": "",
+    "registration_response_key": "344-73",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Transformations",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-75",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Inference criteria",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-77",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Data inclusion and exclusion",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-79",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Missing data",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-81",
+    "required": true
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Other planned analysis",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-83",
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "page-heading",
+    "display_text": "Other",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "question-label",
+    "display_text": "Context and additional information",
+    "registration_response_key": null,
+    "required": false
+   }
+  },
+  {
+   "attributes": {
+    "block_type": "long-text-input",
+    "display_text": "",
+    "registration_response_key": "344-86",
+    "required": false
+   }
+  }
+ ],
+ "links": {
+  "next": null
+ }
+}

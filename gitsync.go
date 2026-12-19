@@ -512,14 +512,19 @@ func (a *App) SaveGitToken(url, user, token string) error {
 	if h == "" {
 		return errors.New("tokens are for https upstreams. An SSH upstream uses your SSH key")
 	}
+	return a.saveToken(h, user, token)
+}
+
+// saveToken saves a token for a host in the owner-only tokens file. An empty token removes it.
+func (a *App) saveToken(host, user, token string) error {
 	var out []gitToken
 	for _, t := range a.tokens() {
-		if t.Host != h {
+		if t.Host != host {
 			out = append(out, t)
 		}
 	}
 	if token = strings.TrimSpace(token); token != "" {
-		out = append(out, gitToken{Host: h, User: strings.TrimSpace(user), Token: token})
+		out = append(out, gitToken{Host: host, User: strings.TrimSpace(user), Token: token})
 	}
 	b, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

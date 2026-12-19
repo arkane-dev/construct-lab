@@ -202,6 +202,7 @@ type Lock struct {
 	Pushed   string `json:"pushed,omitempty"` // RFC 3339, "" if not yet
 	PushedTo string `json:"pushedTo,omitempty"`
 	PushErr  string `json:"pushErr,omitempty"`
+	OSFURL   string `json:"osfUrl,omitempty"` // the OSF draft registration made from it
 }
 
 // PlanState reads the plan and its locks.
@@ -427,7 +428,7 @@ func readLocks(dir string) ([]Lock, error) {
 		}
 		l.Tag = tagPrefix + strconv.Itoa(l.Version)
 		if s, ok := local[l.Tag]; ok {
-			l.Pushed, l.PushedTo, l.PushErr = s.Pushed, s.PushedTo, s.PushErr
+			l.Pushed, l.PushedTo, l.PushErr, l.OSFURL = s.Pushed, s.PushedTo, s.PushErr, s.OSFURL
 		}
 		if l.Data == nil {
 			l.Data = []DataFile{}
@@ -444,6 +445,8 @@ type lockStatus struct {
 	Pushed   string `json:"pushed,omitempty"`
 	PushedTo string `json:"pushedTo,omitempty"`
 	PushErr  string `json:"pushErr,omitempty"`
+	OSFDraft string `json:"osfDraft,omitempty"`
+	OSFURL   string `json:"osfUrl,omitempty"`
 }
 
 func lockStatusPath(dir string) string {
@@ -611,11 +614,14 @@ func (a *App) pushLock(dir, tag string) error {
 			err = goPush(ctx, dir, info, ref+":"+ref, tok)
 		}
 	}
+	s := readLockStatus(dir)[tag]
 	if err != nil {
-		writeLockStatus(dir, tag, lockStatus{PushErr: sentence(err)})
+		s.PushErr = sentence(err)
+		writeLockStatus(dir, tag, s)
 		return err
 	}
-	writeLockStatus(dir, tag, lockStatus{Pushed: time.Now().UTC().Format(time.RFC3339), PushedTo: info.URL})
+	s.Pushed, s.PushedTo, s.PushErr = time.Now().UTC().Format(time.RFC3339), info.URL, ""
+	writeLockStatus(dir, tag, s)
 	return nil
 }
 

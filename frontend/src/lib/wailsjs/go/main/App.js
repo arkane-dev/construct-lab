@@ -122,6 +122,10 @@ export function NewFolder(arg1, arg2) {
   return window['go']['main']['App']['NewFolder'](arg1, arg2);
 }
 
+export function OSFTokenSaved() {
+  return window['go']['main']['App']['OSFTokenSaved']();
+}
+
 export function OpenProject(arg1) {
   return window['go']['main']['App']['OpenProject'](arg1);
 }
@@ -210,6 +214,10 @@ export function SaveGitToken(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveGitToken'](arg1, arg2, arg3);
 }
 
+export function SaveOSFToken(arg1) {
+  return window['go']['main']['App']['SaveOSFToken'](arg1);
+}
+
 export function SavePlan(arg1, arg2) {
   return window['go']['main']['App']['SavePlan'](arg1, arg2);
 }
@@ -224,6 +232,10 @@ export function SaveText(arg1, arg2, arg3) {
 
 export function SearchRuns(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SearchRuns'](arg1, arg2, arg3, arg4);
+}
+
+export function SendPlanToOSF(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SendPlanToOSF'](arg1, arg2, arg3);
 }
 
 export function SetProjectUpstream(arg1, arg2) {

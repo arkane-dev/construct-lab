@@ -73,7 +73,9 @@ The dev server proxies the service and Ollama, and holds the token. See `vite.co
 | `cluster.go`, `slurm.go` | launches on Slurm clusters over the system's `ssh`: send code and data, make the environment, submit, watch, copy runs and outputs back |
 | `remote/` | `make trackingd` builds the tracking server for Linux clusters here. The app embeds it and runs it beside each job |
 | `dev/slurm/` | a small Slurm cluster in Docker for testing launches. `RC_SLURM_TEST=1 go test -run Cluster` runs a job on it |
-| `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels |
+| `git.go`, `gitsync.go` | the project's git repo (go-git), commit, push and pull |
+| `plan.go`, `osf.go` | the analysis plan (`analysis/plan.toml`), its locks (`prereg-vN` tags) and exports, and OSF draft registrations. `RC_OSF_API` points the app at a stand-in OSF |
+| `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels, statistics (pingouin) |
 
 ## Release
 0. Once per machine: `go run ./scripts/release-sign -keygen`. It writes the update signing key to
