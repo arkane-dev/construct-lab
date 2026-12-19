@@ -3,6 +3,7 @@ name = "rc-sidecar"
 version = "0.1.0"
 description = "Research companion: the local Python service. No UI, 127.0.0.1 only."
 requires-python = "==3.12.*"
+license = "GPL-3.0-or-later"
 dependencies = [
   "basedpyright>=1.30",
   "bibtexparser>=1.4,<2",

@@ -110,3 +110,14 @@ get past Gatekeeper: *System Settings → Privacy & Security → Open Anyway*, o
 - The top bar is the title bar (`--wails-draggable: drag`). Buttons and links inside opt out.
 - NEONDECK, Markdown and the editor are copied in from `sharable_assets` (`install-links=true`). After
   changing one, build it there (`npm run build`), then run `cd frontend && npm run update:shared` here.
+
+## License
+
+Copyright © 2026 Andrew R. Kane.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. See `LICENSE`.
+
+It was MIT-licensed until 2026-12-19, before any release. It moved to the GPL so it can use GPL
+libraries, such as pingouin for statistics.
