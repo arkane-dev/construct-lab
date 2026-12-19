@@ -20,11 +20,17 @@ export function CheckCluster(arg1:main.Cluster):Promise<main.ClusterCheck>;
 
 export function CheckForUpdate():Promise<main.UpdateInfo>;
 
+export function CheckLockData(arg1:string,arg2:string):Promise<main.DataCheck>;
+
 export function CloseProject():Promise<void>;
 
 export function CommitProject(arg1:string,arg2:string):Promise<main.GitInfo>;
 
+export function CopyLockData(arg1:string,arg2:string):Promise<main.PlanState>;
+
 export function CreateProject(arg1:string,arg2:string):Promise<main.Project>;
+
+export function DataCopySettings(arg1:string):Promise<main.DataCopySettings>;
 
 export function DataFiles(arg1:string):Promise<Array<main.DataFileEntry>>;
 
@@ -122,6 +128,8 @@ export function RerunLaunch(arg1:string,arg2:string):Promise<main.Launch>;
 
 export function RestartForUpdate():Promise<void>;
 
+export function RestoreLockData(arg1:string,arg2:string,arg3:boolean):Promise<main.DataCheck>;
+
 export function RunAnalysis(arg1:string,arg2:string,arg3:main.AnalysisSpec):Promise<main.AnalysisRun>;
 
 export function RunArtifacts(arg1:string,arg2:string,arg3:string):Promise<Array<main.ArtifactEntry>>;
@@ -145,6 +153,8 @@ export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;
 export function SearchRuns(arg1:string,arg2:Array<string>,arg3:string,arg4:Array<string>):Promise<Array<tracking.Run>>;
 
 export function SendPlanToOSF(arg1:string,arg2:string,arg3:boolean):Promise<main.OSFDraft>;
+
+export function SetDataCopySettings(arg1:string,arg2:main.DataCopySettings):Promise<main.DataCopySettings>;
 
 export function SetProjectUpstream(arg1:string,arg2:string):Promise<main.GitInfo>;
 

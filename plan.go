@@ -303,6 +303,9 @@ type Lock struct {
 	PushedTo string `json:"pushedTo,omitempty"`
 	PushErr  string `json:"pushErr,omitempty"`
 	OSFURL   string `json:"osfUrl,omitempty"` // the OSF draft registration made from it
+	CopiedTo string `json:"copiedTo,omitempty"` // the folder holding a copy of its data
+	Copied   string `json:"copied,omitempty"`   // RFC 3339, when the copy finished
+	CopyErr  string `json:"copyErr,omitempty"`
 }
 
 // PlanState reads the plan and its locks.
@@ -540,6 +543,7 @@ func readLocks(dir string) ([]Lock, error) {
 		l.Tag = tagPrefix + strconv.Itoa(l.Version)
 		if s, ok := local[l.Tag]; ok {
 			l.Pushed, l.PushedTo, l.PushErr, l.OSFURL = s.Pushed, s.PushedTo, s.PushErr, s.OSFURL
+			l.CopiedTo, l.Copied, l.CopyErr = s.CopiedTo, s.Copied, s.CopyErr
 		}
 		if l.Data == nil {
 			l.Data = []DataFile{}
@@ -558,6 +562,11 @@ type lockStatus struct {
 	PushErr  string `json:"pushErr,omitempty"`
 	OSFDraft string `json:"osfDraft,omitempty"`
 	OSFURL   string `json:"osfUrl,omitempty"`
+	// Data copies: where they went, when they finished, and what went wrong.
+	CopiedTo    string `json:"copiedTo,omitempty"`
+	Copied      string `json:"copied,omitempty"`
+	CopiedFiles int    `json:"copiedFiles,omitempty"`
+	CopyErr     string `json:"copyErr,omitempty"`
 }
 
 func lockStatusPath(dir string) string {
@@ -675,6 +684,11 @@ func (a *App) LockPlan(root, reason string, push bool) (PlanState, error) {
 	}
 	if _, err := repo.CreateTag(l.Tag, commit, &git.CreateTagOptions{Tagger: &who, Message: tagMessage(l)}); err != nil {
 		return st, fmt.Errorf("tagging: %w", err)
+	}
+	// A copy of the data, if this project keeps them. A failed copy doesn't undo the lock: the
+	// hashes are the record. The panel shows what went wrong and offers to try again.
+	if cs := readCopySettings(dir); cs.Kind == "local" {
+		recordCopy(dir, l, cs.Folder)
 	}
 	if push && st.Upstream != "" {
 		a.pushLock(dir, l.Tag)

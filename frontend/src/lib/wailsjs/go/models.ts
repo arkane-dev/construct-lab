@@ -326,6 +326,77 @@ export namespace main {
 	        this.problems = source["problems"];
 	    }
 	}
+	export class DataCheckFile {
+	    path: string;
+	    size: number;
+	    hash: string;
+	    now: string;
+	    copy: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataCheckFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.size = source["size"];
+	        this.hash = source["hash"];
+	        this.now = source["now"];
+	        this.copy = source["copy"];
+	    }
+	}
+	export class DataCheck {
+	    tag: string;
+	    folder: string;
+	    files: DataCheckFile[];
+	    note: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tag = source["tag"];
+	        this.folder = source["folder"];
+	        this.files = this.convertValues(source["files"], DataCheckFile);
+	        this.note = source["note"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class DataCopySettings {
+	    kind: string;
+	    folder: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataCopySettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.folder = source["folder"];
+	    }
+	}
 	export class DataFile {
 	    path: string;
 	    size: number;
@@ -972,6 +1043,9 @@ export namespace main {
 	    pushedTo?: string;
 	    pushErr?: string;
 	    osfUrl?: string;
+	    copiedTo?: string;
+	    copied?: string;
+	    copyErr?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Lock(source);
@@ -992,6 +1066,9 @@ export namespace main {
 	        this.pushedTo = source["pushedTo"];
 	        this.pushErr = source["pushErr"];
 	        this.osfUrl = source["osfUrl"];
+	        this.copiedTo = source["copiedTo"];
+	        this.copied = source["copied"];
+	        this.copyErr = source["copyErr"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

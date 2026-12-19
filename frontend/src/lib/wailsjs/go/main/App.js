@@ -34,6 +34,10 @@ export function CheckForUpdate() {
   return window['go']['main']['App']['CheckForUpdate']();
 }
 
+export function CheckLockData(arg1, arg2) {
+  return window['go']['main']['App']['CheckLockData'](arg1, arg2);
+}
+
 export function CloseProject() {
   return window['go']['main']['App']['CloseProject']();
 }
@@ -42,8 +46,16 @@ export function CommitProject(arg1, arg2) {
   return window['go']['main']['App']['CommitProject'](arg1, arg2);
 }
 
+export function CopyLockData(arg1, arg2) {
+  return window['go']['main']['App']['CopyLockData'](arg1, arg2);
+}
+
 export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
+}
+
+export function DataCopySettings(arg1) {
+  return window['go']['main']['App']['DataCopySettings'](arg1);
 }
 
 export function DataFiles(arg1) {
@@ -238,6 +250,10 @@ export function RestartForUpdate() {
   return window['go']['main']['App']['RestartForUpdate']();
 }
 
+export function RestoreLockData(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RestoreLockData'](arg1, arg2, arg3);
+}
+
 export function RunAnalysis(arg1, arg2, arg3) {
   return window['go']['main']['App']['RunAnalysis'](arg1, arg2, arg3);
 }
@@ -284,6 +300,10 @@ export function SearchRuns(arg1, arg2, arg3, arg4) {
 
 export function SendPlanToOSF(arg1, arg2, arg3) {
   return window['go']['main']['App']['SendPlanToOSF'](arg1, arg2, arg3);
+}
+
+export function SetDataCopySettings(arg1, arg2) {
+  return window['go']['main']['App']['SetDataCopySettings'](arg1, arg2);
 }
 
 export function SetProjectUpstream(arg1, arg2) {
