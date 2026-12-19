@@ -30,6 +30,9 @@ export type DataSource = Omit<main.DataSource, 'convertValues'>;
 export type Variable = Omit<main.Variable, 'convertValues'>;
 export type DataStep = Omit<main.DataStep, 'convertValues'>;
 export type AnalysisRecord = main.AnalysisRecord;
+export type Report = main.Report;
+export type HypothesisResult = main.HypothesisResult;
+export type Deviation = main.Deviation;
 export type AnalysisSpec = Omit<main.AnalysisSpec, 'convertValues'>;
 /** A table from the statistics service, already formatted APA-style. */
 export interface StatTable { title: string; columns: string[]; rows: string[][]; note: string }
@@ -234,6 +237,9 @@ export const backend = {
 		inWails ? (Go.RunAnalysis(root, dataset, spec as main.AnalysisSpec) as unknown as Promise<AnalysisRun>) : needsApp(),
 	analyses: (root: string): Promise<AnalysisRecord[]> => (inWails ? Go.Analyses(root) : Promise.resolve([])),
 	readAnalysis: (root: string, runId: string): Promise<AnalysisRun> => (inWails ? (Go.ReadAnalysis(root, runId) as unknown as Promise<AnalysisRun>) : needsApp()),
+	dropAnalysis: (root: string, runId: string, reason: string): Promise<AnalysisRecord> => (inWails ? Go.DropAnalysis(root, runId, reason) : needsApp()),
+	analysisReport: (root: string): Promise<Report> => (inWails ? Go.AnalysisReport(root) : needsApp()),
+	writeResultsDraft: (root: string): Promise<string> => (inWails ? Go.WriteResultsDraft(root) : needsApp()),
 	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),

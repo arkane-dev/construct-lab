@@ -6,6 +6,8 @@ import {tracking} from '../models';
 
 export function Analyses(arg1:string):Promise<Array<main.AnalysisRecord>>;
 
+export function AnalysisReport(arg1:string):Promise<main.Report>;
+
 export function AppInfo():Promise<main.AppInfo>;
 
 export function Call(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -33,6 +35,8 @@ export function Datasets(arg1:string):Promise<Array<main.DatasetInfo>>;
 export function DeleteDataset(arg1:string,arg2:string):Promise<void>;
 
 export function DeletePath(arg1:string,arg2:string):Promise<void>;
+
+export function DropAnalysis(arg1:string,arg2:string,arg3:string):Promise<main.AnalysisRecord>;
 
 export function GetSettings():Promise<main.Settings>;
 
@@ -173,5 +177,7 @@ export function TestCatalog():Promise<Array<main.TestInfo>>;
 export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
 
 export function ViewDataset(arg1:string,arg2:main.Dataset,arg3:number,arg4:number,arg5:boolean):Promise<main.DataView>;
+
+export function WriteResultsDraft(arg1:string):Promise<string>;
 
 export function WriteText(arg1:string,arg2:string,arg3:string,arg4:number):Promise<main.FileText>;

@@ -2,7 +2,8 @@
      directly), the dataset and the variables, then run it. Every run is recorded. -->
 <script lang="ts">
 	import { Panel, Button, Select, Input, Checkbox, Tag } from '@cyberpunk-apps/neondeck';
-	import { backend, type TestInfo, type DatasetInfo, type Dataset, type AnalysisRun, type AnalysisSpec } from './backend';
+	import { backend, type TestInfo, type DatasetInfo, type Dataset, type AnalysisRun, type AnalysisSpec, type Hypothesis } from './backend';
+	import { optionsFromForm, optionsToForm, withDefaults } from './spec';
 	import { goals, questions, suggest } from './chooser';
 	import { say } from './plan';
 
@@ -10,7 +11,7 @@
 
 	let catalog = $state<TestInfo[]>([]);
 	let datasets = $state<DatasetInfo[]>([]);
-	let hyps = $state<{ id: string; statement: string; outcome: string; predictors: string[]; test: string; sided: string; alpha: number; framework: string; priorScale: number; sesoi: number }[]>([]);
+	let hyps = $state<Hypothesis[]>([]);
 	let dsName = $state('');
 	let ds = $state<Dataset | null>(null);
 	let goal = $state('');
@@ -28,7 +29,7 @@
 			.then(([c, d, p]) => {
 				catalog = c;
 				datasets = d.filter((x) => !x.error);
-				hyps = (p.plan?.hypotheses ?? []) as typeof hyps;
+				hyps = p.plan?.hypotheses ?? [];
 				if (!dsName && datasets.length) dsName = datasets[0].name;
 			})
 			.catch((e) => (error = say(e)));
@@ -62,7 +63,7 @@
 	function useTest(id: string) {
 		if (spec.test !== id) {
 			spec.test = id;
-			opts = Object.fromEntries((catalog.find((t) => t.id === id)?.options ?? []).map((o) => [o.key, o.default]));
+			opts = withDefaults(catalog.find((t) => t.id === id), {});
 		}
 	}
 	function useHypothesis(id: string) {
@@ -72,11 +73,15 @@
 		useTest(h.test);
 		spec.outcome = h.outcome;
 		spec.predictors = [...(h.predictors ?? [])];
+		spec.covariates = [...(h.covariates ?? [])];
+		spec.subject = h.subject ?? '';
+		if (h.dataset && datasets.some((d) => d.name === h.dataset)) dsName = h.dataset;
+		opts = withDefaults(catalog.find((t) => t.id === h.test), optionsToForm(h.options));
 		spec.sided = h.sided || 'two-sided';
 		spec.alpha = h.alpha || 0.05;
 		spec.framework = h.framework || 'frequentist';
 		spec.prior_scale = h.priorScale || 0.707;
-		if ((h.test === 'tost_ind' || h.test === 'tost_paired') && h.sesoi) opts = { ...opts, bound: String(h.sesoi), bound_type: 'd' };
+		if ((h.test === 'tost_ind' || h.test === 'tost_paired') && h.sesoi && !opts.bound) opts = { ...opts, bound: String(h.sesoi), bound_type: 'd' };
 	}
 
 	function single(key: 'outcome' | 'subject' | 'predictors' | 'covariates') {
@@ -91,19 +96,8 @@
 		spec[key] = on ? [...spec[key].filter((x) => x !== v), v] : spec[key].filter((x) => x !== v);
 	}
 
-	function options(): Record<string, unknown> {
-		const out: Record<string, unknown> = {};
-		for (const o of info?.options ?? []) {
-			const v = (opts[o.key] ?? '').trim();
-			if (!v) continue;
-			if (o.kind === 'number') out[o.key] = Number(v);
-			else if (o.kind === 'levels') out[o.key] = v.split(',').map((x) => x.trim()).filter(Boolean);
-			else if (o.kind === 'proportions')
-				out[o.key] = Object.fromEntries(v.split(';').map((p) => p.split('=').map((x) => x.trim())).filter((p) => p.length === 2 && p[0]).map(([k, x]) => [k, Number(x)]));
-			else out[o.key] = v;
-		}
-		return out;
-	}
+	const options = () => optionsFromForm(info, opts);
+
 
 	async function run() {
 		busy = true;

@@ -131,6 +131,12 @@ export namespace main {
 	    planChanged: boolean;
 	    commit: string;
 	    script: string;
+	    status: string;
+	    hypothesis: string;
+	    notes: string[];
+	    n?: number;
+	    dropped: string;
+	    deleted: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AnalysisRecord(source);
@@ -155,6 +161,12 @@ export namespace main {
 	        this.planChanged = source["planChanged"];
 	        this.commit = source["commit"];
 	        this.script = source["script"];
+	        this.status = source["status"];
+	        this.hypothesis = source["hypothesis"];
+	        this.notes = source["notes"];
+	        this.n = source["n"];
+	        this.dropped = source["dropped"];
+	        this.deleted = source["deleted"];
 	    }
 	}
 	export class AnalysisSpec {
@@ -558,6 +570,22 @@ export namespace main {
 	        this.error = source["error"];
 	    }
 	}
+	export class Deviation {
+	    where: string;
+	    what: string;
+	    why: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Deviation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.where = source["where"];
+	        this.what = source["what"];
+	        this.why = source["why"];
+	    }
+	}
 	export class PackageChange {
 	    name: string;
 	    then: string;
@@ -746,6 +774,10 @@ export namespace main {
 	    framework: string;
 	    priorScale: number;
 	    bfThreshold: number;
+	    dataset: string;
+	    covariates: string[];
+	    subject: string;
+	    options: Record<string, any>;
 	
 	    static createFrom(source: any = {}) {
 	        return new Hypothesis(source);
@@ -764,7 +796,69 @@ export namespace main {
 	        this.framework = source["framework"];
 	        this.priorScale = source["priorScale"];
 	        this.bfThreshold = source["bfThreshold"];
+	        this.dataset = source["dataset"];
+	        this.covariates = source["covariates"];
+	        this.subject = source["subject"];
+	        this.options = source["options"];
 	    }
+	}
+	export class HypothesisResult {
+	    id: string;
+	    statement: string;
+	    testName: string;
+	    framework: string;
+	    alpha: number;
+	    bfThreshold: number;
+	    run?: AnalysisRecord;
+	    looks: number;
+	    look?: AnalysisRecord;
+	    repeats: number;
+	    p?: number;
+	    pAdjusted?: number;
+	    bf10?: number;
+	    verdict: string;
+	    notes: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new HypothesisResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.statement = source["statement"];
+	        this.testName = source["testName"];
+	        this.framework = source["framework"];
+	        this.alpha = source["alpha"];
+	        this.bfThreshold = source["bfThreshold"];
+	        this.run = this.convertValues(source["run"], AnalysisRecord);
+	        this.looks = source["looks"];
+	        this.look = this.convertValues(source["look"], AnalysisRecord);
+	        this.repeats = source["repeats"];
+	        this.p = source["p"];
+	        this.pAdjusted = source["pAdjusted"];
+	        this.bf10 = source["bf10"];
+	        this.verdict = source["verdict"];
+	        this.notes = source["notes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Resources {
 	    partition: string;
@@ -872,6 +966,7 @@ export namespace main {
 	    author: string;
 	    dataSeen: string;
 	    data: DataFile[];
+	    recipes?: DataFile[];
 	    tag: string;
 	    pushed?: string;
 	    pushedTo?: string;
@@ -891,6 +986,7 @@ export namespace main {
 	        this.author = source["author"];
 	        this.dataSeen = source["dataSeen"];
 	        this.data = this.convertValues(source["data"], DataFile);
+	        this.recipes = this.convertValues(source["recipes"], DataFile);
 	        this.tag = source["tag"];
 	        this.pushed = source["pushed"];
 	        this.pushedTo = source["pushedTo"];
@@ -1166,6 +1262,54 @@ export namespace main {
 		}
 	}
 	
+	export class Report {
+	    plan: string;
+	    planChanged: boolean;
+	    correction: string;
+	    ledger: AnalysisRecord[];
+	    counts: Record<string, number>;
+	    hypotheses: HypothesisResult[];
+	    deviations: Deviation[];
+	    notes: string[];
+	    draft: string;
+	    draftExists: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Report(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.plan = source["plan"];
+	        this.planChanged = source["planChanged"];
+	        this.correction = source["correction"];
+	        this.ledger = this.convertValues(source["ledger"], AnalysisRecord);
+	        this.counts = source["counts"];
+	        this.hypotheses = this.convertValues(source["hypotheses"], HypothesisResult);
+	        this.deviations = this.convertValues(source["deviations"], Deviation);
+	        this.notes = source["notes"];
+	        this.draft = source["draft"];
+	        this.draftExists = source["draftExists"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	
 	export class Settings {

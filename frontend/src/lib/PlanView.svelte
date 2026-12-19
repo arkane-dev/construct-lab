@@ -13,6 +13,7 @@
 	let st = $state<PlanState | null>(null);
 	let form = $state<PlanForm | null>(null);
 	let catalog = $state<TestInfo[]>([]);
+	let datasets = $state<string[]>([]);
 	let saving = $state(false);
 	let error = $state('');
 	let powerFor = $state(0); // index of the hypothesis the calculator is for
@@ -42,6 +43,7 @@
 	$effect(() => {
 		void root;
 		backend.testCatalog().then((c) => (catalog = c));
+		backend.datasets(root).then((d) => (datasets = d.filter((x) => !x.error).map((x) => x.name))).catch(() => {});
 		load();
 		const again = () => document.visibilityState === 'visible' && load(false);
 		window.addEventListener('focus', again);
@@ -66,7 +68,7 @@
 		timer = undefined;
 		saving = true;
 		try {
-			const s = await backend.savePlan(root, fromForm(JSON.parse(json)));
+			const s = await backend.savePlan(root, fromForm(JSON.parse(json), catalog));
 			saved = json;
 			apply(s, false);
 			error = '';
@@ -126,7 +128,7 @@
 			<Panel title="Hypotheses" index="03" meta={`${form.hypotheses.length}`}>
 				<p class="nd-meta intro">Each hypothesis names the test that will check it, so a later analysis can be matched to it. Analyses that don't match one are exploratory.</p>
 				{#each form.hypotheses as _, i (i)}
-					<HypothesisCard bind:h={form.hypotheses[i]} {catalog} disabled={!!st.error} onremove={() => removeHypothesis(i)} onpower={() => powerOpen(i)} />
+					<HypothesisCard bind:h={form.hypotheses[i]} {catalog} {datasets} disabled={!!st.error} onremove={() => removeHypothesis(i)} onpower={() => powerOpen(i)} />
 				{/each}
 				<Button type="button" variant="outline" onclick={addHypothesis} disabled={!!st.error}>Add a hypothesis</Button>
 			</Panel>

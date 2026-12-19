@@ -70,6 +70,13 @@ type AnalysisRecord struct {
 	PlanChanged bool     `json:"planChanged"` // the plan had been edited since that lock
 	Commit      string   `json:"commit"`
 	Script      string   `json:"script"` // relative to the project
+	// How it stands against the locked plan when it ran: confirmatory, interim or exploratory.
+	Status     string   `json:"status"`
+	Hypothesis string   `json:"hypothesis"` // the hypothesis it matches, or the closest one
+	Notes      []string `json:"notes"`
+	N          *float64 `json:"n"`
+	Dropped    string   `json:"dropped"` // the reason it was set aside, "" if it wasn't
+	Deleted    bool     `json:"deleted"` // deleted from MLflow outside the app
 }
 
 // AnalysisRun is a record with its full result (tables, checks, Bayes, text), as the service gave it.
@@ -163,6 +170,15 @@ func (a *App) recordAnalysis(root string, d Dataset, spec AnalysisSpec, result m
 	}
 	if recipe, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(datasetDir), d.Name+".toml")); err == nil {
 		tags["rc.recipe_sha256"] = sha(recipe)
+	}
+	j := judge(root, spec, d.Name, tags["rc.recipe_sha256"], result)
+	tags["rc.status"], tags["rc.hypothesis"] = j.Status, j.Hypothesis
+	if len(j.Notes) > 0 {
+		b, _ := json.Marshal(j.Notes)
+		tags["rc.notes"] = string(b)
+	}
+	if n, ok := result["n"].(float64); ok {
+		tags["rc.n"] = strconv.FormatFloat(n, 'g', -1, 64)
 	}
 	if d.Source.Kind == "file" {
 		if full, err := dataFile(root, d.Source.Path); err == nil {
@@ -365,6 +381,17 @@ func analysisRecord(r tracking.Run) AnalysisRecord {
 		}
 		return nil
 	}
+	notes := []string{}
+	_ = json.Unmarshal([]byte(t["rc.notes"]), &notes)
+	if t["rc.status"] == "" {
+		// Recorded before runs were judged against the plan.
+		t["rc.status"] = "exploratory"
+		notes = append(notes, "Recorded before the app judged runs against the plan.")
+	}
+	var n *float64
+	if v, err := strconv.ParseFloat(t["rc.n"], 64); err == nil {
+		n = &v
+	}
 	preds := []string{}
 	if p["predictors"] != "" {
 		preds = strings.Split(p["predictors"], ", ")
@@ -374,6 +401,7 @@ func analysisRecord(r tracking.Run) AnalysisRecord {
 		Outcome: p["outcome"], Predictors: preds, Time: time.UnixMilli(r.Info.StartTime).UTC().Format(time.RFC3339),
 		P: ptr("p"), Effect: t["rc.effect"], EffectValue: ptr("effect_size"), BF10: ptr("bf10"), Text: t["mlflow.note.content"],
 		Plan: t["rc.plan"], PlanChanged: t["rc.plan_changed"] == "true", Commit: t["mlflow.source.git.commit"], Script: t["rc.script"],
+		Status: t["rc.status"], Hypothesis: t["rc.hypothesis"], Notes: notes, N: n, Dropped: t["rc.dropped"], Deleted: r.Info.LifecycleStage == "deleted",
 	}
 }
 

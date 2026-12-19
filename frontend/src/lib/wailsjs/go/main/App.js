@@ -6,6 +6,10 @@ export function Analyses(arg1) {
   return window['go']['main']['App']['Analyses'](arg1);
 }
 
+export function AnalysisReport(arg1) {
+  return window['go']['main']['App']['AnalysisReport'](arg1);
+}
+
 export function AppInfo() {
   return window['go']['main']['App']['AppInfo']();
 }
@@ -60,6 +64,10 @@ export function DeleteDataset(arg1, arg2) {
 
 export function DeletePath(arg1, arg2) {
   return window['go']['main']['App']['DeletePath'](arg1, arg2);
+}
+
+export function DropAnalysis(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DropAnalysis'](arg1, arg2, arg3);
 }
 
 export function GetSettings() {
@@ -340,6 +348,10 @@ export function TrackingInfo(arg1) {
 
 export function ViewDataset(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['ViewDataset'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function WriteResultsDraft(arg1) {
+  return window['go']['main']['App']['WriteResultsDraft'](arg1);
 }
 
 export function WriteText(arg1, arg2, arg3, arg4) {

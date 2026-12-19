@@ -1,0 +1,826 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	git "github.com/go-git/go-git/v5"
+
+	"research-companion/tracking"
+)
+
+// The Report: every analysis on record, each judged against the locked plan.
+//
+// A run is judged when it runs, against the newest lock, and the verdict is stored with it as
+// tags (rc.status, rc.hypothesis, rc.notes), so later edits to the plan can't change it:
+//
+//   confirmatory  it matches a hypothesis exactly: test, variables, dataset and its recipe as
+//                 locked, direction, alpha, framework, prior and options
+//   interim       it would be confirmatory, but the sample is smaller than planned
+//   exploratory   anything else, with what differs from the closest hypothesis
+//
+// Runs are never deleted. Setting one aside (rc.dropped, with a reason) keeps it in the ledger.
+
+// twoGroup: tests that compare two groups of one variable. One-sided, they need the order.
+var twoGroup = map[string]bool{"ttest_ind": true, "mwu": true, "tost_ind": true, "bootstrap": true}
+
+// recipeManifest hashes each dataset recipe, for the lock.
+func recipeManifest(root string) ([]DataFile, error) {
+	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(datasetDir)))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []DataFile
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".toml") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(datasetDir), e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		info, _ := e.Info()
+		out = append(out, DataFile{Path: datasetDir + "/" + e.Name(), Size: int64(len(b)), Mod: info.ModTime().UnixMilli(), Hash: sha(b)})
+	}
+	return out, nil
+}
+
+// optionList reads a list option (as JSON or TOML decoded it) as strings.
+func optionList(v any) []string {
+	switch x := v.(type) {
+	case []any:
+		out := make([]string, len(x))
+		for i, e := range x {
+			out[i] = fmt.Sprint(e)
+		}
+		return out
+	case []string:
+		return x
+	case string:
+		var out []string
+		for _, p := range strings.Split(x, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// canonOptions writes options so equal settings compare equal: no empty values, none set to the
+// test's default, numbers as numbers, keys sorted (json.Marshal sorts map keys).
+func canonOptions(test string, o map[string]any) string {
+	clean := map[string]any{}
+	t, _ := testInfo(test)
+	def := map[string]string{}
+	for _, x := range t.Options {
+		def[x.Key] = x.Default
+	}
+	for k, v := range o {
+		if d := def[k]; d != "" && strings.TrimSpace(fmt.Sprint(v)) == d {
+			continue
+		}
+		switch x := v.(type) {
+		case nil:
+			continue
+		case string:
+			if strings.TrimSpace(x) == "" {
+				continue
+			}
+			if f, err := strconv.ParseFloat(strings.TrimSpace(x), 64); err == nil {
+				clean[k] = f
+				continue
+			}
+			clean[k] = strings.TrimSpace(x)
+		case int64:
+			clean[k] = float64(x)
+		case int:
+			clean[k] = float64(x)
+		case []any:
+			if len(x) == 0 {
+				continue
+			}
+			clean[k] = optionList(x)
+		case []string:
+			if len(x) == 0 {
+				continue
+			}
+			clean[k] = x
+		default:
+			clean[k] = v
+		}
+	}
+	if len(clean) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(clean)
+	return string(b)
+}
+
+// optionsText is the options in words, with the test's labels: "Groups to compare: a, b".
+func optionsText(test string, o map[string]any) string {
+	if canonOptions(test, o) == "" {
+		return ""
+	}
+	t, _ := testInfo(test)
+	label := map[string]string{}
+	for _, x := range t.Options {
+		label[x.Key] = x.Label
+	}
+	keys := make([]string, 0, len(o))
+	for k := range o {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var parts []string
+	for _, k := range keys {
+		v := o[k]
+		var s string
+		switch x := v.(type) {
+		case []any, []string:
+			s = strings.Join(optionList(x), ", ")
+		case map[string]any:
+			ks := make([]string, 0, len(x))
+			for kk := range x {
+				ks = append(ks, kk)
+			}
+			sort.Strings(ks)
+			var ps []string
+			for _, kk := range ks {
+				ps = append(ps, fmt.Sprintf("%s = %v", kk, x[kk]))
+			}
+			s = strings.Join(ps, "; ")
+		default:
+			s = strings.TrimSpace(fmt.Sprint(x))
+		}
+		if s == "" {
+			continue
+		}
+		l := label[k]
+		if l == "" {
+			l = k
+		}
+		parts = append(parts, l+": "+s)
+	}
+	return strings.Join(parts, ". ")
+}
+
+// Judgement is how a run stands against the locked plan.
+type Judgement struct {
+	Status     string   `json:"status"`     // confirmatory, interim or exploratory
+	Hypothesis string   `json:"hypothesis"` // the hypothesis it matches, or the closest one
+	Notes      []string `json:"notes"`      // what differs, or why it's interim
+}
+
+func sameSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	m := map[string]int{}
+	for _, x := range a {
+		m[x]++
+	}
+	for _, x := range b {
+		m[x]--
+	}
+	for _, v := range m {
+		if v != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func listOrNone(xs []string) string {
+	if len(xs) == 0 {
+		return "none"
+	}
+	return strings.Join(xs, ", ")
+}
+
+// specDiffs lists how a run differs from a hypothesis. Empty means it matches.
+func specDiffs(h Hypothesis, spec AnalysisSpec, dataset, recipeSHA string, l Lock) []string {
+	var d []string
+	add := func(f string, a ...any) { d = append(d, fmt.Sprintf(f, a...)) }
+	if !sameSet(h.Predictors, spec.Predictors) {
+		add("Predictors are %s. The plan says %s.", listOrNone(spec.Predictors), listOrNone(h.Predictors))
+	}
+	if !sameSet(h.Covariates, spec.Covariates) {
+		add("Covariates are %s. The plan says %s.", listOrNone(spec.Covariates), listOrNone(h.Covariates))
+	}
+	if h.Subject != spec.Subject {
+		add("The subject id is %q. The plan says %q.", spec.Subject, h.Subject)
+	}
+	if h.Sided != spec.Sided {
+		add("The test is %s. The plan says %s.", sidedText(spec.Sided), sidedText(h.Sided))
+	}
+	if h.Framework != "bayesian" {
+		if spec.Framework == "bayesian" {
+			add("Only a Bayes factor was computed. The plan asks for a p-value.")
+		} else if math.Abs(h.Alpha-spec.Alpha) > 1e-12 {
+			add("Alpha is %g. The plan says %g.", spec.Alpha, h.Alpha)
+		}
+	}
+	if h.Framework != "frequentist" {
+		if spec.Framework == "frequentist" {
+			add("No Bayes factor was computed. The plan asks for one.")
+		} else if math.Abs(h.PriorScale-spec.PriorScale) > 1e-12 {
+			add("The prior scale is %g. The plan says %g.", spec.PriorScale, h.PriorScale)
+		}
+	}
+	if canonOptions(h.Test, h.Options) != canonOptions(spec.Test, spec.Options) {
+		add("Options are %q. The plan says %q.", orNone(optionsText(spec.Test, spec.Options)), orNone(optionsText(h.Test, h.Options)))
+	}
+	if h.Dataset != "" && h.Dataset != dataset {
+		add("The dataset is %s. The plan says %s.", dataset, h.Dataset)
+	}
+	if h.Dataset != "" && h.Dataset == dataset && len(l.Recipes) > 0 {
+		want := ""
+		for _, r := range l.Recipes {
+			if r.Path == datasetDir+"/"+dataset+".toml" {
+				want = r.Hash
+			}
+		}
+		switch {
+		case want == "":
+			add("The dataset %s was made after %s, so its steps weren't locked.", dataset, l.Tag)
+		case want != recipeSHA:
+			add("The steps of dataset %s changed after %s.", dataset, l.Tag)
+		}
+	}
+	return d
+}
+
+// judge places a run against the newest lock.
+func judge(root string, spec AnalysisSpec, dataset, recipeSHA string, result map[string]any) Judgement {
+	st, err := planState(root)
+	if err != nil || len(st.Locks) == 0 {
+		return Judgement{Status: "exploratory", Notes: []string{"No plan was locked when it ran."}}
+	}
+	l := st.Locks[len(st.Locks)-1]
+	repo, err := git.PlainOpen(root)
+	if err != nil {
+		return Judgement{Status: "exploratory", Notes: []string{"The project has no git repo, so the locked plan can't be read."}}
+	}
+	p, err := planAt(repo, l.Tag)
+	if err != nil {
+		return Judgement{Status: "exploratory", Notes: []string{fmt.Sprintf("The locked plan %s can't be read: %v.", l.Tag, err)}}
+	}
+	var best *Hypothesis
+	var bestDiffs []string
+	for i := range p.Hypotheses {
+		h := &p.Hypotheses[i]
+		if h.Test != spec.Test || h.Outcome != spec.Outcome {
+			continue
+		}
+		d := specDiffs(*h, spec, dataset, recipeSHA, l)
+		if best == nil || len(d) < len(bestDiffs) {
+			best, bestDiffs = h, d
+		}
+	}
+	if best == nil {
+		return Judgement{Status: "exploratory", Notes: []string{fmt.Sprintf("No hypothesis in %s tests %s with the %s.", l.Tag, spec.Outcome, testName(spec.Test))}}
+	}
+	if len(bestDiffs) > 0 {
+		return Judgement{Status: "exploratory", Hypothesis: best.ID, Notes: bestDiffs}
+	}
+	j := Judgement{Status: "confirmatory", Hypothesis: best.ID}
+	if best.Dataset == "" {
+		j.Notes = append(j.Notes, "The plan doesn't name a dataset, so the exclusions weren't checked against the lock.")
+	}
+	if note := interimNote(p.Sample, result); note != "" {
+		j.Status = "interim"
+		j.Notes = append(j.Notes, note)
+	}
+	return j
+}
+
+// interimNote says why a run is an interim look: its sample is below the planned size.
+func interimNote(s Sample, result map[string]any) string {
+	if s.N <= 0 {
+		return ""
+	}
+	n, _ := result["n"].(float64)
+	unit := s.Unit
+	if unit == "" {
+		unit = "units"
+	}
+	if s.PerGroup {
+		if g, ok := result["group_n"].(map[string]any); ok && len(g) > 0 {
+			var small []string
+			keys := make([]string, 0, len(g))
+			for k := range g {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				if v, _ := g[k].(float64); int(v) < s.N {
+					small = append(small, fmt.Sprintf("%s has %d", k, int(v)))
+				}
+			}
+			if len(small) > 0 {
+				return fmt.Sprintf("Interim look: %d %s per group are planned, and %s.", s.N, unit, strings.Join(small, ", "))
+			}
+			return ""
+		}
+	}
+	if n > 0 && int(n) < s.N {
+		return fmt.Sprintf("Interim look: n = %d of the %d %s planned.", int(n), s.N, unit)
+	}
+	return ""
+}
+
+// DropAnalysis sets an analysis aside with a reason, or restores it when reason is "". It stays
+// in the ledger either way.
+func (a *App) DropAnalysis(root, runID, reason string) (AnalysisRecord, error) {
+	pr, err := readProject(root)
+	if err != nil {
+		return AnalysisRecord{}, err
+	}
+	ts, err := a.tracking.get(pr.Path)
+	if err != nil {
+		return AnalysisRecord{}, err
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		_ = ts.store.DeleteTag(runID, "rc.dropped")
+		_ = ts.store.DeleteTag(runID, "rc.dropped_time")
+	} else if err := ts.store.LogBatch(runID, nil, nil, []tracking.Tag{
+		{Key: "rc.dropped", Value: reason}, {Key: "rc.dropped_time", Value: time.Now().UTC().Format(time.RFC3339)},
+	}); err != nil {
+		return AnalysisRecord{}, err
+	}
+	r, err := ts.store.GetRun(runID)
+	if err != nil {
+		return AnalysisRecord{}, err
+	}
+	return analysisRecord(*r), nil
+}
+
+// HypothesisResult is one hypothesis of the locked plan with the run that answers it.
+type HypothesisResult struct {
+	ID          string          `json:"id"`
+	Statement   string          `json:"statement"`
+	TestName    string          `json:"testName"`
+	Framework   string          `json:"framework"`
+	Alpha       float64         `json:"alpha"`
+	BFThreshold float64         `json:"bfThreshold"`
+	Run         *AnalysisRecord `json:"run"`   // the confirmatory run used, nil if none
+	Looks       int             `json:"looks"` // interim looks so far
+	Look        *AnalysisRecord `json:"look"`  // the newest interim look, when there's no full result
+	Repeats     int             `json:"repeats"`
+	P           *float64        `json:"p"`
+	PAdjusted   *float64        `json:"pAdjusted"`
+	BF10        *float64        `json:"bf10"`
+	Verdict     string          `json:"verdict"`
+	Notes       []string        `json:"notes"`
+}
+
+// Deviation is one way the analysis departs from the plan.
+type Deviation struct {
+	Where string `json:"where"`
+	What  string `json:"what"`
+	Why   string `json:"why"` // "" when nobody has said yet
+}
+
+// Report is the Report tab: the ledger, the hypotheses and the deviations.
+type Report struct {
+	Plan        string             `json:"plan"` // the lock it's judged against, "" if none
+	PlanChanged bool               `json:"planChanged"`
+	Correction  string             `json:"correction"`
+	Ledger      []AnalysisRecord   `json:"ledger"`
+	Counts      map[string]int     `json:"counts"`
+	Hypotheses  []HypothesisResult `json:"hypotheses"`
+	Deviations  []Deviation        `json:"deviations"`
+	Notes       []string           `json:"notes"`
+	Draft       string             `json:"draft"` // where the Results draft goes
+	DraftExists bool               `json:"draftExists"`
+}
+
+const resultsDraft = "paper/results-draft.md"
+
+// adjust corrects p-values for multiple tests. Missing values count as p = 1.
+func adjust(method string, ps []float64) []float64 {
+	m := len(ps)
+	out := make([]float64, m)
+	idx := make([]int, m)
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool { return ps[idx[a]] < ps[idx[b]] })
+	switch method {
+	case "bonferroni":
+		for i, p := range ps {
+			out[i] = math.Min(1, p*float64(m))
+		}
+	case "holm":
+		run := 0.0
+		for k, i := range idx {
+			run = math.Max(run, math.Min(1, ps[i]*float64(m-k)))
+			out[i] = run
+		}
+	case "fdr_bh":
+		run := 1.0
+		for k := m - 1; k >= 0; k-- {
+			i := idx[k]
+			run = math.Min(run, ps[i]*float64(m)/float64(k+1))
+			out[i] = math.Min(1, run)
+		}
+	default:
+		copy(out, ps)
+	}
+	return out
+}
+
+func verdictP(p, alpha float64) string {
+	if p <= alpha {
+		return "significant"
+	}
+	return "not significant"
+}
+
+func verdictBF(bf, threshold float64) string {
+	switch {
+	case bf >= threshold:
+		return "evidence for the hypothesis"
+	case bf <= 1/threshold:
+		return "evidence for the null"
+	}
+	return "inconclusive"
+}
+
+// AnalysisReport builds the Report.
+func (a *App) AnalysisReport(root string) (Report, error) {
+	pr, err := readProject(root)
+	if err != nil {
+		return Report{}, err
+	}
+	dir := pr.Path
+	rep := Report{Ledger: []AnalysisRecord{}, Counts: map[string]int{}, Hypotheses: []HypothesisResult{}, Deviations: []Deviation{}, Notes: []string{}, Draft: resultsDraft}
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(resultsDraft))); err == nil {
+		rep.DraftExists = true
+	}
+	ledger, err := a.analysisLedger(dir)
+	if err != nil {
+		return rep, err
+	}
+	rep.Ledger = ledger
+	for _, r := range ledger {
+		switch {
+		case r.Deleted:
+			rep.Counts["deleted"]++
+		case r.Dropped != "":
+			rep.Counts["dropped"]++
+		default:
+			rep.Counts[r.Status]++
+		}
+	}
+	rep.Counts["all"] = len(ledger)
+
+	st, err := planState(dir)
+	if err != nil {
+		return rep, err
+	}
+	if len(st.Locks) == 0 {
+		rep.Notes = append(rep.Notes, "No plan is locked, so every analysis is exploratory. Lock the plan on the Plan tab before the confirmatory analyses.")
+		return rep, nil
+	}
+	l := st.Locks[len(st.Locks)-1]
+	rep.Plan, rep.PlanChanged = l.Tag, st.Changed
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return rep, err
+	}
+	p, err := planAt(repo, l.Tag)
+	if err != nil {
+		return rep, err
+	}
+	rep.Correction = p.Analysis.Correction
+
+	// Deviations: amendments between locks, edits since the last one, recipes changed since.
+	var prev *Plan
+	for _, lk := range st.Locks {
+		cur, err := planAt(repo, lk.Tag)
+		if err != nil {
+			continue
+		}
+		if prev != nil {
+			why := lk.Reason
+			if lk.DataSeen == "seen" {
+				why += " (amended after the data had been looked at)"
+			}
+			for _, c := range diffPlans(*prev, cur) {
+				rep.Deviations = append(rep.Deviations, Deviation{Where: c.Field, What: fmt.Sprintf("%s → %s in %s", orNone(c.From), orNone(c.To), lk.Tag), Why: why})
+			}
+		}
+		prev = &cur
+	}
+	if st.Changed {
+		for _, c := range diffPlans(p, st.Plan) {
+			rep.Deviations = append(rep.Deviations, Deviation{Where: c.Field, What: fmt.Sprintf("%s → %s, edited since %s and not locked", orNone(c.From), orNone(c.To), l.Tag)})
+		}
+	}
+	if len(l.Recipes) > 0 {
+		now, _ := recipeManifest(dir)
+		was := map[string]string{}
+		for _, r := range l.Recipes {
+			was[r.Path] = r.Hash
+		}
+		for _, r := range now {
+			if h, ok := was[r.Path]; ok && h != r.Hash {
+				rep.Deviations = append(rep.Deviations, Deviation{Where: "Dataset " + strings.TrimSuffix(filepath.Base(r.Path), ".toml"), What: "Its steps changed after " + l.Tag + "."})
+			}
+		}
+	} else {
+		rep.Notes = append(rep.Notes, l.Tag+" was locked before the app recorded dataset recipes, so exclusions can't be checked against it. The next lock records them.")
+	}
+
+	// Hypotheses, in plan order, with the newest confirmatory run under the newest lock.
+	var fam []int
+	for _, h := range p.Hypotheses {
+		hr := HypothesisResult{ID: h.ID, Statement: h.Statement, TestName: testName(h.Test), Framework: h.Framework, Alpha: h.Alpha, BFThreshold: h.BFThreshold, Notes: []string{}}
+		var closest *AnalysisRecord
+		for i := range ledger {
+			r := &ledger[i]
+			if r.Hypothesis != h.ID || r.Deleted || r.Dropped != "" || r.Plan != l.Tag {
+				continue
+			}
+			switch r.Status {
+			case "confirmatory":
+				if hr.Run == nil {
+					hr.Run = r
+				} else {
+					hr.Repeats++
+				}
+			case "interim":
+				if hr.Look == nil {
+					hr.Look = r
+				}
+				hr.Looks++
+			case "exploratory":
+				if closest == nil {
+					closest = r
+				}
+			}
+		}
+		if hr.Repeats > 0 {
+			hr.Notes = append(hr.Notes, fmt.Sprintf("Run %d more times with the same spec. The newest is used.", hr.Repeats))
+		}
+		looks := pluralOf(hr.Looks, "interim look", "interim looks")
+		if hr.Run != nil {
+			hr.Look = nil
+			if hr.Looks > 0 {
+				hr.Notes = append(hr.Notes, looks+" before this.")
+			}
+			hr.P, hr.BF10 = hr.Run.P, hr.Run.BF10
+		} else if hr.Look != nil {
+			hr.Verdict = "interim look only"
+			hr.Notes = append(hr.Notes, looks+" so far. The newest is shown. The planned sample isn't reached, so it isn't corrected or judged.")
+		} else {
+			hr.Verdict = "no result yet"
+			if closest != nil {
+				for _, n := range closest.Notes {
+					rep.Deviations = append(rep.Deviations, Deviation{Where: h.ID, What: n})
+				}
+				hr.Notes = append(hr.Notes, "The closest analysis differs from the plan. See the deviations.")
+			}
+		}
+		rep.Hypotheses = append(rep.Hypotheses, hr)
+		if h.Framework != "bayesian" {
+			fam = append(fam, len(rep.Hypotheses)-1)
+		}
+	}
+	ps := make([]float64, len(fam))
+	missing := 0
+	for k, i := range fam {
+		ps[k] = 1
+		if p := rep.Hypotheses[i].P; p != nil {
+			ps[k] = *p
+		} else {
+			missing++
+		}
+	}
+	adj := adjust(p.Analysis.Correction, ps)
+	for k, i := range fam {
+		hr := &rep.Hypotheses[i]
+		if hr.P == nil {
+			continue
+		}
+		v := adj[k]
+		hr.PAdjusted = &v
+		hr.Verdict = verdictP(v, hr.Alpha)
+	}
+	for i := range rep.Hypotheses {
+		hr := &rep.Hypotheses[i]
+		if hr.Framework != "frequentist" && hr.BF10 != nil && hr.BFThreshold > 1 {
+			v := verdictBF(*hr.BF10, hr.BFThreshold)
+			if hr.Verdict != "" && hr.Verdict != "no result yet" {
+				v = hr.Verdict + "; " + v
+			}
+			hr.Verdict = v
+		}
+	}
+	if missing > 0 && len(fam) > 1 && p.Analysis.Correction != "none" {
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%d planned test(s) have no result yet. They count as p = 1 in the %s correction, so the others aren't corrected for fewer tests than planned.", missing, correctionName(p.Analysis.Correction)))
+	}
+	return rep, nil
+}
+
+// analysisLedger lists every analysis, newest first, including ones set aside or deleted.
+func (a *App) analysisLedger(dir string) ([]AnalysisRecord, error) {
+	out := []AnalysisRecord{}
+	ts, err := a.tracking.get(dir)
+	if err != nil {
+		return nil, err
+	}
+	e, err := ts.store.GetExperimentByName(analysisExperiment)
+	if err != nil || e == nil {
+		return out, nil
+	}
+	runs, _, err := ts.store.SearchRuns([]string{e.ExperimentID}, "tags.`rc.analysis` = '1'", "ALL", 5000, []string{"attributes.start_time DESC"}, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range runs {
+		out = append(out, analysisRecord(r))
+	}
+	return out, nil
+}
+
+// WriteResultsDraft writes the Results section as Markdown to paper/results-draft.md: every
+// hypothesis in plan order, null results included, then the deviations, then the exploratory
+// analyses, labelled. Numbers and sentences come from the recorded runs, not from a model.
+func (a *App) WriteResultsDraft(root string) (string, error) {
+	pr, err := readProject(root)
+	if err != nil {
+		return "", err
+	}
+	rep, err := a.AnalysisReport(root)
+	if err != nil {
+		return "", err
+	}
+	md := a.resultsMarkdown(pr.Path, rep)
+	full := filepath.Join(pr.Path, filepath.FromSlash(resultsDraft))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return "", err
+	}
+	if err := writeAtomic(full, []byte(md)); err != nil {
+		return "", err
+	}
+	return resultsDraft, nil
+}
+
+func fmtP(p float64) string {
+	if p < 0.001 {
+		return "< .001"
+	}
+	return "= " + strings.TrimPrefix(strconv.FormatFloat(p, 'f', 3, 64), "0")
+}
+
+func fmtBF(b float64) string {
+	if b >= 0.01 && b < 1000 {
+		return strconv.FormatFloat(b, 'f', 2, 64)
+	}
+	return strconv.FormatFloat(b, 'e', 2, 64)
+}
+
+func (a *App) resultsMarkdown(dir string, rep Report) string {
+	var b strings.Builder
+	w := func(f string, x ...any) { fmt.Fprintf(&b, f, x...) }
+	w("<!-- Written by Research Companion on %s from the recorded analyses. The app rewrites this\n     file when you write the draft again: copy what you keep into the paper. -->\n\n", time.Now().UTC().Format(time.RFC3339))
+	w("# Results\n\n")
+	link := func(r *AnalysisRecord) string {
+		s := fmt.Sprintf("MLflow run `%s`", shortID(r.RunID))
+		if r.Script != "" {
+			s += fmt.Sprintf(", script [%s](../%s)", filepath.Base(r.Script), r.Script)
+		}
+		return s
+	}
+	if rep.Plan == "" {
+		w("No analysis plan was locked, so all the analyses below are exploratory.\n\n")
+	} else {
+		w("## Confirmatory analyses\n\n")
+		w("The hypotheses are listed in the order of the preregistered plan (%s), with every result, null results included.", rep.Plan)
+		fam := 0
+		for _, h := range rep.Hypotheses {
+			if h.Framework != "bayesian" {
+				fam++
+			}
+		}
+		if fam > 1 && rep.Correction != "" && rep.Correction != "none" {
+			w(" p-values are corrected across the %d planned tests with the %s method.", fam, correctionName(rep.Correction))
+		}
+		w("\n\n")
+		for _, h := range rep.Hypotheses {
+			w("### %s\n\n", h.ID)
+			if h.Statement != "" {
+				w("*%s*\n\n", strings.TrimSpace(h.Statement))
+			}
+			if h.Run == nil && h.Look != nil {
+				w("Interim look only. The planned sample isn't reached yet, so this isn't a test of the hypothesis: %s\n\nSource: %s.\n\n", strings.TrimSpace(h.Look.Text), link(h.Look))
+				continue
+			}
+			if h.Run == nil {
+				w("No confirmatory result yet. The %s planned for it hasn't been run as specified.\n\n", h.TestName)
+				continue
+			}
+			w("%s", strings.TrimSuffix(strings.TrimSpace(h.Run.Text), "."))
+			var extra []string
+			if h.PAdjusted != nil && h.P != nil && math.Abs(*h.PAdjusted-*h.P) > 1e-12 {
+				extra = append(extra, fmt.Sprintf("corrected p %s", fmtP(*h.PAdjusted)))
+			}
+			if h.Verdict != "" {
+				extra = append(extra, h.Verdict)
+			}
+			if len(extra) > 0 {
+				w(" (%s)", strings.Join(extra, "; "))
+			}
+			w(".\n\n")
+			if run, err := a.ReadAnalysis(dir, h.Run.RunID); err == nil {
+				if t := str(run.Result["markdown"]); t != "" {
+					w("%s\n\n", t)
+				}
+			}
+			for _, n := range h.Notes {
+				w("%s ", n)
+			}
+			w("Source: %s.\n\n", link(h.Run))
+		}
+	}
+
+	w("## Deviations from the plan\n\n")
+	if len(rep.Deviations) == 0 {
+		if rep.Plan != "" {
+			w("None recorded.\n\n")
+		} else {
+			w("No plan was locked.\n\n")
+		}
+	} else {
+		w("| Where | What changed | Why |\n|---|---|---|\n")
+		cell := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ") }
+		for _, d := range rep.Deviations {
+			why := d.Why
+			if why == "" {
+				why = "*Say why.*"
+			}
+			w("| %s | %s | %s |\n", cell(d.Where), cell(d.What), cell(why))
+		}
+		w("\n")
+	}
+
+	var expl []AnalysisRecord
+	for _, r := range rep.Ledger {
+		if r.Status == "exploratory" && r.Dropped == "" && !r.Deleted {
+			expl = append(expl, r)
+		}
+	}
+	w("## Exploratory analyses\n\n")
+	if len(expl) == 0 {
+		w("None.\n\n")
+	} else {
+		w("These analyses were not preregistered as run. Treat them as exploratory: their p-values are not corrected and don't test the hypotheses.\n\n")
+		for i := len(expl) - 1; i >= 0; i-- {
+			r := expl[i]
+			w("- **Exploratory.** %s (%s", strings.TrimSuffix(strings.TrimSpace(r.Text), "."), link(&r))
+			if len(r.Notes) > 0 {
+				w(". %s", strings.TrimSuffix(strings.Join(r.Notes, " "), "."))
+			}
+			w(").\n")
+		}
+		w("\n")
+	}
+	c := rep.Counts
+	w("## Analyses on record\n\nAnalyses run in all: %d. Of these, %d confirmatory, %s, %d exploratory and %d set aside",
+		c["all"], c["confirmatory"], pluralOf(c["interim"], "interim look", "interim looks"), c["exploratory"], c["dropped"])
+	if c["deleted"] > 0 {
+		w(", and %d deleted from the tracking store", c["deleted"])
+	}
+	w(". The full ledger is in the app's Report tab and the project's MLflow store.\n")
+	return b.String()
+}
+
+func shortID(id string) string {
+	if len(id) > 8 {
+		return id[:8]
+	}
+	return id
+}
+
+func pluralOf(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
+}

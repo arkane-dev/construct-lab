@@ -5,6 +5,7 @@
 	import { backend, type AnalysisRecord, type AnalysisRun } from './backend';
 	import AnalysisBuilder from './AnalysisBuilder.svelte';
 	import ResultView from './ResultView.svelte';
+	import StatusTag from './StatusTag.svelte';
 	import { say } from './plan';
 
 	let { root }: { root: string } = $props();
@@ -52,7 +53,7 @@
 								<span class="name">{a.name}</span>
 								<span class="nd-meta">{new Date(a.time).toLocaleString()} · {a.dataset}</span>
 								<span class="nd-meta">{p(a.p)}{a.bf10 !== null && a.bf10 !== undefined ? ` · BF₁₀ ${a.bf10 < 1000 && a.bf10 >= 0.01 ? a.bf10.toFixed(2) : a.bf10.toExponential(1)}` : ''}</span>
-								{#if a.plan}<span><Tag tone={a.planChanged ? 'warning' : 'muted'}>{a.plan}{a.planChanged ? ' (edited)' : ''}</Tag></span>{/if}
+								<span class="tags"><StatusTag rec={a} />{#if a.dropped}<Tag tone="muted">set aside</Tag>{/if}</span>
 							</button>
 						</li>
 					{/each}
@@ -65,7 +66,7 @@
 	</div>
 	<div class="main">
 		{#if shown}
-			{#key shown.record.runId}<ResultView {root} run={shown} />{/key}
+			{#key shown.record.runId}<ResultView {root} run={shown} onchange={load} />{/key}
 		{:else}
 			<AnalysisBuilder {root} onrun={ran} />
 		{/if}
@@ -79,8 +80,10 @@
 	.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--nd-space-1); max-height: 60vh; overflow: auto; }
 	.list button { width: 100%; display: grid; gap: 0.15rem; text-align: left; background: none; border: 1px solid transparent; color: var(--nd-text); padding: 0.45rem 0.5rem; font: inherit; cursor: pointer; }
 	.list button:hover { border-color: var(--nd-line-strong); }
-	.list button.on { border-color: var(--nd-line-strong); background: var(--nd-surface-2); }
+	/* An edge, not a fill: muted tags keep their contrast on the selected item. */
+	.list button.on { border-color: var(--nd-line-strong); box-shadow: inset 3px 0 0 var(--nd-accent); }
 	.name { font-size: 0.95rem; }
+	.tags { display: flex; gap: var(--nd-space-2); flex-wrap: wrap; }
 	.err { color: var(--nd-danger); }
 	@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 </style>

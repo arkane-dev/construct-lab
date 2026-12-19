@@ -21,6 +21,7 @@ func readyPlan() Plan {
 	h.Outcome = "trust"
 	h.Predictors = []string{"condition"}
 	h.Sided = "greater"
+	h.Options = map[string]any{"levels": []any{"explained", "none"}}
 	h.SESOI = 0.3
 	p.Sample = Sample{N: 139, Unit: "participants", PerGroup: true, Rationale: "80% power for d = 0.3, one-sided, alpha 0.05.", Stopping: "Stop at 139 per group."}
 	p.Analysis.Exclusions = "Participants who fail the attention check."
@@ -39,6 +40,16 @@ func TestPlanChecks(t *testing.T) {
 	p.Sample.MaxN = 10
 	probs := strings.Join(checkPlan(p), " | ")
 	for _, want := range []string{"no Bayesian version", "Two hypotheses are called H1", "H1: state the hypothesis", "maximum sample size is below"} {
+		if !strings.Contains(probs, want) {
+			t.Errorf("problems lack %q: %s", want, probs)
+		}
+	}
+	p = readyPlan()
+	p.Hypotheses[0].Options = nil
+	p.Hypotheses = append(p.Hypotheses, newHypothesis("H2"))
+	p.Hypotheses[1].Test, p.Hypotheses[1].Statement, p.Hypotheses[1].Outcome, p.Hypotheses[1].SESOI = "ancova", "x", "y", 0.1
+	probs = strings.Join(checkPlan(p), " | ")
+	for _, want := range []string{"H1: a one-sided test needs the groups in order", "H2: name the covariates"} {
 		if !strings.Contains(probs, want) {
 			t.Errorf("problems lack %q: %s", want, probs)
 		}

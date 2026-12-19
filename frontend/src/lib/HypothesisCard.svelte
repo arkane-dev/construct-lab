@@ -8,14 +8,26 @@
 	let {
 		h = $bindable(),
 		catalog,
+		datasets = [],
 		disabled = false,
 		onremove,
 		onpower
-	}: { h: HypForm; catalog: TestInfo[]; disabled?: boolean; onremove?: () => void; onpower?: () => void } = $props();
+	}: { h: HypForm; catalog: TestInfo[]; datasets?: string[]; disabled?: boolean; onremove?: () => void; onpower?: () => void } = $props();
 
 	const test = $derived(catalog.find((t) => t.id === h.test));
-	const effect = $derived(effects[test?.effect ?? 'd'] ?? effects.d);
+	const eff = $derived(effects[test?.effect ?? 'd'] ?? effects.d);
 	const bayes = $derived(h.framework !== 'frequentist');
+	const hasRole = (k: string) => (test?.roles ?? []).find((r) => r.key === k);
+	const datasetOptions = $derived([
+		{ value: '', label: 'Not named' },
+		...[...new Set([...datasets, ...(h.dataset ? [h.dataset] : [])])].map((d) => ({ value: d, label: d }))
+	]);
+	// Options left blank use the test's default. Defaults aren't written into the plan, so
+	// opening a locked plan never changes it.
+	const opt = (k: string, d: string) => h.options?.[k] ?? d;
+	function setOpt(k: string, v: string) {
+		h.options = { ...(h.options ?? {}), [k]: v };
+	}
 </script>
 
 <fieldset class="hyp" {disabled}>
@@ -27,6 +39,13 @@
 	<div class="cols">
 		<Input label="Outcome variable" bind:value={h.outcome} placeholder="trust" hint="The dependent variable, as named in the data." />
 		<Input label="Predictors" bind:value={h.predictors} placeholder="condition" hint="Grouping or predictor variables, separated by commas." />
+		{#if hasRole('covariates')}
+			<Input label={hasRole('covariates')?.label ?? 'Covariates'} bind:value={h.covariates} hint="Separated by commas." />
+		{/if}
+		{#if hasRole('subject')}
+			<Input label={hasRole('subject')?.label ?? 'Subject id'} bind:value={h.subject} />
+		{/if}
+		<Select label="Dataset" bind:value={h.dataset} options={datasetOptions} hint="The dataset from the Data tab. Naming it locks its exclusions with the plan." />
 		<Select label="Test" bind:value={h.test}>
 			{#each byFamily(catalog) as [family, tests] (family)}
 				<optgroup label={family}>
@@ -39,7 +58,14 @@
 		{#if h.framework !== 'bayesian'}
 			<Input label="Alpha" type="number" step="0.001" min="0" max="1" bind:value={h.alpha} placeholder="0.05" />
 		{/if}
-		<Input label={`Smallest effect of interest (${effect.label})`} type="number" step="any" min="0" bind:value={h.sesoi} hint={effect.hint} />
+		<Input label={`Smallest effect of interest (${eff.label})`} type="number" step="any" min="0" bind:value={h.sesoi} hint={eff.hint} />
+		{#each test?.options ?? [] as o (o.key)}
+			{#if o.kind === 'choice'}
+				<Select label={o.label} value={opt(o.key, o.default)} options={o.choices.map((c) => ({ value: c, label: c }))} hint={o.hint || undefined} onchange={(e) => setOpt(o.key, e.currentTarget.value)} />
+			{:else}
+				<Input label={o.label} value={opt(o.key, '')} placeholder={o.default} hint={o.hint || undefined} oninput={(e) => setOpt(o.key, e.currentTarget.value)} />
+			{/if}
+		{/each}
 		{#if bayes}
 			<Input label="Prior scale" type="number" step="any" min="0" bind:value={h.priorScale} hint="The Cauchy prior's width. JASP's default is 0.707." />
 			<Input label="Bayes factor threshold" type="number" step="any" min="1" bind:value={h.bfThreshold} hint={`Evidence for the hypothesis above BF₁₀ = ${h.bfThreshold || '…'}, against it below 1/${h.bfThreshold || '…'}.`} />

@@ -1,14 +1,17 @@
 // The analysis plan in the form: numbers may be blank while typing, so the form holds its own
 // copy (PlanForm) and converts to and from the Go plan on load and save.
 import type { Plan, Hypothesis, TestInfo } from './backend';
+import { optionsFromForm, optionsToForm, type OptForm } from './spec';
 
 type Num = number | '';
-export type HypForm = Omit<Hypothesis, 'alpha' | 'sesoi' | 'priorScale' | 'bfThreshold' | 'predictors' | 'convertValues'> & {
+export type HypForm = Omit<Hypothesis, 'alpha' | 'sesoi' | 'priorScale' | 'bfThreshold' | 'predictors' | 'covariates' | 'options' | 'convertValues'> & {
 	alpha: Num;
 	sesoi: Num;
 	priorScale: Num;
 	bfThreshold: Num;
 	predictors: string; // comma-separated in the form
+	covariates: string; // comma-separated in the form
+	options: OptForm;
 };
 export type PlanForm = Omit<Plan, 'hypotheses' | 'sample' | 'convertValues'> & {
 	hypotheses: HypForm[];
@@ -27,13 +30,20 @@ export function toForm(p: Plan): PlanForm {
 			sesoi: blank(h.sesoi),
 			priorScale: blank(h.priorScale),
 			bfThreshold: blank(h.bfThreshold),
-			predictors: (h.predictors ?? []).join(', ')
+			predictors: (h.predictors ?? []).join(', '),
+			covariates: (h.covariates ?? []).join(', '),
+			dataset: h.dataset ?? '',
+			subject: h.subject ?? '',
+			options: optionsToForm(h.options)
 		})),
 		sample: { ...p.sample, n: blank(p.sample.n), maxN: blank(p.sample.maxN) }
 	};
 }
 
-export function fromForm(f: PlanForm): Plan {
+const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+
+/** The plan to save. The catalog says how to read each test's options. */
+export function fromForm(f: PlanForm, catalog: TestInfo[] = []): Plan {
 	return {
 		...f,
 		hypotheses: f.hypotheses.map((h) => ({
@@ -42,7 +52,9 @@ export function fromForm(f: PlanForm): Plan {
 			sesoi: num(h.sesoi),
 			priorScale: num(h.priorScale),
 			bfThreshold: num(h.bfThreshold),
-			predictors: h.predictors.split(',').map((s) => s.trim()).filter(Boolean)
+			predictors: list(h.predictors),
+			covariates: list(h.covariates ?? ''),
+			options: optionsFromForm(catalog.length ? catalog.find((t) => t.id === h.test) : undefined, h.options)
 		})),
 		sample: { ...f.sample, n: Math.round(num(f.sample.n)), maxN: Math.round(num(f.sample.maxN)) }
 	} as Plan;
@@ -51,7 +63,7 @@ export function fromForm(f: PlanForm): Plan {
 export function newHypothesis(taken: string[]): HypForm {
 	let i = 1;
 	while (taken.includes(`H${i}`)) i++;
-	return { id: `H${i}`, statement: '', outcome: '', predictors: '', test: 'ttest_ind', sided: 'two-sided', alpha: 0.05, sesoi: '', framework: 'frequentist', priorScale: 0.707, bfThreshold: 10 };
+	return { id: `H${i}`, statement: '', outcome: '', predictors: '', covariates: '', dataset: '', subject: '', options: {}, test: 'ttest_ind', sided: 'two-sided', alpha: 0.05, sesoi: '', framework: 'frequentist', priorScale: 0.707, bfThreshold: 10 };
 }
 
 /** The effect size a test's smallest effect of interest is given in, with rough benchmarks. */

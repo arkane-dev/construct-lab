@@ -1020,6 +1020,9 @@ TESTS = {
     'cv_ttest': cv_ttest, 'bootstrap': bootstrap, 'cronbach': cronbach, 'kappa': kappa,
 }
 
+# Between-group tests: the first predictor splits the sample into groups.
+GROUPED = {'ttest_ind', 'anova_oneway', 'ancova', 'mwu', 'kruskal', 'tost_ind', 'bootstrap'}
+
 
 def normalise(spec: dict) -> dict:
     s = {'outcome': '', 'predictors': [], 'covariates': [], 'subject': '', 'sided': 'two-sided', 'alpha': 0.05,
@@ -1057,6 +1060,14 @@ def run(df: pd.DataFrame, spec: dict) -> dict:
         warnings.simplefilter('ignore')  # scipy and statsmodels warnings become checks or notes
         out = TESTS[s['test']](df, s)
     out['spec'] = s
+    if s['test'] in GROUPED and s['predictors']:
+        # Group sizes, so a plan that gives n per group can tell an interim look from the full sample.
+        cols = [c for c in [s['outcome'], s['predictors'][0], *s['covariates']] if c]
+        sub = df[cols].dropna()
+        levels = s['options'].get('levels')
+        if levels:
+            sub = sub[sub[s['predictors'][0]].astype(str).isin([str(x) for x in levels])]
+        out['group_n'] = {str(k): int(v) for k, v in sub[s['predictors'][0]].value_counts().sort_index().items()}
     out['markdown'] = '\n\n'.join(apa.markdown(t) for t in out['tables'])
     out['latex'] = '\n\n'.join(apa.latex(t) for t in out['tables'])
     if out['dropped']:

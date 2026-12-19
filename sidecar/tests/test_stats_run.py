@@ -55,3 +55,12 @@ def test_one_sided_needs_group_order():
                        'options': {'levels': ['a', 'b']}})
     post = r['bayes']['posterior']
     assert post['median'] == post['median'] and post['ci'][0] <= post['median'] <= post['ci'][1]
+
+
+def test_group_sizes():
+    import pandas as pd
+    from rc_sidecar.stats import tests
+    df = pd.DataFrame({'y': [1.0, 2, 3, 4, 5, None, 7], 'g': ['a', 'a', 'a', 'b', 'b', 'b', 'c']})
+    r = tests.run(df, {'test': 'ttest_ind', 'outcome': 'y', 'predictors': ['g'], 'options': {'levels': ['a', 'b']}})
+    assert r['group_n'] == {'a': 3, 'b': 2}
+    assert 'group_n' not in tests.run(df.dropna(), {'test': 'ttest_one', 'outcome': 'y'})

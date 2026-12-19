@@ -70,6 +70,12 @@ type Hypothesis struct {
 	// that counts as evidence: BF10 above it for H1, below 1/it for H0.
 	PriorScale  float64 `toml:"prior_scale" json:"priorScale"`
 	BFThreshold float64 `toml:"bf_threshold" json:"bfThreshold"`
+	// The rest of the test's spec, so the Report can match a run to the hypothesis exactly.
+	// Left out of plan.toml when empty, so plans locked before these fields keep their hash.
+	Dataset    string         `toml:"dataset,omitempty" json:"dataset"` // a recipe in analysis/datasets/
+	Covariates []string       `toml:"covariates,omitempty" json:"covariates"`
+	Subject    string         `toml:"subject,omitempty" json:"subject"`
+	Options    map[string]any `toml:"options,omitempty" json:"options"` // as the test's options, such as the group order
 }
 
 type Sample struct {
@@ -288,6 +294,9 @@ type Lock struct {
 	Author   string     `json:"author"`
 	DataSeen string     `json:"dataSeen"` // the plan's data status at the lock
 	Data     []DataFile `json:"data"`     // data/ at the lock
+	// Recipes: the dataset recipes in analysis/datasets/ at the lock, so preregistered exclusions
+	// are on record and steps added later show as deviations. Empty for older locks.
+	Recipes []DataFile `json:"recipes,omitempty"`
 	// Set from the local record, not the file: whether the tag reached the upstream.
 	Tag      string `json:"tag"`
 	Pushed   string `json:"pushed,omitempty"` // RFC 3339, "" if not yet
@@ -467,6 +476,17 @@ func checkPlan(p Plan) []string {
 		if !(h.SESOI > 0) {
 			add("%s: give the smallest effect size of interest.", name)
 		}
+		for _, r := range t.Roles {
+			if r.Key == "subject" && strings.TrimSpace(h.Subject) == "" {
+				add("%s: name the %s variable.", name, strings.ToLower(r.Label))
+			}
+			if r.Key == "covariates" && len(h.Covariates) == 0 {
+				add("%s: name the %s.", name, strings.ToLower(r.Label))
+			}
+		}
+		if twoGroup[h.Test] && h.Sided != "two-sided" && h.Sided != "" && len(optionList(h.Options["levels"])) != 2 {
+			add("%s: a one-sided test needs the groups in order. Give the two groups, the one expected %s first.", name, map[bool]string{true: "higher", false: "lower"}[h.Sided == "greater"])
+		}
 	}
 	if p.Sample.N <= 0 {
 		add("Give the planned sample size.")
@@ -593,10 +613,14 @@ func (a *App) LockPlan(root, reason string, push bool) (PlanState, error) {
 	if err != nil {
 		return st, fmt.Errorf("reading data/: %w", err)
 	}
+	recipes, err := recipeManifest(dir)
+	if err != nil {
+		return st, fmt.Errorf("reading %s: %w", datasetDir, err)
+	}
 	who := identity()
 	l := Lock{
 		Version: len(st.Locks) + 1, Time: time.Now().UTC().Format(time.RFC3339), Hash: st.Hash,
-		Reason: reason, Author: who.Name, DataSeen: st.Plan.Study.DataStatus, Data: data,
+		Reason: reason, Author: who.Name, DataSeen: st.Plan.Study.DataStatus, Data: data, Recipes: recipes,
 	}
 	l.Tag = tagPrefix + strconv.Itoa(l.Version)
 	if _, err := repo.Tag(l.Tag); err == nil {
@@ -610,7 +634,8 @@ func (a *App) LockPlan(root, reason string, push bool) (PlanState, error) {
 		Author   string     `json:"author"`
 		DataSeen string     `json:"dataSeen"`
 		Data     []DataFile `json:"data"`
-	}{l.Version, l.Time, l.Hash, l.Reason, l.Author, l.DataSeen, l.Data}, "", "  ")
+		Recipes  []DataFile `json:"recipes,omitempty"`
+	}{l.Version, l.Time, l.Hash, l.Reason, l.Author, l.DataSeen, l.Data, l.Recipes}, "", "  ")
 	lockPath := fmt.Sprintf("%s/v%d.json", locksDir, l.Version)
 	mdPath := fmt.Sprintf("analysis/prereg-v%d.md", l.Version)
 	var prev *Plan
@@ -631,7 +656,11 @@ func (a *App) LockPlan(root, reason string, push bool) (PlanState, error) {
 	if err != nil {
 		return st, err
 	}
-	for _, path := range []string{planFile, lockPath, mdPath} {
+	paths := []string{planFile, lockPath, mdPath}
+	for _, r := range recipes {
+		paths = append(paths, r.Path)
+	}
+	for _, path := range paths {
 		if _, err := wt.Add(path); err != nil {
 			return st, fmt.Errorf("adding %s: %w", path, err)
 		}
@@ -846,7 +875,8 @@ func planFields(p Plan) [][2]string {
 		f = append(f, [][2]string{
 			{k + "statement", h.Statement}, {k + "outcome", h.Outcome}, {k + "predictors", strings.Join(h.Predictors, ", ")},
 			{k + "test", testName(h.Test)}, {k + "sided", h.Sided}, {k + "alpha", num(h.Alpha)}, {k + "smallest effect of interest", num(h.SESOI)},
-			{k + "framework", h.Framework},
+			{k + "framework", h.Framework}, {k + "dataset", h.Dataset}, {k + "covariates", strings.Join(h.Covariates, ", ")},
+			{k + "subject", h.Subject}, {k + "options", optionsText(h.Test, h.Options)},
 		}...)
 		if h.Framework != "frequentist" {
 			f = append(f, [2]string{k + "prior scale", num(h.PriorScale)}, [2]string{k + "Bayes factor threshold", num(h.BFThreshold)})
@@ -921,6 +951,9 @@ func planMarkdown(p Plan, l Lock, prev *Plan) string {
 	w("# %s\n\n", p.Study.Title)
 	w("Analysis plan, version %d. Locked %s by %s.\n\n", l.Version, l.Time, l.Author)
 	w("- `analysis/plan.toml` SHA-256: `%s`\n- Git tag: `%s`\n- Data at lock: %s\n", l.Hash, l.Tag, dataSummary(l.Data))
+	for _, r := range l.Recipes {
+		w("- Dataset recipe `%s` SHA-256: `%s`\n", r.Path, r.Hash)
+	}
 	if l.Reason != "" {
 		w("- Amendment: %s\n", l.Reason)
 	}
@@ -945,7 +978,19 @@ func planMarkdown(p Plan, l Lock, prev *Plan) string {
 		if len(h.Predictors) > 0 {
 			w("- Predictors: %s\n", strings.Join(h.Predictors, ", "))
 		}
+		if len(h.Covariates) > 0 {
+			w("- Covariates: %s\n", strings.Join(h.Covariates, ", "))
+		}
+		if h.Subject != "" {
+			w("- Subject id: %s\n", h.Subject)
+		}
+		if h.Dataset != "" {
+			w("- Dataset: %s (%s/%s.toml)\n", h.Dataset, datasetDir, h.Dataset)
+		}
 		w("- Test: %s, %s\n", testName(h.Test), sidedText(h.Sided))
+		if o := optionsText(h.Test, h.Options); o != "" {
+			w("- Options: %s\n", o)
+		}
 		t, _ := testInfo(h.Test)
 		w("- Smallest effect size of interest: %s = %s\n", effectNames[t.Effect], strconv.FormatFloat(h.SESOI, 'g', -1, 64))
 		if h.Framework != "bayesian" {
