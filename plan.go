@@ -100,37 +100,128 @@ type TestInfo struct {
 	Power  string `json:"power"`
 	Bayes  bool   `json:"bayes"`
 	Groups int    `json:"groups"` // 2 for two-group tests, 0 if not fixed
+	// What the Tests tab asks for. Filled from testRoles and testOptions.
+	Roles   []TestRole   `json:"roles"`
+	Options []TestOption `json:"options"`
+}
+
+// TestRole is a variable a test needs. Key is the spec field it fills: outcome, predictors,
+// covariates or subject. Level is the measurement level to suggest (scale, nominal or "").
+type TestRole struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Many  bool   `json:"many"`
+	Level string `json:"level"`
+}
+
+// TestOption is a setting beyond the variables, sent in the spec's options.
+type TestOption struct {
+	Key     string   `json:"key"`
+	Label   string   `json:"label"`
+	Kind    string   `json:"kind"` // number | text | choice | levels (comma-separated values) | proportions (a = 0.5; b = 0.5)
+	Default string   `json:"default"`
+	Choices []string `json:"choices"`
+	Hint    string   `json:"hint"`
+}
+
+func role(key, label, level string) TestRole { return TestRole{Key: key, Label: label, Level: level} }
+func roles(key, label, level string) TestRole {
+	return TestRole{Key: key, Label: label, Level: level, Many: true}
+}
+
+var (
+	optLevels  = TestOption{Key: "levels", Label: "Groups to compare", Kind: "levels", Hint: "Two values of the group variable, comma-separated. Empty if it has exactly two."}
+	optBound   = TestOption{Key: "bound", Label: "Equivalence bound", Kind: "number", Hint: "The smallest effect of interest, as ± this value."}
+	optBoundTp = TestOption{Key: "bound_type", Label: "Bound in", Kind: "choice", Default: "d", Choices: []string{"d", "raw"}, Hint: "d: standardised. raw: the outcome's units."}
+	optSuccess = TestOption{Key: "success", Label: "Value that counts as a success", Kind: "text", Hint: "Empty takes the last of two values."}
+)
+
+var testRoles = map[string][]TestRole{
+	"ttest_one":       {role("outcome", "Variable", "scale")},
+	"ttest_paired":    {role("outcome", "First measure", "scale"), role("predictors", "Second measure", "scale")},
+	"ttest_ind":       {role("outcome", "Outcome", "scale"), role("predictors", "Group", "nominal")},
+	"anova_oneway":    {role("outcome", "Outcome", "scale"), role("predictors", "Group", "nominal")},
+	"anova_factorial": {role("outcome", "Outcome", "scale"), roles("predictors", "Factors", "nominal")},
+	"rm_anova":        {role("outcome", "Outcome", "scale"), role("predictors", "Condition (within subjects)", "nominal"), role("subject", "Subject id", "")},
+	"ancova":          {role("outcome", "Outcome", "scale"), role("predictors", "Group", "nominal"), roles("covariates", "Covariates", "scale")},
+	"mwu":             {role("outcome", "Outcome", ""), role("predictors", "Group", "nominal")},
+	"wilcoxon":        {role("outcome", "First measure", ""), role("predictors", "Second measure", "")},
+	"kruskal":         {role("outcome", "Outcome", ""), role("predictors", "Group", "nominal")},
+	"friedman":        {role("outcome", "Outcome", ""), role("predictors", "Condition (within subjects)", "nominal"), role("subject", "Subject id", "")},
+	"chi2_indep":      {role("outcome", "Row variable", "nominal"), role("predictors", "Column variable", "nominal")},
+	"chi2_gof":        {role("outcome", "Variable", "nominal")},
+	"fisher":          {role("outcome", "Row variable (two values)", "nominal"), role("predictors", "Column variable (two values)", "nominal")},
+	"mcnemar":         {role("outcome", "Before (two values)", "nominal"), role("predictors", "After (two values)", "nominal")},
+	"binom":           {role("outcome", "Variable", "nominal")},
+	"pearson":         {role("outcome", "Variable 1", "scale"), role("predictors", "Variable 2", "scale")},
+	"spearman":        {role("outcome", "Variable 1", ""), role("predictors", "Variable 2", "")},
+	"kendall":         {role("outcome", "Variable 1", ""), role("predictors", "Variable 2", "")},
+	"partial_corr":    {role("outcome", "Variable 1", "scale"), role("predictors", "Variable 2", "scale"), roles("covariates", "Control for", "scale")},
+	"linreg":          {role("outcome", "Outcome", "scale"), roles("predictors", "Predictors", "")},
+	"logreg":          {role("outcome", "Outcome (two values)", "nominal"), roles("predictors", "Predictors", "")},
+	"tost_ind":        {role("outcome", "Outcome", "scale"), role("predictors", "Group", "nominal")},
+	"tost_paired":     {role("outcome", "First measure", "scale"), role("predictors", "Second measure", "scale")},
+	"cv_ttest":        {role("outcome", "Score", "scale"), role("predictors", "Model", "nominal"), role("subject", "Fold or seed", "")},
+	"bootstrap":       {role("outcome", "Outcome", "scale"), role("predictors", "Group", "nominal")},
+	"cronbach":        {roles("predictors", "Items", "")},
+	"kappa":           {role("outcome", "Rater 1", "nominal"), role("predictors", "Rater 2", "nominal")},
+}
+
+var testOptions = map[string][]TestOption{
+	"ttest_one":       {{Key: "mu", Label: "Test value", Kind: "number", Default: "0", Hint: "The mean under the null hypothesis."}},
+	"ttest_ind":       {optLevels},
+	"anova_oneway":    {{Key: "posthoc", Label: "Post hoc tests", Kind: "choice", Default: "games-howell", Choices: []string{"games-howell", "tukey", "none"}, Hint: "Games-Howell doesn't assume equal variances."}},
+	"anova_factorial": {{Key: "ss_type", Label: "Sums of squares", Kind: "choice", Default: "3", Choices: []string{"3", "2"}, Hint: "Type 3, as SPSS. They agree when the design is balanced."}},
+	"mwu":             {optLevels},
+	"chi2_gof":        {{Key: "expected", Label: "Expected proportions", Kind: "proportions", Hint: "Such as a = 0.5; b = 0.3; c = 0.2. Empty means equal."}},
+	"binom":           {optSuccess, {Key: "p0", Label: "Proportion under the null", Kind: "number", Default: "0.5"}},
+	"logreg":          {optSuccess},
+	"tost_ind":        {optBound, optBoundTp, optLevels},
+	"tost_paired":     {optBound, optBoundTp},
+	"cv_ttest":        {{Key: "test_ratio", Label: "Test / training size", Kind: "number", Hint: "0.25 for 5-fold cross-validation (one part tested, four trained)."}, optLevels},
+	"bootstrap":       {{Key: "n_boot", Label: "Resamples", Kind: "number", Default: "10000"}, {Key: "seed", Label: "Seed", Kind: "number", Default: "1"}, optLevels},
+}
+
+func init() {
+	for i := range testCatalog {
+		t := &testCatalog[i]
+		t.Roles = testRoles[t.ID]
+		t.Options = testOptions[t.ID]
+		if t.Options == nil {
+			t.Options = []TestOption{}
+		}
+	}
 }
 
 var testCatalog = []TestInfo{
-	{"ttest_one", "One-sample t-test", "Compare means", "d", "ttest_one", true, 0},
-	{"ttest_paired", "Paired t-test", "Compare means", "d", "ttest_paired", true, 0},
-	{"ttest_ind", "Independent t-test (Welch)", "Compare means", "d", "ttest_ind", true, 2},
-	{"anova_oneway", "One-way ANOVA (Welch)", "Compare means", "eta2", "anova", false, 0},
-	{"anova_factorial", "Factorial ANOVA", "Compare means", "eta2", "", false, 0},
-	{"rm_anova", "Repeated-measures ANOVA", "Compare means", "eta2", "rm_anova", false, 0},
-	{"ancova", "ANCOVA", "Compare means", "eta2", "", false, 0},
-	{"mwu", "Mann-Whitney U", "Non-parametric", "d", "mwu", false, 2},
-	{"wilcoxon", "Wilcoxon signed-rank", "Non-parametric", "d", "wilcoxon", false, 0},
-	{"kruskal", "Kruskal-Wallis", "Non-parametric", "eta2", "kruskal", false, 0},
-	{"friedman", "Friedman", "Non-parametric", "w_kendall", "", false, 0},
-	{"chi2_indep", "Chi-square test of independence", "Categorical", "w", "chi2", true, 0},
-	{"chi2_gof", "Chi-square goodness of fit", "Categorical", "w", "chi2", false, 0},
-	{"fisher", "Fisher's exact test", "Categorical", "or", "", false, 2},
-	{"mcnemar", "McNemar test", "Categorical", "or", "", false, 2},
-	{"binom", "Binomial test", "Categorical", "h", "", true, 0},
-	{"pearson", "Pearson correlation", "Correlation", "r", "corr", true, 0},
-	{"spearman", "Spearman correlation", "Correlation", "r", "corr", false, 0},
-	{"kendall", "Kendall correlation", "Correlation", "r", "", false, 0},
-	{"partial_corr", "Partial correlation", "Correlation", "r", "", false, 0},
-	{"linreg", "Linear regression", "Regression", "f2", "linreg", true, 0},
-	{"logreg", "Logistic regression", "Regression", "or", "", false, 0},
-	{"tost_ind", "Equivalence test (TOST), two groups", "Equivalence", "d", "", false, 2},
-	{"tost_paired", "Equivalence test (TOST), paired", "Equivalence", "d", "", false, 0},
-	{"cv_ttest", "Corrected resampled t-test (cross-validation)", "Comparing models", "d", "", false, 2},
-	{"bootstrap", "Bootstrap CI of a difference", "Comparing models", "d", "", false, 2},
-	{"cronbach", "Cronbach's alpha", "Reliability", "alpha", "", false, 0},
-	{"kappa", "Cohen's kappa", "Reliability", "kappa", "", false, 0},
+	{"ttest_one", "One-sample t-test", "Compare means", "d", "ttest_one", true, 0, nil, nil},
+	{"ttest_paired", "Paired t-test", "Compare means", "d", "ttest_paired", true, 0, nil, nil},
+	{"ttest_ind", "Independent t-test (Welch)", "Compare means", "d", "ttest_ind", true, 2, nil, nil},
+	{"anova_oneway", "One-way ANOVA (Welch)", "Compare means", "eta2", "anova", false, 0, nil, nil},
+	{"anova_factorial", "Factorial ANOVA", "Compare means", "eta2", "", false, 0, nil, nil},
+	{"rm_anova", "Repeated-measures ANOVA", "Compare means", "eta2", "rm_anova", false, 0, nil, nil},
+	{"ancova", "ANCOVA", "Compare means", "eta2", "", false, 0, nil, nil},
+	{"mwu", "Mann-Whitney U", "Non-parametric", "d", "mwu", false, 2, nil, nil},
+	{"wilcoxon", "Wilcoxon signed-rank", "Non-parametric", "d", "wilcoxon", false, 0, nil, nil},
+	{"kruskal", "Kruskal-Wallis", "Non-parametric", "eta2", "kruskal", false, 0, nil, nil},
+	{"friedman", "Friedman", "Non-parametric", "w_kendall", "", false, 0, nil, nil},
+	{"chi2_indep", "Chi-square test of independence", "Categorical", "w", "chi2", true, 0, nil, nil},
+	{"chi2_gof", "Chi-square goodness of fit", "Categorical", "w", "chi2", false, 0, nil, nil},
+	{"fisher", "Fisher's exact test", "Categorical", "or", "", false, 2, nil, nil},
+	{"mcnemar", "McNemar test", "Categorical", "or", "", false, 2, nil, nil},
+	{"binom", "Binomial test", "Categorical", "h", "", true, 0, nil, nil},
+	{"pearson", "Pearson correlation", "Correlation", "r", "corr", true, 0, nil, nil},
+	{"spearman", "Spearman correlation", "Correlation", "r", "corr", false, 0, nil, nil},
+	{"kendall", "Kendall correlation", "Correlation", "r", "", false, 0, nil, nil},
+	{"partial_corr", "Partial correlation", "Correlation", "r", "", false, 0, nil, nil},
+	{"linreg", "Linear regression", "Regression", "f2", "linreg", true, 0, nil, nil},
+	{"logreg", "Logistic regression", "Regression", "or", "", false, 0, nil, nil},
+	{"tost_ind", "Equivalence test (TOST), two groups", "Equivalence", "d", "", false, 2, nil, nil},
+	{"tost_paired", "Equivalence test (TOST), paired", "Equivalence", "d", "", false, 0, nil, nil},
+	{"cv_ttest", "Corrected resampled t-test (cross-validation)", "Comparing models", "d", "", false, 2, nil, nil},
+	{"bootstrap", "Bootstrap CI of a difference", "Comparing models", "d", "", false, 2, nil, nil},
+	{"cronbach", "Cronbach's alpha", "Reliability", "alpha", "", false, 0, nil, nil},
+	{"kappa", "Cohen's kappa", "Reliability", "kappa", "", false, 0, nil, nil},
 }
 
 func testInfo(id string) (TestInfo, bool) {

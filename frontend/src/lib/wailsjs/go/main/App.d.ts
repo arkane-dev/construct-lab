@@ -4,6 +4,8 @@ import {main} from '../models';
 import {llm} from '../models';
 import {tracking} from '../models';
 
+export function Analyses(arg1:string):Promise<Array<main.AnalysisRecord>>;
+
 export function AppInfo():Promise<main.AppInfo>;
 
 export function Call(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -102,6 +104,8 @@ export function PushPlanLock(arg1:string,arg2:string):Promise<main.PlanState>;
 
 export function PushProject(arg1:string):Promise<main.GitInfo>;
 
+export function ReadAnalysis(arg1:string,arg2:string):Promise<main.AnalysisRun>;
+
 export function ReadDataset(arg1:string,arg2:string):Promise<main.Dataset>;
 
 export function ReadText(arg1:string,arg2:string):Promise<main.FileText>;
@@ -113,6 +117,8 @@ export function RenamePath(arg1:string,arg2:string,arg3:string):Promise<main.Fil
 export function RerunLaunch(arg1:string,arg2:string):Promise<main.Launch>;
 
 export function RestartForUpdate():Promise<void>;
+
+export function RunAnalysis(arg1:string,arg2:string,arg3:main.AnalysisSpec):Promise<main.AnalysisRun>;
 
 export function RunArtifacts(arg1:string,arg2:string,arg3:string):Promise<Array<main.ArtifactEntry>>;
 

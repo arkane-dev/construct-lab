@@ -3,7 +3,7 @@ import type { main } from './wailsjs/go/models';
 
 type State = main.PlanState;
 
-const catalog: main.TestInfo[] = [
+const catalog = ([
 	{ id: 'ttest_ind', name: 'Independent t-test (Welch)', family: 'Compare means', effect: 'd', power: 'ttest_ind', bayes: true, groups: 2 },
 	{ id: 'ttest_paired', name: 'Paired t-test', family: 'Compare means', effect: 'd', power: 'ttest_paired', bayes: true, groups: 0 },
 	{ id: 'anova_oneway', name: 'One-way ANOVA (Welch)', family: 'Compare means', effect: 'eta2', power: 'anova', bayes: false, groups: 0 },
@@ -12,7 +12,7 @@ const catalog: main.TestInfo[] = [
 	{ id: 'pearson', name: 'Pearson correlation', family: 'Correlation', effect: 'r', power: 'corr', bayes: true, groups: 0 },
 	{ id: 'linreg', name: 'Linear regression', family: 'Regression', effect: 'f2', power: 'linreg', bayes: true, groups: 0 },
 	{ id: 'tost_ind', name: 'Equivalence test (TOST), two groups', family: 'Equivalence', effect: 'd', power: '', bayes: false, groups: 2 }
-];
+].map((t) => ({ ...t, roles: [{ key: 'outcome', label: 'Outcome', many: false, level: 'scale' }], options: [] }))) as main.TestInfo[];
 
 let state: State = {
 	plan: {

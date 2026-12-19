@@ -138,3 +138,14 @@ func TestRunsAsADataset(t *testing.T) {
 		t.Errorf("rows: %v", tab.Rows)
 	}
 }
+
+func TestEveryTestHasRoles(t *testing.T) {
+	for _, ti := range testCatalog {
+		if len(ti.Roles) == 0 {
+			t.Errorf("%s has no roles", ti.ID)
+		}
+	}
+	if len(testRoles) != len(testCatalog) {
+		t.Errorf("roles for %d tests, catalog has %d", len(testRoles), len(testCatalog))
+	}
+}

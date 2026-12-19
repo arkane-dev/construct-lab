@@ -113,6 +113,115 @@ export namespace main {
 	        this.correction = source["correction"];
 	    }
 	}
+	export class AnalysisRecord {
+	    runId: string;
+	    name: string;
+	    test: string;
+	    testName: string;
+	    dataset: string;
+	    outcome: string;
+	    predictors: string[];
+	    time: string;
+	    p?: number;
+	    effect: string;
+	    effectValue?: number;
+	    bf10?: number;
+	    text: string;
+	    plan: string;
+	    planChanged: boolean;
+	    commit: string;
+	    script: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnalysisRecord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.runId = source["runId"];
+	        this.name = source["name"];
+	        this.test = source["test"];
+	        this.testName = source["testName"];
+	        this.dataset = source["dataset"];
+	        this.outcome = source["outcome"];
+	        this.predictors = source["predictors"];
+	        this.time = source["time"];
+	        this.p = source["p"];
+	        this.effect = source["effect"];
+	        this.effectValue = source["effectValue"];
+	        this.bf10 = source["bf10"];
+	        this.text = source["text"];
+	        this.plan = source["plan"];
+	        this.planChanged = source["planChanged"];
+	        this.commit = source["commit"];
+	        this.script = source["script"];
+	    }
+	}
+	export class AnalysisSpec {
+	    test: string;
+	    outcome: string;
+	    predictors: string[];
+	    covariates: string[];
+	    subject: string;
+	    sided: string;
+	    alpha: number;
+	    framework: string;
+	    prior_scale: number;
+	    options: Record<string, any>;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnalysisSpec(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.test = source["test"];
+	        this.outcome = source["outcome"];
+	        this.predictors = source["predictors"];
+	        this.covariates = source["covariates"];
+	        this.subject = source["subject"];
+	        this.sided = source["sided"];
+	        this.alpha = source["alpha"];
+	        this.framework = source["framework"];
+	        this.prior_scale = source["prior_scale"];
+	        this.options = source["options"];
+	    }
+	}
+	export class AnalysisRun {
+	    record: AnalysisRecord;
+	    spec: AnalysisSpec;
+	    result: Record<string, any>;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnalysisRun(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.record = this.convertValues(source["record"], AnalysisRecord);
+	        this.spec = this.convertValues(source["spec"], AnalysisSpec);
+	        this.result = source["result"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class AppInfo {
 	    name: string;
 	    version: string;
@@ -1149,6 +1258,46 @@ export namespace main {
 	        this.claude = source["claude"];
 	    }
 	}
+	export class TestOption {
+	    key: string;
+	    label: string;
+	    kind: string;
+	    default: string;
+	    choices: string[];
+	    hint: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TestOption(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.label = source["label"];
+	        this.kind = source["kind"];
+	        this.default = source["default"];
+	        this.choices = source["choices"];
+	        this.hint = source["hint"];
+	    }
+	}
+	export class TestRole {
+	    key: string;
+	    label: string;
+	    many: boolean;
+	    level: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TestRole(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.label = source["label"];
+	        this.many = source["many"];
+	        this.level = source["level"];
+	    }
+	}
 	export class TestInfo {
 	    id: string;
 	    name: string;
@@ -1157,6 +1306,8 @@ export namespace main {
 	    power: string;
 	    bayes: boolean;
 	    groups: number;
+	    roles: TestRole[];
+	    options: TestOption[];
 	
 	    static createFrom(source: any = {}) {
 	        return new TestInfo(source);
@@ -1171,8 +1322,30 @@ export namespace main {
 	        this.power = source["power"];
 	        this.bayes = source["bayes"];
 	        this.groups = source["groups"];
+	        this.roles = this.convertValues(source["roles"], TestRole);
+	        this.options = this.convertValues(source["options"], TestOption);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
+	
+	
 	export class TokenInfo {
 	    host: string;
 	    saved: boolean;
