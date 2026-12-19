@@ -130,7 +130,7 @@ func roles(key, label, level string) TestRole {
 }
 
 var (
-	optLevels  = TestOption{Key: "levels", Label: "Groups to compare", Kind: "levels", Hint: "Two values of the group variable, comma-separated. Empty if it has exactly two."}
+	optLevels  = TestOption{Key: "levels", Label: "Groups to compare", Kind: "levels", Hint: "Two values of the group variable, comma-separated. Empty if it has exactly two and the test is two-sided. One-sided: the group expected higher (greater) or lower (less) goes first."}
 	optBound   = TestOption{Key: "bound", Label: "Equivalence bound", Kind: "number", Hint: "The smallest effect of interest, as ± this value."}
 	optBoundTp = TestOption{Key: "bound_type", Label: "Bound in", Kind: "choice", Default: "d", Choices: []string{"d", "raw"}, Hint: "d: standardised. raw: the outcome's units."}
 	optSuccess = TestOption{Key: "success", Label: "Value that counts as a success", Kind: "text", Hint: "Empty takes the last of two values."}

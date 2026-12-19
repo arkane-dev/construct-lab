@@ -37,3 +37,21 @@ def test_run_refuses(tmp_path):
     assert r.status_code == 200  # group is numeric, so it runs; a string outcome would be refused
     r = c.post('/stats/run', json={**base, 'spec': {'test': 'ttest_ind', 'outcome': 'extra', 'predictors': ['ID']}})
     assert r.status_code == 400 and 'Pick the two groups' in r.json()['detail']
+
+
+def test_one_sided_needs_group_order():
+    """One-sided tests on two groups need the order stated. Alphabetical order would silently pick a direction."""
+    import pandas as pd
+    import pytest
+    from rc_sidecar.stats import tests
+    df = pd.DataFrame({'y': [1.0, 2, 3, 4, 5, 6, 7, 8], 'g': ['b'] * 4 + ['a'] * 4})
+    with pytest.raises(tests.SpecError, match='in order'):
+        tests.run(df, {'test': 'ttest_ind', 'outcome': 'y', 'predictors': ['g'], 'sided': 'greater'})
+    r = tests.run(df, {'test': 'ttest_ind', 'outcome': 'y', 'predictors': ['g'], 'sided': 'greater', 'framework': 'both',
+                       'options': {'levels': ['a', 'b']}})
+    assert r['key']['p'] < 0.01 and r['bayes']['bf10'] > 3
+    # Data far on the wrong side of a one-sided prior: the posterior still comes out.
+    r = tests.run(df, {'test': 'ttest_ind', 'outcome': 'y', 'predictors': ['g'], 'sided': 'less', 'framework': 'both',
+                       'options': {'levels': ['a', 'b']}})
+    post = r['bayes']['posterior']
+    assert post['median'] == post['median'] and post['ci'][0] <= post['median'] <= post['ci'][1]

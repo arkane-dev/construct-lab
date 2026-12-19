@@ -18,11 +18,19 @@ def _root(f, lo, hi):
     return float('nan')
 
 
+def _nct_cdf(t, df, ncp):
+    """scipy's noncentral t CDF, with its far tails (where it can return NaN) set to their limits."""
+    v = stats.nct.cdf(t, df, ncp)
+    if not math.isfinite(v):
+        return 1.0 if ncp < t else 0.0
+    return v
+
+
 def ncp_t(t: float, df: float, conf: float = 0.95) -> tuple[float, float]:
     """Interval for the noncentrality parameter of a t statistic."""
     a = (1 - conf) / 2
-    lo = _root(lambda n: stats.nct.cdf(t, df, n) - (1 - a), t, t - 10)
-    hi = _root(lambda n: stats.nct.cdf(t, df, n) - a, t, t + 10)
+    lo = _root(lambda n: _nct_cdf(t, df, n) - (1 - a), t, t - 10)
+    hi = _root(lambda n: _nct_cdf(t, df, n) - a, t, t + 10)
     return lo, hi
 
 

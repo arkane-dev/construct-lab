@@ -5,17 +5,17 @@
 	import { workspace } from '#lib';
 	import PlanView from '#lib/PlanView.svelte';
 	import DataTab from '#lib/DataTab.svelte';
+	import TestsTab from '#lib/TestsTab.svelte';
 
 	const project = $derived(workspace.project);
 	let tab = $state('plan');
 	const later: Record<string, { phase: string; items: string[] }> = {
-		tests: { phase: 'Phase 6c', items: ['A chooser that picks the test from your question and design.', 't-tests, ANOVA, non-parametric, categorical, correlation, regression, equivalence and reliability tests, frequentist and Bayesian.', 'Effect sizes with confidence intervals on every result, in APA-style tables.', 'Every analysis saved as a Python script and recorded as a run.'] },
 		report: { phase: 'Phase 6d', items: ['Every analysis run, listed, including ones you dropped.', 'Results that match a locked hypothesis are confirmatory. The rest are exploratory.', 'A Results draft for the paper, null results included, with a table of changes from the plan.'] }
 	};
 </script>
 
 <div class="content">
-	<SectionHeader index="01" zh="分析" title="Analysis" meta={project ? (tab === 'data' ? 'analysis/datasets/' : 'analysis/plan.toml') : 'no project open'} />
+	<SectionHeader index="01" zh="分析" title="Analysis" meta={project ? (tab === 'data' ? 'analysis/datasets/' : tab === 'tests' ? 'analysis/scripts/' : 'analysis/plan.toml') : 'no project open'} />
 	{#if !project}
 		<p>Open a project on the Project page first.</p>
 	{:else}
@@ -29,6 +29,8 @@
 					{#key project.path}<PlanView root={project.path} />{/key}
 				{:else if v === 'data'}
 					{#key project.path}<DataTab root={project.path} />{/key}
+				{:else if v === 'tests'}
+					{#key project.path}<TestsTab root={project.path} />{/key}
 				{:else}
 					<Panel title="Planned" index="02">
 						<p><Tag tone="info">{later[v].phase}</Tag></p>

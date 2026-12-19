@@ -25,7 +25,10 @@ def _side(alternative: str):
 
 def _summ(grid, dens) -> dict:
     """Posterior median and 95% central credible interval from a density on a grid."""
+    dens = np.nan_to_num(np.asarray(dens, dtype=float), nan=0.0, posinf=0.0)
     cdf = integrate.cumulative_trapezoid(dens, grid, initial=0)
+    if not cdf[-1] > 0:
+        return {'median': float('nan'), 'ci': [float('nan'), float('nan')]}
     cdf /= cdf[-1]
     q = lambda x: float(np.interp(x, cdf, grid))
     return {'median': q(0.5), 'ci': [q(0.025), q(0.975)]}
@@ -52,9 +55,12 @@ def ttest_posterior(t: float, n_eff: float, df: float, r: float = 0.707, alterna
     lo, hi = _side(alternative)
     s = math.sqrt(n_eff)
     centre, width = t / s, 12 / s + 0.5
-    grid = np.linspace(max(lo, centre - width), min(hi, centre + width), 4001)
-    dens = stats.nct.pdf(t, df, grid * s) * stats.cauchy.pdf(grid, 0, r)
-    return _summ(grid, dens)
+    a, b = max(lo, centre - width), min(hi, centre + width)
+    if a >= b:  # one-sided, with the data far on the other side: the posterior sits at the bound
+        a, b = (lo, lo + 12 / s + 0.5) if np.isfinite(lo) else (hi - 12 / s - 0.5, hi)
+    grid = np.linspace(a, b, 4001)
+    log_d = stats.nct.logpdf(t, df, grid * s) + stats.cauchy.logpdf(grid, 0, r)
+    return _summ(grid, np.exp(log_d - np.max(log_d)))
 
 
 def ttest(t, n_eff, df, r=0.707, alternative='two-sided') -> dict:
@@ -99,7 +105,9 @@ def corr_bf(r: float, n: int, kappa: float = 1.0, alternative: str = 'two-sided'
 def corr(r, n, kappa=1.0, alternative='two-sided') -> dict:
     lo, hi = {'two-sided': (-1, 1), 'greater': (0, 1), 'less': (-1, 0)}[alternative]
     grid = np.linspace(lo + 1e-9, hi - 1e-9, 8001)
-    post = _summ(grid, _rho_like(grid, r, n) * _rho_prior(grid, kappa))
+    with np.errstate(divide='ignore'):
+        log_d = np.log(_rho_like(grid, r, n)) + np.log(_rho_prior(grid, kappa))
+    post = _summ(grid, np.exp(log_d - np.max(log_d[np.isfinite(log_d)])))
     return {
         'bf10': corr_bf(r, n, kappa, alternative),
         'prior': f'stretched beta on ρ, width {kappa:g}',

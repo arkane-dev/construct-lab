@@ -29,6 +29,27 @@ export type DataView = main.DataView;
 export type DataSource = Omit<main.DataSource, 'convertValues'>;
 export type Variable = Omit<main.Variable, 'convertValues'>;
 export type DataStep = Omit<main.DataStep, 'convertValues'>;
+export type AnalysisRecord = main.AnalysisRecord;
+export type AnalysisSpec = Omit<main.AnalysisSpec, 'convertValues'>;
+/** A table from the statistics service, already formatted APA-style. */
+export interface StatTable { title: string; columns: string[]; rows: string[][]; note: string }
+export interface StatCheck { name: string; statistic: string; p: number | null; ok: boolean | null; note: string }
+export interface StatResult {
+	test: string;
+	name: string;
+	n: number;
+	dropped: number;
+	tables: StatTable[];
+	assumptions: StatCheck[];
+	key: { stat: string | null; value: number | null; df: number | number[] | null; p: number | null; effect: string; effect_value: number | null; ci: (number | null)[] };
+	bayes: { bf10: number; prior: string; posterior: { of: string; median: number; ci: number[] } | null; robustness: { prior: string; bf10: number }[] } | null;
+	text: string;
+	warnings: string[];
+	markdown: string;
+	latex: string;
+	rows?: { read: number; after_steps: number };
+}
+export interface AnalysisRun { record: AnalysisRecord; spec: AnalysisSpec; result: StatResult }
 export interface Dataset { name: string; source: DataSource; note: string; variables: Variable[]; steps: DataStep[] }
 
 // The browser preview's repo: two changed files and one data file, never pushed.
@@ -208,6 +229,11 @@ export const backend = {
 	deleteDataset: (root: string, name: string): Promise<void> => (inWails ? Go.DeleteDataset(root, name) : needsApp()),
 	viewDataset: (root: string, d: Dataset, offset: number, limit: number, raw: boolean): Promise<DataView> =>
 		inWails ? Go.ViewDataset(root, d as main.Dataset, offset, limit, raw) : needsApp(),
+	// Analyses (Analysis → Tests): run in the Python service, recorded as MLflow runs.
+	runAnalysis: (root: string, dataset: string, spec: AnalysisSpec): Promise<AnalysisRun> =>
+		inWails ? (Go.RunAnalysis(root, dataset, spec as main.AnalysisSpec) as unknown as Promise<AnalysisRun>) : needsApp(),
+	analyses: (root: string): Promise<AnalysisRecord[]> => (inWails ? Go.Analyses(root) : Promise.resolve([])),
+	readAnalysis: (root: string, runId: string): Promise<AnalysisRun> => (inWails ? (Go.ReadAnalysis(root, runId) as unknown as Promise<AnalysisRun>) : needsApp()),
 	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),

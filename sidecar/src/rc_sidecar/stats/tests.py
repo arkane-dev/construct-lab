@@ -204,6 +204,9 @@ def _groups_of(df, spec, need_numeric=True):
     y = sub.loc[sub[g] == b, o].astype(float).to_numpy()
     if len(x) < 2 or len(y) < 2:
         raise SpecError('each group needs at least two values')
+    if spec['sided'] != 'two-sided' and not spec['options'].get('levels'):
+        raise SpecError(f'a one-sided test needs the groups in order. Set "Groups to compare" to the two values of {g}, the one expected to be '
+                        f'{"higher" if spec["sided"] == "greater" else "lower"} first')
     return o, g, a, b, x, y, dropped
 
 

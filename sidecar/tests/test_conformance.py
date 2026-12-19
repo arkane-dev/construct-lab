@@ -53,7 +53,7 @@ def test_ttest_ind():
     for a, b in [('t', 't'), ('df', 'df'), ('p', 'p'), ('cohen_d', 'd'), ('cohen_d_ci_low', 'd_lo'), ('cohen_d_ci_high', 'd_hi')]:
         close(m[a], r[b])
     close(m['bf10'], r['bf10'], 5e-4)
-    close(run('ttest_ind', D['sleep'], outcome='extra', predictors=['group'], framework='bayesian', sided='less')['metrics']['bf10'], r['bf10_less'], 5e-4)
+    close(run('ttest_ind', D['sleep'], outcome='extra', predictors=['group'], framework='bayesian', sided='less', options={'levels': ['1', '2']})['metrics']['bf10'], r['bf10_less'], 5e-4)
     close(run('ttest_ind', D['sleep'], outcome='extra', predictors=['group'], framework='bayesian', prior_scale=1)['metrics']['bf10'], r['bf10_wide'], 5e-4)
 
 
@@ -185,3 +185,11 @@ def test_every_test_has_a_case():
                'logreg', 'tost_ind', 'tost_paired', 'cv_ttest', 'cronbach', 'kappa'}
     assert set(T.TESTS) - covered == {'bootstrap'}, 'every test but the bootstrap is checked against R or by hand'
     assert names
+
+
+def test_d_ci_far_tails():
+    """scipy's noncentral t CDF returns NaN deep in its tails. The CI must still come out."""
+    from rc_sidecar.stats import ci
+    for t, df in [(-2.8, 219), (2.8, 219), (-9.0, 2000), (40.0, 500)]:
+        lo, hi = ci.ncp_t(t, df)
+        assert lo < t < hi and math.isfinite(lo) and math.isfinite(hi), (t, df, lo, hi)

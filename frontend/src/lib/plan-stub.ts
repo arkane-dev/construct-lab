@@ -12,7 +12,7 @@ const catalog = ([
 	{ id: 'pearson', name: 'Pearson correlation', family: 'Correlation', effect: 'r', power: 'corr', bayes: true, groups: 0 },
 	{ id: 'linreg', name: 'Linear regression', family: 'Regression', effect: 'f2', power: 'linreg', bayes: true, groups: 0 },
 	{ id: 'tost_ind', name: 'Equivalence test (TOST), two groups', family: 'Equivalence', effect: 'd', power: '', bayes: false, groups: 2 }
-].map((t) => ({ ...t, roles: [{ key: 'outcome', label: 'Outcome', many: false, level: 'scale' }], options: [] }))) as main.TestInfo[];
+].map((t) => ({ ...t, roles: [{ key: 'outcome', label: 'Outcome', many: false, level: 'scale' }], options: [] }))) as unknown as main.TestInfo[];
 
 let state: State = {
 	plan: {
