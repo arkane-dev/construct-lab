@@ -1,5 +1,454 @@
+<!-- Paper: the LaTeX in paper/, an editor, and a PDF preview built by Tectonic. A build carries
+     on past errors, so the preview shows as much as it can. Its errors and warnings jump to
+     their line. -->
 <script lang="ts">
-	import Planned from '#lib/Planned.svelte';
+	import { onMount, tick } from 'svelte';
+	import { SectionHeader, Panel, Button, Input, Select, Checkbox, Tag, Meter } from '@cyberpunk-apps/neondeck';
+	import { Editor } from '@cyberpunk-apps/editor';
+	import { EditorView } from '@codemirror/view';
+	import FileTree from '#lib/FileTree.svelte';
+	import PdfView from '#lib/PdfView.svelte';
+	import { backend, workspace, inWails, type FileEntry } from '#lib';
+	import type { PaperState, TexProblem, SetupProgress } from '#lib/backend.js';
+	import { code, open, save, reload, close, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
+	import { paper, usePaperProject, isPaperFile, buildOnSave } from '#lib/paper.svelte.js';
+
+	const project = $derived(workspace.project);
+	$effect(() => {
+		if (project) {
+			useProject(project.path);
+			usePaperProject(project.path);
+			load();
+		}
+	});
+
+	let st = $state<PaperState | null>(null);
+	let error = $state('');
+	let status = $state('');
+	let onSave = $state(true);
+	let selected = $state<FileEntry | null>(null);
+	let version = $state(0);
+	let editorView = $state<EditorView | null>(null);
+
+	const mainKey = () => `rc.paperMain.${project?.path}`;
+
+	async function load() {
+		if (!project) return;
+		const root = project.path;
+		try {
+			const s = await backend.paperState(root);
+			if (project?.path !== root) return;
+			st = s;
+			const names = s.mains.map((m) => m.path);
+			if (!names.includes(paper.main)) {
+				const saved = localStorage.getItem(mainKey()) ?? '';
+				paper.main = names.includes(saved) ? saved : (names[0] ?? '');
+			}
+			// Open the main file the first time, so there's something to write in.
+			if (paper.main && !paper.active) await show(paper.main);
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+
+	onMount(() => {
+		onSave = buildOnSave.get();
+		const offSetup = backend.onPaperSetup((p) => (setup = p));
+		const offBuild = backend.onPaperBuild((p) => {
+			if (p.root === paper.root) paper.note = `Fetching ${p.note} (${p.n})`;
+		});
+		// Other programs change files too, Claude Code for one. Open tabs follow the disk, as in
+		// the Code view.
+		let n = 0;
+		const look = async () => {
+			if (document.hidden) return;
+			const changed = await checkDisk().catch(() => false);
+			if (changed || ++n % 3 === 0) version++;
+		};
+		const timer = setInterval(look, 2000);
+		window.addEventListener('focus', look);
+		return () => {
+			offSetup();
+			offBuild();
+			clearInterval(timer);
+			window.removeEventListener('focus', look);
+		};
+	});
+
+	const msg = (e: unknown) => String((e as Error)?.message ?? e);
+
+	// --- Setting up Tectonic ---
+	let setup = $state<SetupProgress | null>(null);
+	let settingUp = $state(false);
+	async function setUp() {
+		settingUp = true;
+		error = '';
+		setup = null;
+		try {
+			await backend.setUpTectonic();
+			status = 'LaTeX is ready.';
+		} catch (e) {
+			error = msg(e);
+		} finally {
+			settingUp = false;
+			setup = null;
+			await load();
+		}
+	}
+	const mb = (n: number) => (n / 1048576).toFixed(1);
+
+	// --- A new paper, or a journal's template ---
+	let form = $state({ template: 'article', title: '', author: '' });
+	$effect(() => {
+		if (project && !form.title) form.title = project.meta.name;
+	});
+	const template = $derived(st?.templates.find((t) => t.id === form.template));
+	async function makePaper() {
+		if (!project) return;
+		error = '';
+		try {
+			st = await backend.newPaper(project.path, form.template, form.title, form.author);
+			paper.main = 'paper/main.tex';
+			await show(paper.main);
+			version++;
+			status = 'Made paper/main.tex and paper/refs.bib.';
+			if (st.tectonic.ready) build();
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+	async function importFrom(kind: 'zip' | 'folder') {
+		if (!project) return;
+		error = '';
+		try {
+			const src = kind === 'zip' ? (await backend.pickFiles('Import a journal template', 'Zip files', '*.zip'))[0] : await backend.pickFolder('Import a journal template');
+			if (!src) return;
+			const imp = await backend.importPaperTemplate(project.path, src);
+			st = imp.state;
+			version++;
+			status = imp.files.length ? `Imported ${imp.files.length} ${imp.files.length === 1 ? 'file' : 'files'} into paper/.` : 'Those files are already in paper/.';
+			if (!imp.state.mains.length) error = "The template has no .tex file with \\documentclass in paper/'s top folder. Open its files to see how it's meant to start.";
+			else {
+				paper.main = imp.state.mains[0].path;
+				await show(paper.main);
+			}
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+
+	// --- Files and the editor ---
+	const files = $derived(code.files.filter((f) => isPaperFile(f.path)));
+	const active = $derived(find(paper.active));
+	async function show(path: string) {
+		await open(path);
+		paper.active = path;
+	}
+	function openEntry(e: FileEntry) {
+		show(e.path).catch((err) => (error = msg(err)));
+	}
+	function closeTab(path: string) {
+		const f = find(path);
+		if (f && isDirty(f) && confirmClose !== path) {
+			confirmClose = path;
+			return;
+		}
+		confirmClose = '';
+		const i = files.findIndex((x) => x.path === path);
+		close(path);
+		if (paper.active === path) paper.active = files.filter((x) => x.path !== path)[Math.max(0, i - 1)]?.path ?? '';
+	}
+	let confirmClose = $state('');
+
+	async function saveActive() {
+		if (!active) return;
+		const path = active.path;
+		if (!(await save(path))) return;
+		status = `Saved ${path}.`;
+		if (onSave && st?.tectonic.ready && paper.main) build();
+	}
+
+	// --- Building ---
+	let again = false;
+	async function build() {
+		if (!project || !paper.main) return;
+		if (paper.building) {
+			again = true; // one more when this one ends: the files changed during it
+			return;
+		}
+		const root = project.path;
+		paper.building = true;
+		paper.note = 'Building…';
+		error = '';
+		try {
+			// A build reads the disk, so save the paper's open files first.
+			for (const f of files) if (isDirty(f) && !(await save(f.path))) throw new Error(`${f.path} changed on disk since you opened it. Load theirs or keep yours first.`);
+			const res = await backend.buildPaper(root, paper.main);
+			if (paper.root !== root) return;
+			paper.build = res;
+			const e = res.problems.filter((p) => p.level === 'error').length;
+			status = res.ok
+				? `Built in ${res.seconds.toFixed(1)} s${res.offline ? ', offline from the cache' : ''}${e ? `, with ${e} ${e === 1 ? 'error' : 'errors'}` : ''}.`
+				: 'The build made no PDF. The problems below say why.';
+			if (res.ok && st) st.mains = st.mains.map((m) => (m.path === res.main ? { ...m, pdf: res.pdf, mod: res.mod } : m));
+		} catch (e) {
+			error = msg(e);
+		} finally {
+			paper.building = false;
+			paper.note = '';
+			if (again) {
+				again = false;
+				build();
+			}
+		}
+	}
+
+	const mainInfo = $derived(st?.mains.find((m) => m.path === paper.main));
+	const pdfUrl = $derived(mainInfo?.pdf ? backend.paperPdfUrl(mainInfo.pdf, mainInfo.mod) : '');
+	const problems = $derived(paper.build?.main === paper.main ? paper.build.problems : []);
+	const counts = $derived({
+		error: problems.filter((p) => p.level === 'error').length,
+		warning: problems.filter((p) => p.level === 'warning').length
+	});
+	let showOutput = $state(false);
+
+	function pickMain(path: string) {
+		paper.main = path;
+		localStorage.setItem(mainKey(), path);
+	}
+
+	// --- Jumping to a problem's line ---
+	let jumpTo = $state<{ path: string; line: number } | null>(null);
+	async function jump(p: TexProblem) {
+		if (!p.file) return;
+		try {
+			await show(p.file);
+			jumpTo = { path: p.file, line: p.line };
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+	$effect(() => {
+		const j = jumpTo;
+		const v = editorView;
+		if (!j || !v || active?.path !== j.path) return;
+		jumpTo = null;
+		tick().then(() => {
+			const doc = v.state.doc;
+			const ln = doc.line(Math.min(Math.max(1, j.line || 1), doc.lines));
+			v.dispatch({ selection: { anchor: ln.from, head: ln.to }, effects: EditorView.scrollIntoView(ln.from, { y: 'center' }) });
+			v.focus();
+		});
+	});
+
+	const name = (p: string) => p.split('/').pop() ?? p;
+	const where = (p: TexProblem) => (p.file ? `${p.file.replace(/^paper\//, '')}${p.line ? `:${p.line}` : ''}` : '');
+	const tone = (l: string) => (l === 'error' ? 'danger' : l === 'warning' ? 'warning' : 'info');
+
+	function keys(e: KeyboardEvent) {
+		if ((e.ctrlKey || e.metaKey) && e.key === 's' && !(e.target as HTMLElement)?.closest?.('.cm-editor')) {
+			e.preventDefault();
+			saveActive();
+		}
+	}
 </script>
 
-<Planned zh="论文" title="Paper" phase="Phase 7" items={['Write LaTeX with a live PDF preview, and jump between source and PDF.', 'A default template, or import a journal template.', 'Cite papers from the library. Figures link to the runs that made them.', 'Draft and edit with AI help.']} />
+<svelte:window onkeydown={keys} />
+
+<div class="content">
+	<SectionHeader index="01" zh="论文" title="Paper" meta={project ? (paper.main || 'no paper yet') : 'no project open'} />
+	{#if !project}
+		<p class="nd-meta">Open a project to write its paper.</p>
+	{:else if st}
+		{#if !st.tectonic.ready || !st.tectonic.warmed}
+			<Panel title="Set up LaTeX" index="01" glow>
+				<div class="setup">
+					{#if st.tectonic.ready}
+						<p>Tectonic is here. Its first build fetches the LaTeX packages most papers use and keeps them, so later builds work offline. This happens once.</p>
+					{:else if st.tectonic.canFetch}
+						<p>Papers are built with <a href="https://tectonic-typesetting.github.io" onclick={(e) => { e.preventDefault(); backend.openURL('https://tectonic-typesetting.github.io'); }}>Tectonic</a>, a self-contained LaTeX engine. The app fetches Tectonic {inWails ? '' : '(about 10 MB) '}and checks it against its published SHA-256. Its first build then fetches the packages most papers use and keeps them, so later builds work offline.</p>
+					{:else}
+						<p>There's no Tectonic release for this computer. Install <code>tectonic</code> from its website, then restart the app.</p>
+					{/if}
+					{#if settingUp}
+						{#if setup?.stage === 'download' && setup.total > 0}
+							<Meter value={(setup.done / setup.total) * 100} label="Downloading Tectonic" meta={`${mb(setup.done)} / ${mb(setup.total)} MB`} />
+						{:else}
+							<p class="nd-meta" role="status">{setup?.stage === 'warm' ? `Fetching packages: ${setup.note} (${setup.done})` : 'Starting…'}</p>
+						{/if}
+					{:else if st.tectonic.ready || st.tectonic.canFetch}
+						<div><Button onclick={setUp} disabled={!inWails}>{st.tectonic.ready ? 'Fetch the packages' : 'Set up LaTeX'}</Button></div>
+					{/if}
+				</div>
+			</Panel>
+		{/if}
+
+		{#if !st.mains.length}
+			<div class="start">
+				<Panel title="New paper" index="02">
+					<form class="form" onsubmit={(e) => { e.preventDefault(); makePaper(); }}>
+						<Select label="Template" bind:value={form.template} options={st.templates.map((t) => ({ value: t.id, label: t.name }))} hint={template?.note} />
+						<Input label="Title" bind:value={form.title} />
+						<Input label="Authors" bind:value={form.author} placeholder="A. Author and B. Author" />
+						<div><Button type="submit" disabled={!inWails}>Make the paper</Button></div>
+						<p class="nd-meta">Writes <code>paper/main.tex</code> with the usual sections, and <code>paper/refs.bib</code> for references.</p>
+					</form>
+				</Panel>
+				<Panel title="A journal's template" index="03">
+					<div class="form">
+						<p>Most journals offer a LaTeX template as a zip. Import it as it comes: its files go into <code>paper/</code>, and nothing there is overwritten.</p>
+						<div class="row">
+							<Button variant="outline" onclick={() => importFrom('zip')} disabled={!inWails}>Import a zip…</Button>
+							<Button variant="outline" onclick={() => importFrom('folder')} disabled={!inWails}>Import a folder…</Button>
+						</div>
+					</div>
+				</Panel>
+			</div>
+		{:else}
+			<div class="toolbar">
+				{#if st.mains.length > 1}
+					<div class="main-pick"><Select label="Build" value={paper.main} options={st.mains.map((m) => ({ value: m.path, label: name(m.path) }))} onchange={(e) => pickMain((e.currentTarget as HTMLSelectElement).value)} /></div>
+				{/if}
+				<Button onclick={build} disabled={!st.tectonic.ready || paper.building || !inWails}>{paper.building ? 'Building…' : 'Build'}</Button>
+				<Checkbox label="Build on save" bind:checked={onSave} onchange={() => buildOnSave.set(onSave)} />
+				<span class="nd-meta note" role="status" aria-live="polite">{paper.building ? paper.note : ''}</span>
+			</div>
+
+			<div class="layout">
+				<nav class="tree" aria-label="Paper files">
+					<div class="scroll">
+						<FileTree root={project.path} dir="paper" selected={selected?.path ?? ''} {version} onselect={(e) => (selected = e)} onopen={openEntry} />
+					</div>
+				</nav>
+
+				<section class="main" aria-label="Editor">
+					{#if files.length}
+						<ul class="tabs" aria-label="Open paper files">
+							{#each files as f (f.path)}
+								<li class="tab" class:on={f.path === paper.active}>
+									<button aria-current={f.path === paper.active ? 'true' : undefined} title={f.path} onclick={() => (paper.active = f.path)}>
+										{name(f.path)}{#if isDirty(f)}<span class="dot" aria-label="unsaved">●</span>{/if}
+									</button>
+									<button class="x" aria-label={confirmClose === f.path ? `Close ${name(f.path)} without saving` : `Close ${name(f.path)}`} onclick={() => closeTab(f.path)}>
+										{confirmClose === f.path ? 'discard?' : '×'}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if active}
+						{#if active.error}
+							<div class="banner" role="alert">
+								<span>{active.error}</span>
+								{#if active.conflict}
+									<Button size="sm" variant="outline" onclick={() => reload(active.path)}>Load theirs</Button>
+									<Button size="sm" variant="danger" onclick={() => save(active.path, true)}>Keep mine</Button>
+								{/if}
+							</div>
+						{/if}
+						<div class="editor">
+							{#if active.binary}
+								<p class="nd-meta pad">{active.path} isn't text ({active.size.toLocaleString()} bytes).</p>
+							{:else if active.tooBig}
+								<p class="nd-meta pad">{active.path} is too big to edit here.</p>
+							{:else}
+								{#key active.path}
+									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} />
+								{/key}
+							{/if}
+						</div>
+						<div class="filebar">
+							<span class="nd-meta fpath" title={active.path}>{active.path}</span>
+							{#if isDirty(active)}<Tag tone="warning">unsaved</Tag>{:else}<Tag tone="success">saved</Tag>{/if}
+							<Button size="sm" onclick={saveActive} disabled={!isDirty(active)}>Save</Button>
+						</div>
+					{:else}
+						<p class="nd-meta pad empty">Pick a file on the left. Ctrl+S saves{onSave ? ' and builds' : ''}.</p>
+					{/if}
+
+					<div class="problems">
+						<div class="phead">
+							<h2 class="nd-label">Problems</h2>
+							{#if paper.build?.main === paper.main}
+								<span class="nd-meta">{counts.error} {counts.error === 1 ? 'error' : 'errors'}, {counts.warning} {counts.warning === 1 ? 'warning' : 'warnings'}</span>
+								<Button size="sm" variant="ghost" onclick={() => (showOutput = !showOutput)} aria-expanded={showOutput}>{showOutput ? 'Hide' : 'Show'} Tectonic's output</Button>
+							{/if}
+						</div>
+						{#if showOutput && paper.build}
+							<pre class="output">{paper.build.output}</pre>
+						{/if}
+						{#if !paper.build || paper.build.main !== paper.main}
+							<p class="nd-meta">Build to see errors and warnings.</p>
+						{:else if !problems.length}
+							<p class="nd-meta">None.</p>
+						{:else}
+							<ul class="plist">
+								{#each problems as p, i (i)}
+									<li>
+										<Tag tone={tone(p.level)}>{p.level}</Tag>
+										{#if p.file}
+											<button class="link" onclick={() => jump(p)}><span class="vh">Go to </span>{where(p)}</button>
+										{/if}
+										<span class="pmsg">{p.message}</span>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+				</section>
+
+				<section class="preview" aria-label="PDF preview">
+					{#if pdfUrl}
+						<PdfView url={pdfUrl} label={`${name(paper.main)} as a PDF`} />
+					{:else}
+						<p class="nd-meta pad empty">{st.tectonic.ready ? 'Build to see the PDF.' : 'Set up LaTeX to build the PDF.'}</p>
+					{/if}
+				</section>
+			</div>
+		{/if}
+		<p class="nd-meta msg" role="status" aria-live="polite">{#if error}<span class="err">{error}</span>{:else}{status}{/if}</p>
+	{/if}
+</div>
+
+<style>
+	.content { padding: var(--nd-space-8) var(--nd-gutter) var(--nd-space-4); display: grid; gap: var(--nd-space-4); }
+	.setup, .form { display: grid; gap: var(--nd-space-3); }
+	.setup p, .form p { margin: 0; }
+	.start { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--nd-space-4); align-items: start; }
+	.row { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); }
+	.toolbar { display: flex; flex-wrap: wrap; gap: var(--nd-space-4); align-items: end; }
+	.main-pick { min-width: 12rem; }
+	.note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28rem; }
+	.layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr) minmax(0, 1fr); gap: var(--nd-space-4); height: calc(100vh - 17rem); min-height: 24rem; }
+	.tree { border: 1px solid var(--nd-line); min-height: 0; display: flex; flex-direction: column; }
+	.scroll { overflow: auto; flex: 1; padding: var(--nd-space-2) 0; }
+	.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+	.editor { flex: 1; min-height: 8rem; }
+	.preview { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+	.tabs { display: flex; overflow-x: auto; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--nd-line); }
+	.tab { display: flex; align-items: center; border-right: 1px solid var(--nd-line); border-top: 2px solid transparent; }
+	.tab.on { border-top-color: var(--nd-accent); }
+	.tab button { background: none; border: 0; color: var(--nd-text-dim); cursor: pointer; font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); min-height: 28px; padding: 0 var(--nd-space-3); white-space: nowrap; }
+	.tab.on button { color: var(--nd-text); }
+	.tab button:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: -2px; }
+	.tab .x { padding: 0 var(--nd-space-2); min-width: 24px; }
+	.dot { color: var(--nd-warning, #f6bd6a); margin-left: 0.4rem; }
+	.banner { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3); border: 1px solid var(--nd-danger); margin: var(--nd-space-2) 0; }
+	.filebar { display: flex; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-2) 0; }
+	.fpath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+	.pad { padding: var(--nd-space-5); }
+	.empty { border: 1px dashed var(--nd-line-strong, var(--nd-line)); margin: 0; }
+	.problems { border-top: 1px solid var(--nd-line); padding-top: var(--nd-space-2); max-height: 34%; overflow: auto; flex: none; }
+	.phead { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; }
+	.phead h2 { margin: 0; font-size: var(--nd-text-sm); }
+	.plist { list-style: none; margin: var(--nd-space-2) 0 0; padding: 0; display: grid; gap: var(--nd-space-2); }
+	.plist li { display: flex; gap: var(--nd-space-2); align-items: baseline; flex-wrap: wrap; font-size: var(--nd-text-sm); }
+	.pmsg { min-width: 0; overflow-wrap: anywhere; }
+	.link { background: none; border: 0; padding: 0; color: var(--nd-accent); font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); cursor: pointer; text-decoration: underline; min-height: 24px; }
+	.link:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
+	.output { max-height: 12rem; overflow: auto; font-size: var(--nd-text-xs); background: var(--nd-surface-1); padding: var(--nd-space-2); white-space: pre-wrap; margin: var(--nd-space-2) 0; }
+	.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	.msg { min-height: 1.5em; margin: 0; }
+	.err { color: var(--nd-danger); }
+	code { font-family: var(--nd-font-mono); }
+</style>

@@ -10,7 +10,8 @@ import (
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Files the webview needs that aren't part of the app: library PDFs for the reader.
+// Files the webview needs that aren't part of the app: library PDFs for the reader, run
+// artifacts, and the paper's built PDF.
 // Wails sends any request its embedded assets don't hold to this handler.
 //
 //	GET /library-files/<key>/original.pdf
@@ -28,6 +29,17 @@ func (f fileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// Shown in the page, never run there: no scripts from an artifact's HTML or SVG.
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
+			http.ServeFile(w, r, path)
+			return
+		}
+		http.NotFound(w, r)
+		return
+	}
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/paper-files/"); ok && r.Method == http.MethodGet {
+		// /paper-files/<path>: a built PDF, for the Paper view's preview.
+		if path, ok := f.app.paperFile(rest); ok {
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Content-Type", "application/pdf")
 			http.ServeFile(w, r, path)
 			return
 		}

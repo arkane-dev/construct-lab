@@ -10,6 +10,8 @@ export function AnalysisReport(arg1:string):Promise<main.Report>;
 
 export function AppInfo():Promise<main.AppInfo>;
 
+export function BuildPaper(arg1:string,arg2:string):Promise<main.BuildResult>;
+
 export function Call(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function ChatCancel(arg1:string):Promise<void>;
@@ -47,6 +49,8 @@ export function DropAnalysis(arg1:string,arg2:string,arg3:string):Promise<main.A
 export function GetSettings():Promise<main.Settings>;
 
 export function GitTokenHost(arg1:string):Promise<main.TokenInfo>;
+
+export function ImportPaperTemplate(arg1:string,arg2:string):Promise<main.PaperImport>;
 
 export function InstallUpdate():Promise<void>;
 
@@ -86,11 +90,15 @@ export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;
 
 export function NewFolder(arg1:string,arg2:string):Promise<main.FileEntry>;
 
+export function NewPaper(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.PaperState>;
+
 export function OSFTokenSaved():Promise<boolean>;
 
 export function OpenProject(arg1:string):Promise<main.Project>;
 
 export function OpenURL(arg1:string):Promise<void>;
+
+export function PaperState(arg1:string):Promise<main.PaperState>;
 
 export function PickFiles(arg1:string,arg2:string,arg3:string):Promise<Array<string>>;
 
@@ -159,6 +167,8 @@ export function SetDataCopySettings(arg1:string,arg2:main.DataCopySettings):Prom
 export function SetProjectUpstream(arg1:string,arg2:string):Promise<main.GitInfo>;
 
 export function SetUnsaved(arg1:Array<string>):Promise<void>;
+
+export function SetUpTectonic():Promise<main.TectonicStatus>;
 
 export function SettingsPath():Promise<string>;
 

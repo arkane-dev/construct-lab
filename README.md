@@ -16,6 +16,12 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 The app finds uv on PATH, or in the folders its installers use (`~/.local/bin`, `~/.cargo/bin`,
 Homebrew, WinGet). If uv is missing, the home page says so and gives the install page.
 
+Papers are built with [Tectonic](https://tectonic-typesetting.github.io) (MIT). The Paper view
+fetches release 0.17.0 from GitHub on first use, checks it against its published SHA-256, and
+keeps it in the app's data folder. Its first build fetches the LaTeX packages most papers use
+into Tectonic's cache, so later builds work offline. A `tectonic` on PATH is used when there's
+no release for the system.
+
 git is optional. Each new project is a git repo from the start, made by the app (go-git). The
 Project page commits, pushes and pulls, and sets the upstream. An upstream set with the git CLI
 shows there too.

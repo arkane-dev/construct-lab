@@ -14,6 +14,10 @@ export function AppInfo() {
   return window['go']['main']['App']['AppInfo']();
 }
 
+export function BuildPaper(arg1, arg2) {
+  return window['go']['main']['App']['BuildPaper'](arg1, arg2);
+}
+
 export function Call(arg1, arg2, arg3) {
   return window['go']['main']['App']['Call'](arg1, arg2, arg3);
 }
@@ -88,6 +92,10 @@ export function GetSettings() {
 
 export function GitTokenHost(arg1) {
   return window['go']['main']['App']['GitTokenHost'](arg1);
+}
+
+export function ImportPaperTemplate(arg1, arg2) {
+  return window['go']['main']['App']['ImportPaperTemplate'](arg1, arg2);
 }
 
 export function InstallUpdate() {
@@ -166,6 +174,10 @@ export function NewFolder(arg1, arg2) {
   return window['go']['main']['App']['NewFolder'](arg1, arg2);
 }
 
+export function NewPaper(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['NewPaper'](arg1, arg2, arg3, arg4);
+}
+
 export function OSFTokenSaved() {
   return window['go']['main']['App']['OSFTokenSaved']();
 }
@@ -176,6 +188,10 @@ export function OpenProject(arg1) {
 
 export function OpenURL(arg1) {
   return window['go']['main']['App']['OpenURL'](arg1);
+}
+
+export function PaperState(arg1) {
+  return window['go']['main']['App']['PaperState'](arg1);
 }
 
 export function PickFiles(arg1, arg2, arg3) {
@@ -312,6 +328,10 @@ export function SetProjectUpstream(arg1, arg2) {
 
 export function SetUnsaved(arg1) {
   return window['go']['main']['App']['SetUnsaved'](arg1);
+}
+
+export function SetUpTectonic() {
+  return window['go']['main']['App']['SetUpTectonic']();
 }
 
 export function SettingsPath() {

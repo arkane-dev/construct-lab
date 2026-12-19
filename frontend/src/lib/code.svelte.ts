@@ -31,10 +31,22 @@ export function useProject(root: string) {
 	code.active = '';
 }
 
+// Opens under way, so two calls for one file at once read it once and add one tab.
+const opening = new Map<string, Promise<void>>();
+
 export async function open(path: string) {
 	if (!code.files.some((f) => f.path === path)) {
-		const t = await backend.readText(code.root, path);
-		code.files.push(fromDisk(t));
+		let p = opening.get(path);
+		if (!p) {
+			p = backend
+				.readText(code.root, path)
+				.then((t) => {
+					if (!code.files.some((f) => f.path === path)) code.files.push(fromDisk(t));
+				})
+				.finally(() => opening.delete(path));
+			opening.set(path, p);
+		}
+		await p;
 	}
 	code.active = path;
 }

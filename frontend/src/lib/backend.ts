@@ -33,6 +33,14 @@ export type AnalysisRecord = main.AnalysisRecord;
 export type Report = main.Report;
 export type DataCopySettings = main.DataCopySettings;
 export type DataCheck = main.DataCheck;
+export type PaperState = main.PaperState;
+export type PaperMain = main.PaperMain;
+export type PaperImport = main.PaperImport;
+export type BuildResult = main.BuildResult;
+export type TexProblem = main.TexProblem;
+export type TectonicStatus = main.TectonicStatus;
+/** Sent as "paper:setup" while Tectonic is fetched and its cache warmed. */
+export type SetupProgress = { stage: 'download' | 'warm'; done: number; total: number; note: string };
 export type HypothesisResult = main.HypothesisResult;
 export type Deviation = main.Deviation;
 export type AnalysisSpec = Omit<main.AnalysisSpec, 'convertValues'>;
@@ -177,6 +185,16 @@ const stubProject = {
 	git: true
 } as unknown as Project;
 const needsApp = () => Promise.reject(new Error('This needs the desktop app.'));
+// The browser preview has no Tectonic, so the Paper view shows its setup step.
+const stubPaper = () =>
+	({
+		tectonic: { ready: false, path: '', source: '', version: '', canFetch: true, warmed: false },
+		mains: [],
+		templates: [
+			{ id: 'article', name: 'Article', note: "LaTeX's own article class, one column, numbered citations. Good for preprints and drafts." },
+			{ id: 'ieeetran', name: 'IEEE', note: 'IEEEtran, the conference layout. Most IEEE conferences and journals.' }
+		]
+	}) as unknown as PaperState;
 
 export const backend = {
 	appInfo: (): Promise<AppInfo> => (inWails ? Go.AppInfo() : Promise.resolve(browserInfo)),
@@ -247,6 +265,16 @@ export const backend = {
 	copyLockData: (root: string, tag: string): Promise<PlanState> => (inWails ? Go.CopyLockData(root, tag) : needsApp()),
 	checkLockData: (root: string, tag: string): Promise<DataCheck> => (inWails ? Go.CheckLockData(root, tag) : needsApp()),
 	restoreLockData: (root: string, tag: string, overwrite: boolean): Promise<DataCheck> => (inWails ? Go.RestoreLockData(root, tag, overwrite) : needsApp()),
+	paperState: (root: string): Promise<PaperState> => (inWails ? Go.PaperState(root) : Promise.resolve(stubPaper())),
+	setUpTectonic: (): Promise<TectonicStatus> => (inWails ? Go.SetUpTectonic() : needsApp()),
+	newPaper: (root: string, template: string, title: string, author: string): Promise<PaperState> =>
+		inWails ? Go.NewPaper(root, template, title, author) : needsApp(),
+	importPaperTemplate: (root: string, src: string): Promise<PaperImport> => (inWails ? Go.ImportPaperTemplate(root, src) : needsApp()),
+	buildPaper: (root: string, main: string): Promise<BuildResult> => (inWails ? Go.BuildPaper(root, main) : needsApp()),
+	onPaperSetup: (fn: (p: SetupProgress) => void): (() => void) => (inWails ? Rt.EventsOn('paper:setup', fn) : () => {}),
+	onPaperBuild: (fn: (p: { root: string; note: string; n: number }) => void): (() => void) => (inWails ? Rt.EventsOn('paper:build', fn) : () => {}),
+	/** The URL of a built PDF, for pdf.js. mod makes a new build load fresh. */
+	paperPdfUrl: (pdf: string, mod: number) => `/paper-files/${pdf.replace(/^paper\/build\//, '').split('/').map(encodeURIComponent).join('/')}?v=${mod}`,
 	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),

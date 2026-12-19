@@ -302,7 +302,7 @@ type Lock struct {
 	Pushed   string `json:"pushed,omitempty"` // RFC 3339, "" if not yet
 	PushedTo string `json:"pushedTo,omitempty"`
 	PushErr  string `json:"pushErr,omitempty"`
-	OSFURL   string `json:"osfUrl,omitempty"` // the OSF draft registration made from it
+	OSFURL   string `json:"osfUrl,omitempty"`   // the OSF draft registration made from it
 	CopiedTo string `json:"copiedTo,omitempty"` // the folder holding a copy of its data
 	Copied   string `json:"copied,omitempty"`   // RFC 3339, when the copy finished
 	CopyErr  string `json:"copyErr,omitempty"`
