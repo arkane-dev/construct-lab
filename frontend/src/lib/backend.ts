@@ -22,6 +22,14 @@ export type PlanLock = main.Lock;
 export type PlanChange = main.PlanChange;
 export type TestInfo = main.TestInfo;
 export type OSFDraft = main.OSFDraft;
+export type DataFileEntry = main.DataFileEntry;
+export type DatasetInfo = main.DatasetInfo;
+export type DataView = main.DataView;
+/** Datasets as plain data (the generated classes add a convertValues method). */
+export type DataSource = Omit<main.DataSource, 'convertValues'>;
+export type Variable = Omit<main.Variable, 'convertValues'>;
+export type DataStep = Omit<main.DataStep, 'convertValues'>;
+export interface Dataset { name: string; source: DataSource; note: string; variables: Variable[]; steps: DataStep[] }
 
 // The browser preview's repo: two changed files and one data file, never pushed.
 const stubGit = (over: Partial<GitInfo> = {}): GitInfo =>
@@ -189,6 +197,17 @@ export const backend = {
 		inWails
 			? Go.SendPlanToOSF(root, tag, accept)
 			: Promise.resolve({ id: 'abc12', url: 'https://osf.io/registries/drafts/abc12/', template: 'OSF Preregistration, version 4', filled: 14, left: ['Foreknowledge of data or evidence', 'Study type', 'Blinding of experimental treatments'] } as OSFDraft),
+	// Datasets (Analysis → Data). They need the app: the files are read by its Python service.
+	dataFiles: (root: string): Promise<DataFileEntry[]> => (inWails ? Go.DataFiles(root) : Promise.resolve([])),
+	datasets: (root: string): Promise<DatasetInfo[]> => (inWails ? Go.Datasets(root) : Promise.resolve([])),
+	dataSheets: (root: string, path: string): Promise<string[]> => (inWails ? Go.DataSheets(root, path) : Promise.resolve([])),
+	newDataset: (root: string, name: string, src: DataSource): Promise<Dataset> =>
+		inWails ? (Go.NewDataset(root, name, src as main.DataSource) as Promise<Dataset>) : needsApp(),
+	readDataset: (root: string, name: string): Promise<Dataset> => (inWails ? (Go.ReadDataset(root, name) as Promise<Dataset>) : needsApp()),
+	saveDataset: (root: string, d: Dataset): Promise<void> => (inWails ? Go.SaveDataset(root, d as main.Dataset) : needsApp()),
+	deleteDataset: (root: string, name: string): Promise<void> => (inWails ? Go.DeleteDataset(root, name) : needsApp()),
+	viewDataset: (root: string, d: Dataset, offset: number, limit: number, raw: boolean): Promise<DataView> =>
+		inWails ? Go.ViewDataset(root, d as main.Dataset, offset, limit, raw) : needsApp(),
 	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),

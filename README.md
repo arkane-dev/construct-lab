@@ -75,7 +75,8 @@ The dev server proxies the service and Ollama, and holds the token. See `vite.co
 | `dev/slurm/` | a small Slurm cluster in Docker for testing launches. `RC_SLURM_TEST=1 go test -run Cluster` runs a job on it |
 | `git.go`, `gitsync.go` | the project's git repo (go-git), commit, push and pull |
 | `plan.go`, `osf.go` | the analysis plan (`analysis/plan.toml`), its locks (`prereg-vN` tags) and exports, and OSF draft registrations. `RC_OSF_API` points the app at a stand-in OSF |
-| `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels, statistics (pingouin) |
+| `datasets.go` | datasets for analysis: recipes in `analysis/datasets/<name>.toml` (a file in `data/` or the MLflow runs, variables, cleaning steps). The Python service reads the file and runs the steps; the file is never changed |
+| `sidecar/` | the Python service: library, index, Q&A, reviews, Jupyter kernels, statistics (pingouin), data files and steps (pandas) |
 
 ## Release
 0. Once per machine: `go run ./scripts/release-sign -keygen`. It writes the update signing key to

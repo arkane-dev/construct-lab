@@ -223,6 +223,232 @@ export namespace main {
 	        this.hash = source["hash"];
 	    }
 	}
+	export class DataFileEntry {
+	    path: string;
+	    size: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataFileEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.size = source["size"];
+	    }
+	}
+	export class DataSource {
+	    kind: string;
+	    path: string;
+	    sheet: string;
+	    experiments: string[];
+	    filter: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataSource(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.path = source["path"];
+	        this.sheet = source["sheet"];
+	        this.experiments = source["experiments"];
+	        this.filter = source["filter"];
+	    }
+	}
+	export class DataStep {
+	    kind: string;
+	    target: string;
+	    expr: string;
+	    source: string;
+	    rules: string[][];
+	    otherwise: string;
+	    variables: string[];
+	    reason: string;
+	    off: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataStep(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.target = source["target"];
+	        this.expr = source["expr"];
+	        this.source = source["source"];
+	        this.rules = source["rules"];
+	        this.otherwise = source["otherwise"];
+	        this.variables = source["variables"];
+	        this.reason = source["reason"];
+	        this.off = source["off"];
+	    }
+	}
+	export class VarSummary {
+	    valid: number;
+	    missing: number;
+	    mean?: number;
+	    sd?: number;
+	    min?: number;
+	    max?: number;
+	    distinct?: number;
+	    top?: any[][];
+	
+	    static createFrom(source: any = {}) {
+	        return new VarSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.valid = source["valid"];
+	        this.missing = source["missing"];
+	        this.mean = source["mean"];
+	        this.sd = source["sd"];
+	        this.min = source["min"];
+	        this.max = source["max"];
+	        this.distinct = source["distinct"];
+	        this.top = source["top"];
+	    }
+	}
+	export class StepResult {
+	    rows_before: number;
+	    rows_after: number;
+	    error: string;
+	    skipped: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new StepResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rows_before = source["rows_before"];
+	        this.rows_after = source["rows_after"];
+	        this.error = source["error"];
+	        this.skipped = source["skipped"];
+	    }
+	}
+	export class DataView {
+	    columns: string[];
+	    rows: any[][];
+	    total: number;
+	    raw_total: number;
+	    steps: StepResult[];
+	    summaries: Record<string, VarSummary>;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.columns = source["columns"];
+	        this.rows = source["rows"];
+	        this.total = source["total"];
+	        this.raw_total = source["raw_total"];
+	        this.steps = this.convertValues(source["steps"], StepResult);
+	        this.summaries = this.convertValues(source["summaries"], VarSummary, true);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Variable {
+	    name: string;
+	    label: string;
+	    type: string;
+	    level: string;
+	    guessed: boolean;
+	    values: Record<string, string>;
+	    missing: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Variable(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.label = source["label"];
+	        this.type = source["type"];
+	        this.level = source["level"];
+	        this.guessed = source["guessed"];
+	        this.values = source["values"];
+	        this.missing = source["missing"];
+	    }
+	}
+	export class Dataset {
+	    name: string;
+	    source: DataSource;
+	    note: string;
+	    variables: Variable[];
+	    steps: DataStep[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Dataset(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.source = this.convertValues(source["source"], DataSource);
+	        this.note = source["note"];
+	        this.variables = this.convertValues(source["variables"], Variable);
+	        this.steps = this.convertValues(source["steps"], DataStep);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DatasetInfo {
+	    name: string;
+	    source: string;
+	    steps: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DatasetInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.source = source["source"];
+	        this.steps = source["steps"];
+	        this.error = source["error"];
+	    }
+	}
 	export class PackageChange {
 	    name: string;
 	    then: string;
@@ -908,6 +1134,7 @@ export namespace main {
 	    }
 	}
 	
+	
 	export class TermKinds {
 	    shell: string;
 	    claude: string;
@@ -1002,6 +1229,7 @@ export namespace main {
 	        this.pageUrl = source["pageUrl"];
 	    }
 	}
+	
 
 }
 

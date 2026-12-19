@@ -38,6 +38,22 @@ export function CreateProject(arg1, arg2) {
   return window['go']['main']['App']['CreateProject'](arg1, arg2);
 }
 
+export function DataFiles(arg1) {
+  return window['go']['main']['App']['DataFiles'](arg1);
+}
+
+export function DataSheets(arg1, arg2) {
+  return window['go']['main']['App']['DataSheets'](arg1, arg2);
+}
+
+export function Datasets(arg1) {
+  return window['go']['main']['App']['Datasets'](arg1);
+}
+
+export function DeleteDataset(arg1, arg2) {
+  return window['go']['main']['App']['DeleteDataset'](arg1, arg2);
+}
+
 export function DeletePath(arg1, arg2) {
   return window['go']['main']['App']['DeletePath'](arg1, arg2);
 }
@@ -114,6 +130,10 @@ export function MetricHistory(arg1, arg2, arg3) {
   return window['go']['main']['App']['MetricHistory'](arg1, arg2, arg3);
 }
 
+export function NewDataset(arg1, arg2, arg3) {
+  return window['go']['main']['App']['NewDataset'](arg1, arg2, arg3);
+}
+
 export function NewFile(arg1, arg2) {
   return window['go']['main']['App']['NewFile'](arg1, arg2);
 }
@@ -178,6 +198,10 @@ export function PushProject(arg1) {
   return window['go']['main']['App']['PushProject'](arg1);
 }
 
+export function ReadDataset(arg1, arg2) {
+  return window['go']['main']['App']['ReadDataset'](arg1, arg2);
+}
+
 export function ReadText(arg1, arg2) {
   return window['go']['main']['App']['ReadText'](arg1, arg2);
 }
@@ -208,6 +232,10 @@ export function RunExperiments(arg1) {
 
 export function RunModels(arg1, arg2) {
   return window['go']['main']['App']['RunModels'](arg1, arg2);
+}
+
+export function SaveDataset(arg1, arg2) {
+  return window['go']['main']['App']['SaveDataset'](arg1, arg2);
 }
 
 export function SaveGitToken(arg1, arg2, arg3) {
@@ -296,6 +324,10 @@ export function TestCatalog() {
 
 export function TrackingInfo(arg1) {
   return window['go']['main']['App']['TrackingInfo'](arg1);
+}
+
+export function ViewDataset(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['ViewDataset'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function WriteText(arg1, arg2, arg3, arg4) {

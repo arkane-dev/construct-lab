@@ -22,6 +22,14 @@ export function CommitProject(arg1:string,arg2:string):Promise<main.GitInfo>;
 
 export function CreateProject(arg1:string,arg2:string):Promise<main.Project>;
 
+export function DataFiles(arg1:string):Promise<Array<main.DataFileEntry>>;
+
+export function DataSheets(arg1:string,arg2:string):Promise<Array<string>>;
+
+export function Datasets(arg1:string):Promise<Array<main.DatasetInfo>>;
+
+export function DeleteDataset(arg1:string,arg2:string):Promise<void>;
+
 export function DeletePath(arg1:string,arg2:string):Promise<void>;
 
 export function GetSettings():Promise<main.Settings>;
@@ -60,6 +68,8 @@ export function MakeProjectRepo(arg1:string):Promise<main.Project>;
 
 export function MetricHistory(arg1:string,arg2:string,arg3:string):Promise<Array<tracking.Metric>>;
 
+export function NewDataset(arg1:string,arg2:string,arg3:main.DataSource):Promise<main.Dataset>;
+
 export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;
 
 export function NewFolder(arg1:string,arg2:string):Promise<main.FileEntry>;
@@ -92,6 +102,8 @@ export function PushPlanLock(arg1:string,arg2:string):Promise<main.PlanState>;
 
 export function PushProject(arg1:string):Promise<main.GitInfo>;
 
+export function ReadDataset(arg1:string,arg2:string):Promise<main.Dataset>;
+
 export function ReadText(arg1:string,arg2:string):Promise<main.FileText>;
 
 export function RecentProjects():Promise<Array<main.Project>>;
@@ -107,6 +119,8 @@ export function RunArtifacts(arg1:string,arg2:string,arg3:string):Promise<Array<
 export function RunExperiments(arg1:string):Promise<Array<main.ExperimentSummary>>;
 
 export function RunModels(arg1:string,arg2:string):Promise<Array<tracking.LoggedModel>>;
+
+export function SaveDataset(arg1:string,arg2:main.Dataset):Promise<void>;
 
 export function SaveGitToken(arg1:string,arg2:string,arg3:string):Promise<void>;
 
@@ -151,5 +165,7 @@ export function TermWrite(arg1:string,arg2:string):Promise<void>;
 export function TestCatalog():Promise<Array<main.TestInfo>>;
 
 export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
+
+export function ViewDataset(arg1:string,arg2:main.Dataset,arg3:number,arg4:number,arg5:boolean):Promise<main.DataView>;
 
 export function WriteText(arg1:string,arg2:string,arg3:string,arg4:number):Promise<main.FileText>;
