@@ -10,6 +10,8 @@ export function AnalysisReport(arg1:string):Promise<main.Report>;
 
 export function AppInfo():Promise<main.AppInfo>;
 
+export function BibKeys(arg1:string):Promise<Array<string>>;
+
 export function BuildPaper(arg1:string,arg2:string):Promise<main.BuildResult>;
 
 export function Call(arg1:string,arg2:string,arg3:string):Promise<string>;

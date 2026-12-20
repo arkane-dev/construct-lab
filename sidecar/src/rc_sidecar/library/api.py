@@ -95,7 +95,16 @@ def attach(request: Request, key: str, body: Attach):
 
 
 @router.get('/export/bibtex', response_class=PlainTextResponse)
-def export(request: Request, collection: str = ''):
+def export(request: Request, collection: str = '', keys: str = ''):
+    """A collection's entries, or with keys ("a,b") those papers only. Unknown keys are left out."""
+    if keys:
+        papers = []
+        for k in dict.fromkeys(k.strip() for k in keys.split(',') if k.strip()):
+            try:
+                papers.append(lib(request).get(k))
+            except KeyError:
+                pass
+        return bibtex.export(papers)
     return bibtex.export(lib(request).list(collection))
 
 

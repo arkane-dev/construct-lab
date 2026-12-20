@@ -274,6 +274,96 @@ export namespace main {
 	        this.size = source["size"];
 	    }
 	}
+	export class CiteSuggestion {
+	    key: string;
+	    title: string;
+	    year: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CiteSuggestion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.title = source["title"];
+	        this.year = source["year"];
+	    }
+	}
+	export class CiteUse {
+	    key: string;
+	    file: string;
+	    line: number;
+	    col: number;
+	    suggest: CiteSuggestion[];
+	
+	    static createFrom(source: any = {}) {
+	        return new CiteUse(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.file = source["file"];
+	        this.line = source["line"];
+	        this.col = source["col"];
+	        this.suggest = this.convertValues(source["suggest"], CiteSuggestion);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Citations {
+	    bib: string;
+	    added: string[];
+	    unknown: CiteUse[];
+	    library: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Citations(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bib = source["bib"];
+	        this.added = source["added"];
+	        this.unknown = this.convertValues(source["unknown"], CiteUse);
+	        this.library = source["library"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class TexProblem {
 	    level: string;
 	    file: string;
@@ -301,6 +391,7 @@ export namespace main {
 	    offline: boolean;
 	    problems: TexProblem[];
 	    output: string;
+	    cites: Citations;
 	
 	    static createFrom(source: any = {}) {
 	        return new BuildResult(source);
@@ -316,6 +407,7 @@ export namespace main {
 	        this.offline = source["offline"];
 	        this.problems = this.convertValues(source["problems"], TexProblem);
 	        this.output = source["output"];
+	        this.cites = this.convertValues(source["cites"], Citations);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -336,6 +428,9 @@ export namespace main {
 		    return a;
 		}
 	}
+	
+	
+	
 	export class Cluster {
 	    id: string;
 	    name: string;

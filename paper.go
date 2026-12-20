@@ -593,6 +593,7 @@ type BuildResult struct {
 	Offline  bool         `json:"offline"` // built from the cache after the network failed
 	Problems []TexProblem `json:"problems"`
 	Output   string       `json:"output"` // Tectonic's own messages, for when the problems don't explain it
+	Cites    Citations    `json:"cites"`
 }
 
 var buildLocks sync.Map // root → *sync.Mutex
@@ -625,7 +626,12 @@ func (a *App) BuildPaper(root, main string) (BuildResult, error) {
 			wruntime.EventsEmit(a.ctx, "paper:build", map[string]any{"root": root, "note": note, "n": n})
 		}
 	}
-	return buildPaper(st.Path, root, filepath.Base(full), emit)
+	// Entries for newly cited keys go into the .bib file before BibTeX reads it.
+	cites := a.checkCitations(root)
+	res, err := buildPaper(st.Path, root, filepath.Base(full), emit)
+	res.Cites = cites
+	res.Problems = dropCovered(res.Problems, cites.Unknown)
+	return res, err
 }
 
 func buildPaper(exe, root, name string, note func(string, int)) (BuildResult, error) {

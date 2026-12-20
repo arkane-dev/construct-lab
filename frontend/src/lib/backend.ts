@@ -36,7 +36,9 @@ export type DataCheck = main.DataCheck;
 export type PaperState = main.PaperState;
 export type PaperMain = main.PaperMain;
 export type PaperImport = main.PaperImport;
-export type BuildResult = main.BuildResult;
+export type BuildResult = Omit<main.BuildResult, 'convertValues'>;
+export type Citations = Omit<main.Citations, 'convertValues'>;
+export type CiteUse = Omit<main.CiteUse, 'convertValues'>;
 export type TexProblem = main.TexProblem;
 export type SyncBox = main.SyncBox;
 export type SyncSpot = main.SyncSpot;
@@ -273,6 +275,7 @@ export const backend = {
 		inWails ? Go.NewPaper(root, template, title, author) : needsApp(),
 	importPaperTemplate: (root: string, src: string): Promise<PaperImport> => (inWails ? Go.ImportPaperTemplate(root, src) : needsApp()),
 	buildPaper: (root: string, main: string): Promise<BuildResult> => (inWails ? Go.BuildPaper(root, main) : needsApp()),
+	bibKeys: (root: string): Promise<string[]> => (inWails ? Go.BibKeys(root) : Promise.resolve([])),
 	syncToPDF: (root: string, main: string, file: string, line: number): Promise<SyncBox[]> => (inWails ? Go.SyncToPDF(root, main, file, line) : needsApp()),
 	syncToSource: (root: string, main: string, page: number, x: number, y: number): Promise<SyncSpot> =>
 		inWails ? Go.SyncToSource(root, main, page, x, y) : needsApp(),

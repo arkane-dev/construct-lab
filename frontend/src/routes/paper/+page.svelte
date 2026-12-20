@@ -9,7 +9,9 @@
 	import FileTree from '#lib/FileTree.svelte';
 	import PdfView from '#lib/PdfView.svelte';
 	import { backend, workspace, inWails, type FileEntry } from '#lib';
-	import type { PaperState, TexProblem, SetupProgress, SyncBox } from '#lib/backend.js';
+	import type { PaperState, TexProblem, SetupProgress, SyncBox, CiteUse } from '#lib/backend.js';
+	import { library } from '#lib/library.js';
+	import { citeCompletion } from '#lib/cite-complete.js';
 	import { code, open, save, reload, close, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
 	import { paper, usePaperProject, isPaperFile, buildOnSave } from '#lib/paper.svelte.js';
 
@@ -190,6 +192,8 @@
 			status = res.ok
 				? `Built in ${res.seconds.toFixed(1)} s${res.offline ? ', offline from the cache' : ''}${e ? `, with ${e} ${e === 1 ? 'error' : 'errors'}` : ''}.`
 				: 'The build made no PDF. The problems below say why.';
+			const added = res.cites?.added ?? [];
+			if (added.length) status += ` Added ${list(added)} to ${name(res.cites.bib)} from the library.`;
 			if (res.ok && st) st.mains = st.mains.map((m) => (m.path === res.main ? { ...m, pdf: res.pdf, mod: res.mod } : m));
 		} catch (e) {
 			error = msg(e);
@@ -206,9 +210,10 @@
 	const mainInfo = $derived(st?.mains.find((m) => m.path === paper.main));
 	const pdfUrl = $derived(mainInfo?.pdf ? backend.paperPdfUrl(mainInfo.pdf, mainInfo.mod) : '');
 	const problems = $derived(paper.build?.main === paper.main ? paper.build.problems : []);
+	const unknown = $derived(paper.build?.main === paper.main ? (paper.build.cites?.unknown ?? []) : []);
 	const counts = $derived({
 		error: problems.filter((p) => p.level === 'error').length,
-		warning: problems.filter((p) => p.level === 'warning').length
+		warning: problems.filter((p) => p.level === 'warning').length + unknown.length
 	});
 	let showOutput = $state(false);
 
@@ -240,6 +245,39 @@
 			v.focus();
 		});
 	});
+
+	// --- Citations: completion from the library, and fixing keys it doesn't know ---
+	const citeExt = citeCompletion(async () => {
+		const root = project?.path ?? '';
+		const [papers, bib] = await Promise.all([library.list().catch(() => []), backend.bibKeys(root).catch(() => [])]);
+		return { papers, bib, collection: project?.meta.id ?? '' };
+	});
+	const extensions = $derived(active && /\.tex$/i.test(active.path) ? citeExt : []);
+
+	// Swap an unknown key for a library one where it's cited, then save and build.
+	async function useKey(u: CiteUse, key: string) {
+		error = '';
+		try {
+			await show(u.file);
+			const f = find(u.file);
+			if (!f) return;
+			const lines = f.text.split('\n');
+			const line = lines[u.line - 1] ?? '';
+			if (line.slice(u.col, u.col + u.key.length) !== u.key) {
+				error = `Line ${u.line} of ${name(u.file)} has changed since the build. Build again first.`;
+				return;
+			}
+			lines[u.line - 1] = line.slice(0, u.col) + key + line.slice(u.col + u.key.length);
+			f.text = lines.join('\n');
+			if (!(await save(f.path))) return;
+			status = `Cited ${key} in place of ${u.key}.`;
+			jumpTo = { path: u.file, line: u.line };
+			if (st?.tectonic.ready) build();
+		} catch (e) {
+			error = msg(e);
+		}
+	}
+	const list = (ks: string[]) => (ks.length > 3 ? `${ks.slice(0, 3).join(', ')} and ${ks.length - 3} more` : ks.join(', '));
 
 	// --- SyncTeX: from the cursor's line to the PDF, and from a double-click back ---
 	let marks = $state<{ boxes: SyncBox[] } | null>(null);
@@ -391,7 +429,7 @@
 								<p class="nd-meta pad">{active.path} is too big to edit here.</p>
 							{:else}
 								{#key active.path}
-									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} />
+									<Editor bind:value={active.text} bind:view={editorView} filename={active.path} label={active.path} onsave={saveActive} {extensions} />
 								{/key}
 							{/if}
 						</div>
@@ -418,10 +456,26 @@
 						{/if}
 						{#if !paper.build || paper.build.main !== paper.main}
 							<p class="nd-meta">Build to see errors and warnings.</p>
-						{:else if !problems.length}
+						{:else if !problems.length && !unknown.length}
 							<p class="nd-meta">None.</p>
 						{:else}
 							<ul class="plist">
+								{#each unknown as u, i (i)}
+									<li>
+										<Tag tone="warning">warning</Tag>
+										<button class="link" onclick={() => jump({ level: 'warning', file: u.file, line: u.line, message: '' })}><span class="vh">Go to </span>{where({ level: 'warning', file: u.file, line: u.line, message: '' })}</button>
+										<span class="pmsg">
+											<code>{u.key}</code> isn't in {name(paper.build.cites.bib || 'refs.bib')}{paper.build.cites.library ? ' or the library.' : ". The library wasn't running, so it wasn't checked."}
+										</span>
+										{#if u.suggest.length}
+											<span class="suggest">
+												{#each u.suggest as s (s.key)}
+													<Button size="sm" variant="outline" onclick={() => useKey(u, s.key)} title={s.title}>Use <span class="key">{s.key}</span></Button>
+												{/each}
+											</span>
+										{/if}
+									</li>
+								{/each}
 								{#each problems as p, i (i)}
 									<li>
 										<Tag tone={tone(p.level)}>{p.level}</Tag>
@@ -483,6 +537,8 @@
 	.plist { list-style: none; margin: var(--nd-space-2) 0 0; padding: 0; display: grid; gap: var(--nd-space-2); }
 	.plist li { display: flex; gap: var(--nd-space-2); align-items: baseline; flex-wrap: wrap; font-size: var(--nd-text-sm); }
 	.pmsg { min-width: 0; overflow-wrap: anywhere; }
+	.suggest { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); }
+	.key { text-transform: none; letter-spacing: 0; }
 	.link { background: none; border: 0; padding: 0; color: var(--nd-accent); font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); cursor: pointer; text-decoration: underline; min-height: 24px; }
 	.link:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
 	.output { max-height: 12rem; overflow: auto; font-size: var(--nd-text-xs); background: var(--nd-surface-1); padding: var(--nd-space-2); white-space: pre-wrap; margin: var(--nd-space-2) 0; }

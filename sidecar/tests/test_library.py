@@ -215,3 +215,13 @@ def test_clean_rejoins_split_words():
     from rc_sidecar.library.pdf import clean
     assert clean('Fig\ufffeure and In\ufffe\r\nnovation') == 'Figure and Innovation'
     assert clean('LLM\ufffebased, Jean\ufffeBaptiste, MovieLens\ufffe32M') == 'LLM-based, Jean-Baptiste, MovieLens-32M'
+
+
+def test_export_by_keys(tmp_path):
+    from fastapi.testclient import TestClient
+    from rc_sidecar.app import create_app
+    c = TestClient(create_app('t' * 40, str(tmp_path / 'lib')), headers={'Authorization': 'Bearer ' + 't' * 40})
+    assert c.post('/library/import/bibtex', json={'text': BIB, 'collection': 'p'}).status_code == 200
+    out = c.get('/library/export/bibtex', params={'keys': 'xie2024trust,nope,xie2024trust'}).text
+    assert out.count('@') == 1 and 'xie2024trust' in out and 'yao2023react' not in out
+    assert c.get('/library/export/bibtex', params={'keys': 'nope'}).text == ''

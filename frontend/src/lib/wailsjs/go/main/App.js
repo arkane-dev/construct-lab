@@ -14,6 +14,10 @@ export function AppInfo() {
   return window['go']['main']['App']['AppInfo']();
 }
 
+export function BibKeys(arg1) {
+  return window['go']['main']['App']['BibKeys'](arg1);
+}
+
 export function BuildPaper(arg1, arg2) {
   return window['go']['main']['App']['BuildPaper'](arg1, arg2);
 }
