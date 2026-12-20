@@ -1,5 +1,6 @@
 """APA-style numbers, and tables as Markdown and LaTeX."""
 import math
+import re
 
 
 def num(x, d: int = 2) -> str:
@@ -60,12 +61,19 @@ def markdown(t: dict) -> str:
     return '\n'.join(out)
 
 
+_SUB = str.maketrans('₀₁₂₃₄₅₆₇₈₉ₛ²³', '0123456789s23')
+_MATH = {'η': r'\eta', 'ω': r'\omega', 'χ': r'\chi', 'ε': r'\varepsilon', 'κ': r'\kappa', 'α': r'\alpha', 'β': r'\beta',
+         'δ': r'\delta', 'ρ': r'\rho', 'τ': r'\tau', 'θ': r'\theta', 'μ': r'\mu', 'σ': r'\sigma', '−': '-', '×': r'\times',
+         '±': r'\pm', '≤': r'\leq', '≥': r'\geq', '∞': r'\infty', '<': '<', '>': '>'}
+
+
 def _tex(s: str) -> str:
-    for a, b in [('\\', r'\textbackslash{}'), ('&', r'\&'), ('%', r'\%'), ('_', r'\_'), ('#', r'\#'),
-                 ('−', '$-$'), ('η²', r'$\eta^2$'), ('ω²', r'$\omega^2$'), ('χ²', r'$\chi^2$'), ('×', r'$\times$'),
-                 ('BF₁₀', r'BF$_{10}$'), ('≤', r'$\leq$'), ('≥', r'$\geq$'), ('<', '$<$'), ('>', '$>$')]:
+    """Escapes TeX's special characters, and writes the symbols Latin Modern lacks as commands."""
+    for a, b in [('\\', r'\textbackslash{}'), ('&', r'\&'), ('%', r'\%'), ('_', r'\_'), ('#', r'\#'), ('$', r'\$')]:
         s = s.replace(a, b)
-    return s
+    s = re.sub('[₀-₉ₛ]+', lambda m: r'\textsubscript{' + m.group().translate(_SUB) + '}', s)
+    s = re.sub('[²³]+', lambda m: r'\textsuperscript{' + m.group().translate(_SUB) + '}', s)
+    return ''.join(r'\ensuremath{' + _MATH[c] + '}' if c in _MATH else c for c in s)
 
 
 def latex(t: dict) -> str:

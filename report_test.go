@@ -147,6 +147,26 @@ func TestReport(t *testing.T) {
 	if strings.Contains(string(md), "Wrong alpha") {
 		t.Error("a dropped analysis is in the exploratory list")
 	}
+	texPath, err := a.WriteResultsLatex(root)
+	if err != nil || texPath != "paper/results.tex" {
+		t.Fatal(texPath, err)
+	}
+	tex, _ := os.ReadFile(filepath.Join(root, "paper", "results.tex"))
+	for _, want := range []string{"\\section{Results}", "\\subsubsection{H1}", "corrected p = .036; significant).", "\\begin{tabular}", "Dataset s &", "\\textbf{Exploratory.}", "\\texttt{"} {
+		if !strings.Contains(string(tex), want) {
+			t.Errorf("LaTeX draft lacks %q:\n%s", want, tex)
+		}
+	}
+	if strings.Contains(string(tex), "**") || strings.Contains(string(tex), "](") {
+		t.Errorf("Markdown in the LaTeX draft:\n%s", tex)
+	}
+	if exe := testTectonic(t); exe != "" {
+		os.WriteFile(filepath.Join(root, "paper", "main.tex"), []byte("\\documentclass{article}\n\\begin{document}\n\\input{results}\n\\end{document}\n"), 0o644)
+		res, err := buildPaper(exe, root, "main.tex", func(string, int) {})
+		if err != nil || !res.OK || hasLevel(res.Problems, "error") {
+			t.Errorf("the LaTeX draft doesn't build: %v %+v\n%s", err, res.Problems, res.Output)
+		}
+	}
 	// Restoring a dropped analysis.
 	if r, err := a.DropAnalysis(root, ex.RunID, ""); err != nil || r.Dropped != "" {
 		t.Errorf("restore: %+v %v", r, err)

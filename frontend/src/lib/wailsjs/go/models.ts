@@ -1743,6 +1743,42 @@ export namespace main {
 	        this.log = source["log"];
 	    }
 	}
+	export class SourceStatus {
+	    path: string;
+	    kind: string;
+	    runId: string;
+	    runName: string;
+	    experiment: string;
+	    artifact: string;
+	    sha256: string;
+	    copied: string;
+	    state: string;
+	    newer: string;
+	    newerAt: string;
+	    snippet: string;
+	    inserted: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SourceStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.kind = source["kind"];
+	        this.runId = source["runId"];
+	        this.runName = source["runName"];
+	        this.experiment = source["experiment"];
+	        this.artifact = source["artifact"];
+	        this.sha256 = source["sha256"];
+	        this.copied = source["copied"];
+	        this.state = source["state"];
+	        this.newer = source["newer"];
+	        this.newerAt = source["newerAt"];
+	        this.snippet = source["snippet"];
+	        this.inserted = source["inserted"];
+	    }
+	}
 	
 	
 	export class SyncBox {

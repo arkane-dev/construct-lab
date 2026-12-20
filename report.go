@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -409,7 +410,10 @@ type Report struct {
 	DraftExists bool               `json:"draftExists"`
 }
 
-const resultsDraft = "paper/results-draft.md"
+const (
+	resultsDraft = "paper/results-draft.md"
+	resultsLatex = "paper/results.tex"
+)
 
 // adjust corrects p-values for multiple tests. Missing values count as p = 1.
 func adjust(method string, ps []float64) []float64 {
@@ -662,6 +666,26 @@ func (a *App) analysisLedger(dir string) ([]AnalysisRecord, error) {
 // WriteResultsDraft writes the Results section as Markdown to paper/results-draft.md: every
 // hypothesis in plan order, null results included, then the deviations, then the exploratory
 // analyses, labelled. Numbers and sentences come from the recorded runs, not from a model.
+// WriteResultsLatex writes the same draft as LaTeX to paper/results.tex, for \input{results}.
+func (a *App) WriteResultsLatex(root string) (string, error) {
+	pr, err := readProject(root)
+	if err != nil {
+		return "", err
+	}
+	rep, err := a.AnalysisReport(root)
+	if err != nil {
+		return "", err
+	}
+	full := filepath.Join(pr.Path, filepath.FromSlash(resultsLatex))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return "", err
+	}
+	if err := writeAtomic(full, []byte(a.resultsDoc(pr.Path, rep, latexStyle))); err != nil {
+		return "", err
+	}
+	return resultsLatex, nil
+}
+
 func (a *App) WriteResultsDraft(root string) (string, error) {
 	pr, err := readProject(root)
 	if err != nil {
@@ -696,23 +720,127 @@ func fmtBF(b float64) string {
 	return strconv.FormatFloat(b, 'e', 2, 64)
 }
 
+// draftStyle is how the Results draft is written: Markdown for notes, LaTeX for the paper.
+type draftStyle struct {
+	header  func(when string) string
+	section func(level int, s string) string
+	text    func(s string) string // plain text, escaped
+	emph    func(s string) string // already escaped
+	bold    func(s string) string
+	code    func(s string) string
+	link    func(label, target string) string // target is relative to the project
+	tables  func(result map[string]any) string
+	grid    func(head []string, rows [][]string) string
+	list    func(items []string) string
+}
+
+var markdownStyle = draftStyle{
+	header: func(when string) string {
+		return fmt.Sprintf("<!-- Written by Research Companion on %s from the recorded analyses. The app rewrites this\n     file when you write the draft again: copy what you keep into the paper. -->\n\n", when)
+	},
+	section: func(level int, s string) string { return strings.Repeat("#", level) + " " + s + "\n\n" },
+	text:    func(s string) string { return s },
+	emph:    func(s string) string { return "*" + s + "*" },
+	bold:    func(s string) string { return "**" + s + "**" },
+	code:    func(s string) string { return "`" + s + "`" },
+	link:    func(label, target string) string { return fmt.Sprintf("[%s](../%s)", label, target) },
+	tables:  func(r map[string]any) string { return str(r["markdown"]) },
+	grid: func(head []string, rows [][]string) string {
+		cell := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ") }
+		var b strings.Builder
+		b.WriteString("| " + strings.Join(head, " | ") + " |\n|" + strings.Repeat("---|", len(head)) + "\n")
+		for _, r := range rows {
+			for i := range r {
+				r[i] = cell(r[i])
+			}
+			b.WriteString("| " + strings.Join(r, " | ") + " |\n")
+		}
+		return b.String() + "\n"
+	},
+	list: func(items []string) string {
+		var b strings.Builder
+		for _, it := range items {
+			b.WriteString("- " + it + "\n")
+		}
+		return b.String() + "\n"
+	},
+}
+
+var latexStyle = draftStyle{
+	header: func(when string) string {
+		return fmt.Sprintf("%% Written by Research Companion on %s from the recorded analyses.\n%% The app rewrites this file when you write the draft again. Put \\input{results} in the\n%% paper to use it as it stands, or copy what you keep into your own file.\n\n", when)
+	},
+	section: func(level int, s string) string {
+		cmd := map[int]string{1: "section", 2: "subsection", 3: "subsubsection"}[level]
+		return fmt.Sprintf("\\%s{%s}\n\n", cmd, s)
+	},
+	text: func(s string) string { return texUnicode(texSpecial.Replace(s)) },
+	emph: func(s string) string { return "\\emph{" + s + "}" },
+	bold: func(s string) string { return "\\textbf{" + s + "}" },
+	code: func(s string) string { return "\\texttt{" + s + "}" },
+	// A path in the project, not a URL: the reader of the PDF can't follow it.
+	link:   func(label, target string) string { return "\\texttt{" + texSpecial.Replace(target) + "}" },
+	tables: func(r map[string]any) string { return strings.TrimSpace(str(r["latex"])) },
+	grid: func(head []string, rows [][]string) string {
+		var b strings.Builder
+		b.WriteString("\\begin{tabular}{" + strings.Repeat("p{0.3\\linewidth}", len(head)) + "}\n\\hline\n")
+		b.WriteString(strings.Join(head, " & ") + " \\\\\n\\hline\n")
+		for _, r := range rows {
+			b.WriteString(strings.Join(r, " & ") + " \\\\\n")
+		}
+		return b.String() + "\\hline\n\\end{tabular}\n\n"
+	},
+	list: func(items []string) string {
+		var b strings.Builder
+		b.WriteString("\\begin{itemize}\n")
+		for _, it := range items {
+			b.WriteString("  \\item " + it + "\n")
+		}
+		return b.String() + "\\end{itemize}\n\n"
+	},
+}
+
+var (
+	subRun   = regexp.MustCompile(`[₀₁₂₃₄₅₆₇₈₉ₛ]+`)
+	supRun   = regexp.MustCompile(`[²³]+`)
+	subDigit = strings.NewReplacer("₀", "0", "₁", "1", "₂", "2", "₃", "3", "₄", "4", "₅", "5", "₆", "6", "₇", "7", "₈", "8", "₉", "9", "ₛ", "s", "²", "2", "³", "3")
+	texMath  = strings.NewReplacer("η", `\ensuremath{\eta}`, "ω", `\ensuremath{\omega}`, "χ", `\ensuremath{\chi}`, "ε", `\ensuremath{\varepsilon}`,
+		"κ", `\ensuremath{\kappa}`, "α", `\ensuremath{\alpha}`, "β", `\ensuremath{\beta}`, "δ", `\ensuremath{\delta}`, "ρ", `\ensuremath{\rho}`,
+		"τ", `\ensuremath{\tau}`, "θ", `\ensuremath{\theta}`, "μ", `\ensuremath{\mu}`, "σ", `\ensuremath{\sigma}`, "−", `\ensuremath{-}`,
+		"×", `\ensuremath{\times}`, "±", `\ensuremath{\pm}`, "≤", `\ensuremath{\leq}`, "≥", `\ensuremath{\geq}`, "∞", `\ensuremath{\infty}`,
+		"→", `\ensuremath{\rightarrow}`)
+)
+
+// texUnicode writes the statistics symbols that Latin Modern lacks (Greek, sub- and superscript
+// digits) as LaTeX commands, so they show in any font.
+func texUnicode(s string) string {
+	s = subRun.ReplaceAllStringFunc(s, func(m string) string { return `\textsubscript{` + subDigit.Replace(m) + `}` })
+	s = supRun.ReplaceAllStringFunc(s, func(m string) string { return `\textsuperscript{` + subDigit.Replace(m) + `}` })
+	return texMath.Replace(s)
+}
+
 func (a *App) resultsMarkdown(dir string, rep Report) string {
+	return a.resultsDoc(dir, rep, markdownStyle)
+}
+
+func (a *App) resultsDoc(dir string, rep Report, st draftStyle) string {
 	var b strings.Builder
 	w := func(f string, x ...any) { fmt.Fprintf(&b, f, x...) }
-	w("<!-- Written by Research Companion on %s from the recorded analyses. The app rewrites this\n     file when you write the draft again: copy what you keep into the paper. -->\n\n", time.Now().UTC().Format(time.RFC3339))
-	w("# Results\n\n")
+	t := st.text
+	b.WriteString(st.header(time.Now().UTC().Format(time.RFC3339)))
+	b.WriteString(st.section(1, "Results"))
 	link := func(r *AnalysisRecord) string {
-		s := fmt.Sprintf("MLflow run `%s`", shortID(r.RunID))
+		s := t("MLflow run ") + st.code(shortID(r.RunID))
 		if r.Script != "" {
-			s += fmt.Sprintf(", script [%s](../%s)", filepath.Base(r.Script), r.Script)
+			s += t(", script ") + st.link(filepath.Base(r.Script), r.Script)
 		}
 		return s
 	}
 	if rep.Plan == "" {
-		w("No analysis plan was locked, so all the analyses below are exploratory.\n\n")
+		w("%s\n\n", t("No analysis plan was locked, so all the analyses below are exploratory."))
 	} else {
-		w("## Confirmatory analyses\n\n")
-		w("The hypotheses are listed in the order of the preregistered plan (%s), with every result, null results included.", rep.Plan)
+		b.WriteString(st.section(2, "Confirmatory analyses"))
+		w("%s", t(fmt.Sprintf("The hypotheses are listed in the order of the preregistered plan (%s), with every result, null results included.", rep.Plan)))
 		fam := 0
 		for _, h := range rep.Hypotheses {
 			if h.Framework != "bayesian" {
@@ -720,23 +848,23 @@ func (a *App) resultsMarkdown(dir string, rep Report) string {
 			}
 		}
 		if fam > 1 && rep.Correction != "" && rep.Correction != "none" {
-			w(" p-values are corrected across the %d planned tests with the %s method.", fam, correctionName(rep.Correction))
+			w(" %s", t(fmt.Sprintf("p-values are corrected across the %d planned tests with the %s method.", fam, correctionName(rep.Correction))))
 		}
 		w("\n\n")
 		for _, h := range rep.Hypotheses {
-			w("### %s\n\n", h.ID)
+			b.WriteString(st.section(3, t(h.ID)))
 			if h.Statement != "" {
-				w("*%s*\n\n", strings.TrimSpace(h.Statement))
+				w("%s\n\n", st.emph(t(strings.TrimSpace(h.Statement))))
 			}
 			if h.Run == nil && h.Look != nil {
-				w("Interim look only. The planned sample isn't reached yet, so this isn't a test of the hypothesis: %s\n\nSource: %s.\n\n", strings.TrimSpace(h.Look.Text), link(h.Look))
+				w("%s %s\n\n%s %s.\n\n", t("Interim look only. The planned sample isn't reached yet, so this isn't a test of the hypothesis:"), t(strings.TrimSpace(h.Look.Text)), t("Source:"), link(h.Look))
 				continue
 			}
 			if h.Run == nil {
-				w("No confirmatory result yet. The %s planned for it hasn't been run as specified.\n\n", h.TestName)
+				w("%s\n\n", t(fmt.Sprintf("No confirmatory result yet. The %s planned for it hasn't been run as specified.", h.TestName)))
 				continue
 			}
-			w("%s", strings.TrimSuffix(strings.TrimSpace(h.Run.Text), "."))
+			w("%s", t(strings.TrimSuffix(strings.TrimSpace(h.Run.Text), ".")))
 			var extra []string
 			if h.PAdjusted != nil && h.P != nil && math.Abs(*h.PAdjusted-*h.P) > 1e-12 {
 				extra = append(extra, fmt.Sprintf("corrected p %s", fmtP(*h.PAdjusted)))
@@ -745,39 +873,38 @@ func (a *App) resultsMarkdown(dir string, rep Report) string {
 				extra = append(extra, h.Verdict)
 			}
 			if len(extra) > 0 {
-				w(" (%s)", strings.Join(extra, "; "))
+				w(" (%s)", t(strings.Join(extra, "; ")))
 			}
 			w(".\n\n")
 			if run, err := a.ReadAnalysis(dir, h.Run.RunID); err == nil {
-				if t := str(run.Result["markdown"]); t != "" {
-					w("%s\n\n", t)
+				if tab := st.tables(run.Result); tab != "" {
+					w("%s\n\n", tab)
 				}
 			}
 			for _, n := range h.Notes {
-				w("%s ", n)
+				w("%s ", t(n))
 			}
-			w("Source: %s.\n\n", link(h.Run))
+			w("%s %s.\n\n", t("Source:"), link(h.Run))
 		}
 	}
 
-	w("## Deviations from the plan\n\n")
+	b.WriteString(st.section(2, "Deviations from the plan"))
 	if len(rep.Deviations) == 0 {
 		if rep.Plan != "" {
-			w("None recorded.\n\n")
+			w("%s\n\n", t("None recorded."))
 		} else {
-			w("No plan was locked.\n\n")
+			w("%s\n\n", t("No plan was locked."))
 		}
 	} else {
-		w("| Where | What changed | Why |\n|---|---|---|\n")
-		cell := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ") }
+		var rows [][]string
 		for _, d := range rep.Deviations {
-			why := d.Why
-			if why == "" {
-				why = "*Say why.*"
+			why := t(d.Why)
+			if d.Why == "" {
+				why = st.emph(t("Say why."))
 			}
-			w("| %s | %s | %s |\n", cell(d.Where), cell(d.What), cell(why))
+			rows = append(rows, []string{t(d.Where), t(d.What), why})
 		}
-		w("\n")
+		b.WriteString(st.grid([]string{t("Where"), t("What changed"), t("Why")}, rows))
 	}
 
 	var expl []AnalysisRecord
@@ -786,28 +913,30 @@ func (a *App) resultsMarkdown(dir string, rep Report) string {
 			expl = append(expl, r)
 		}
 	}
-	w("## Exploratory analyses\n\n")
+	b.WriteString(st.section(2, "Exploratory analyses"))
 	if len(expl) == 0 {
-		w("None.\n\n")
+		w("%s\n\n", t("None."))
 	} else {
-		w("These analyses were not preregistered as run. Treat them as exploratory: their p-values are not corrected and don't test the hypotheses.\n\n")
+		w("%s\n\n", t("These analyses were not preregistered as run. Treat them as exploratory: their p-values are not corrected and don't test the hypotheses."))
+		var items []string
 		for i := len(expl) - 1; i >= 0; i-- {
 			r := expl[i]
-			w("- **Exploratory.** %s (%s", strings.TrimSuffix(strings.TrimSpace(r.Text), "."), link(&r))
+			it := st.bold(t("Exploratory.")) + " " + t(strings.TrimSuffix(strings.TrimSpace(r.Text), ".")) + " (" + link(&r)
 			if len(r.Notes) > 0 {
-				w(". %s", strings.TrimSuffix(strings.Join(r.Notes, " "), "."))
+				it += t(". " + strings.TrimSuffix(strings.Join(r.Notes, " "), "."))
 			}
-			w(").\n")
+			items = append(items, it+").")
 		}
-		w("\n")
+		b.WriteString(st.list(items))
 	}
 	c := rep.Counts
-	w("## Analyses on record\n\nAnalyses run in all: %d. Of these, %d confirmatory, %s, %d exploratory and %d set aside",
+	b.WriteString(st.section(2, "Analyses on record"))
+	tail := fmt.Sprintf("Analyses run in all: %d. Of these, %d confirmatory, %s, %d exploratory and %d set aside",
 		c["all"], c["confirmatory"], pluralOf(c["interim"], "interim look", "interim looks"), c["exploratory"], c["dropped"])
 	if c["deleted"] > 0 {
-		w(", and %d deleted from the tracking store", c["deleted"])
+		tail += fmt.Sprintf(", and %d deleted from the tracking store", c["deleted"])
 	}
-	w(". The full ledger is in the app's Report tab and the project's MLflow store.\n")
+	w("%s\n", t(tail+". The full ledger is in the app's Report tab and the project's MLflow store."))
 	return b.String()
 }
 

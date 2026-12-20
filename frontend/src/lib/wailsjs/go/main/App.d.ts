@@ -4,6 +4,8 @@ import {main} from '../models';
 import {llm} from '../models';
 import {tracking} from '../models';
 
+export function AddFromRun(arg1:string,arg2:string,arg3:string):Promise<main.SourceStatus>;
+
 export function Analyses(arg1:string):Promise<Array<main.AnalysisRecord>>;
 
 export function AnalysisReport(arg1:string):Promise<main.Report>;
@@ -47,6 +49,8 @@ export function DeleteDataset(arg1:string,arg2:string):Promise<void>;
 export function DeletePath(arg1:string,arg2:string):Promise<void>;
 
 export function DropAnalysis(arg1:string,arg2:string,arg3:string):Promise<main.AnalysisRecord>;
+
+export function ForgetPaperSource(arg1:string,arg2:string):Promise<void>;
 
 export function GetSettings():Promise<main.Settings>;
 
@@ -99,6 +103,8 @@ export function OSFTokenSaved():Promise<boolean>;
 export function OpenProject(arg1:string):Promise<main.Project>;
 
 export function OpenURL(arg1:string):Promise<void>;
+
+export function PaperSources(arg1:string):Promise<Array<main.SourceStatus>>;
 
 export function PaperState(arg1:string):Promise<main.PaperState>;
 
@@ -202,8 +208,12 @@ export function TestCatalog():Promise<Array<main.TestInfo>>;
 
 export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
 
+export function UpdatePaperSource(arg1:string,arg2:string,arg3:boolean):Promise<main.SourceStatus>;
+
 export function ViewDataset(arg1:string,arg2:main.Dataset,arg3:number,arg4:number,arg5:boolean):Promise<main.DataView>;
 
 export function WriteResultsDraft(arg1:string):Promise<string>;
+
+export function WriteResultsLatex(arg1:string):Promise<string>;
 
 export function WriteText(arg1:string,arg2:string,arg3:string,arg4:number):Promise<main.FileText>;

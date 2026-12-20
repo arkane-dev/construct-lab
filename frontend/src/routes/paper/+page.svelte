@@ -8,8 +8,9 @@
 	import { EditorView } from '@codemirror/view';
 	import FileTree from '#lib/FileTree.svelte';
 	import PdfView from '#lib/PdfView.svelte';
+	import PaperFigures from '#lib/PaperFigures.svelte';
 	import { backend, workspace, inWails, type FileEntry } from '#lib';
-	import type { PaperState, TexProblem, SetupProgress, SyncBox, CiteUse } from '#lib/backend.js';
+	import type { PaperState, TexProblem, SetupProgress, SyncBox, CiteUse, SourceStatus } from '#lib/backend.js';
 	import { library } from '#lib/library.js';
 	import { citeCompletion } from '#lib/cite-complete.js';
 	import { code, open, save, reload, close, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
@@ -46,6 +47,7 @@
 				const saved = localStorage.getItem(mainKey()) ?? '';
 				paper.main = names.includes(saved) ? saved : (names[0] ?? '');
 			}
+			backend.paperSources(root).then((ss) => project?.path === root && (sources = ss)).catch(() => {});
 			// Open the main file the first time, so there's something to write in.
 			if (paper.main && !paper.active) await show(paper.main);
 		} catch (e) {
@@ -195,6 +197,7 @@
 			const added = res.cites?.added ?? [];
 			if (added.length) status += ` Added ${list(added)} to ${name(res.cites.bib)} from the library.`;
 			if (res.ok && st) st.mains = st.mains.map((m) => (m.path === res.main ? { ...m, pdf: res.pdf, mod: res.mod } : m));
+			backend.paperSources(root).then((ss) => paper.root === root && (sources = ss)).catch(() => {});
 		} catch (e) {
 			error = msg(e);
 		} finally {
@@ -278,6 +281,45 @@
 		}
 	}
 	const list = (ks: string[]) => (ks.length > 3 ? `${ks.slice(0, 3).join(', ')} and ${ks.length - 3} more` : ks.join(', '));
+
+	// --- Figures and tables from runs, and the Results draft ---
+	let figuresOpen = $state(false);
+	let sources = $state<SourceStatus[]>([]);
+	const stale = $derived(sources.filter((s) => s.state === 'redone' || s.state === 'changed' || s.state === 'missing').length);
+	// Put a snippet on the line after the cursor in the open .tex file, or on the clipboard.
+	async function insertSnippet(snippet: string, what: string) {
+		const v = editorView;
+		if (active && /\.tex$/i.test(active.path) && v) {
+			const line = v.state.doc.lineAt(v.state.selection.main.head);
+			const text = (line.text.trim() ? '\n' : '') + snippet.replace(/\n$/, '');
+			v.dispatch({ changes: { from: line.to, insert: text }, selection: { anchor: line.to + text.length }, scrollIntoView: true });
+			v.focus();
+			status = `Inserted ${what.replace(/^paper\//, '')} in ${name(active.path)}. Save to build.`;
+		} else {
+			await navigator.clipboard.writeText(snippet).catch(() => {});
+			status = `Copied the LaTeX for ${what.replace(/^paper\//, '')}. Open a .tex file and paste it.`;
+		}
+		version++;
+	}
+	let writingResults = $state(false);
+	async function writeResults() {
+		if (!project) return;
+		writingResults = true;
+		error = '';
+		try {
+			const path = await backend.writeResultsLatex(project.path);
+			const f = find(path);
+			if (f && !isDirty(f)) await reload(path);
+			version++;
+			const used = code.files.some((x) => isPaperFile(x.path) && /\\input\{results(\.tex)?\}/.test(x.text));
+			status = `Wrote ${path} from the recorded analyses.${used ? '' : ' Put \\input{results} where the Results go.'}`;
+			await show(path);
+		} catch (e) {
+			error = msg(e);
+		} finally {
+			writingResults = false;
+		}
+	}
 
 	// --- SyncTeX: from the cursor's line to the PDF, and from a double-click back ---
 	let marks = $state<{ boxes: SyncBox[] } | null>(null);
@@ -387,6 +429,8 @@
 				{/if}
 				<Button onclick={build} disabled={!st.tectonic.ready || paper.building || !inWails}>{paper.building ? 'Building…' : 'Build'}</Button>
 				<Checkbox label="Build on save" bind:checked={onSave} onchange={() => buildOnSave.set(onSave)} />
+				<Button variant="outline" onclick={() => (figuresOpen = true)}>Figures and tables{stale ? ` (${stale} out of date)` : ''}</Button>
+				<Button variant="outline" onclick={writeResults} disabled={writingResults || !inWails} title="Writes paper/results.tex from the recorded analyses, the same as the Markdown draft">Write the Results</Button>
 				<span class="nd-meta note" role="status" aria-live="polite">{paper.building ? paper.note : ''}</span>
 			</div>
 
@@ -498,6 +542,9 @@
 					{/if}
 				</section>
 			</div>
+		{/if}
+		{#if project}
+			<PaperFigures root={project.path} bind:open={figuresOpen} bind:sources oninsert={insertSnippet} />
 		{/if}
 		<p class="nd-meta msg" role="status" aria-live="polite">{#if error}<span class="err">{error}</span>{:else}{status}{/if}</p>
 	{/if}

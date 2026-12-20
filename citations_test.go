@@ -162,3 +162,37 @@ func TestDropCovered(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestTexUnicode(t *testing.T) {
+	in := "BF₁₀ = 3.2, η² = .04, χ²(1) = 5, ω², ε, κ, ρ, τ, θ, α, β, δ, μ, σ, d ≥ 0.2, ≤, ±, ×, ∞, −0.3, Mₛ, 0.3 → 0.25"
+	out := texUnicode(texSpecial.Replace(in))
+	for _, c := range out {
+		if c > 127 {
+			t.Fatalf("%q left in %s", c, out)
+		}
+	}
+	if !strings.Contains(out, `BF\textsubscript{10}`) || !strings.Contains(out, `\ensuremath{\chi}\textsuperscript{2}(1)`) {
+		t.Fatal(out)
+	}
+	exe := testTectonic(t)
+	if exe == "" {
+		t.Skip("no tectonic")
+	}
+	_, root := project(t)
+	os.MkdirAll(filepath.Join(root, "paper"), 0o755)
+	os.WriteFile(filepath.Join(root, "paper", "main.tex"), []byte("\\documentclass{article}\n\\begin{document}\n"+out+"\n\nRaw: η₀\n\\end{document}\n"), 0o644)
+	res, err := buildPaper(exe, root, "main.tex", func(string, int) {})
+	if err != nil || !res.OK {
+		t.Fatalf("%v %+v", err, res)
+	}
+	// Only the raw line's two characters are missing, each reported once.
+	var miss []string
+	for _, p := range res.Problems {
+		if strings.Contains(p.Message, "missing from the PDF") {
+			miss = append(miss, p.Message)
+		}
+	}
+	if len(miss) != 2 || !strings.Contains(miss[0], "η (U+03B7)") || !strings.Contains(miss[1], "₀ (U+2080)") {
+		t.Fatalf("missing: %v", miss)
+	}
+}

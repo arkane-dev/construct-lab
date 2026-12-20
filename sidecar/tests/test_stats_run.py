@@ -64,3 +64,10 @@ def test_group_sizes():
     r = tests.run(df, {'test': 'ttest_ind', 'outcome': 'y', 'predictors': ['g'], 'options': {'levels': ['a', 'b']}})
     assert r['group_n'] == {'a': 3, 'b': 2}
     assert 'group_n' not in tests.run(df.dropna(), {'test': 'ttest_one', 'outcome': 'y'})
+
+
+def test_tex_writes_symbols_as_commands():
+    from rc_sidecar.stats.apa import _tex
+    out = _tex('BF₁₀ = 3.2, η² = .04, χ²(1) = 5, ω², ε, κ, ρ, τ, d ≥ 0.2, ≤, ±, ×, ∞, −0.3, Mₛ, 95% CI, a_b')
+    assert all(ord(c) < 128 for c in out), out
+    assert r'BF\textsubscript{10}' in out and r'\ensuremath{\eta}\textsuperscript{2}' in out and r'95\% CI' in out

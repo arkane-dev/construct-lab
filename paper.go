@@ -831,6 +831,7 @@ func logProblems(log string, resolve func(string) string) []TexProblem {
 		return ""
 	}
 	var ps []TexProblem
+	missing := map[string]bool{}
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		if m := warnStart.FindStringSubmatch(line); m != nil {
@@ -861,6 +862,15 @@ func logProblems(log string, resolve func(string) string) []TexProblem {
 			}
 			p.Message = who + strings.TrimSpace(msg)
 			ps = append(ps, p)
+			continue
+		}
+		// A glyph the font lacks is left out of the PDF without an error. Say so once per character.
+		if m := missingChar.FindStringSubmatch(line); m != nil {
+			if !missing[m[1]] {
+				missing[m[1]] = true
+				ps = append(ps, TexProblem{Level: "warning", File: resolve(top()),
+					Message: fmt.Sprintf("The font %s has no %s (U+%s), so it's missing from the PDF. Use a LaTeX command for it, or a font that has it.", m[3], m[1], m[2])})
+			}
 			continue
 		}
 		// Track the files being read. "(name" opens one, ")" closes the last.
@@ -894,6 +904,8 @@ func looksLikeFile(name string) bool {
 	}
 	return strings.ContainsAny(name, "./\\") || !strings.ContainsAny(name, ",;:'`\"=")
 }
+
+var missingChar = regexp.MustCompile(`^Missing character: There is no (.+) \(U\+([0-9A-Fa-f]+)\) in font \[?([^\]:]+)`)
 
 var (
 	blgEntry = regexp.MustCompile(`^Warning--I didn't find a database entry for "([^"]*)"`)

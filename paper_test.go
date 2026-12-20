@@ -243,15 +243,10 @@ func TestBuildMessages(t *testing.T) {
 // A real build, when a Tectonic is at hand (the spike's, or one on PATH). It needs the
 // network or a warm cache, so it's skipped otherwise.
 func TestBuildPaperReal(t *testing.T) {
-	exe := filepath.Join("spike", "bin", "tectonic")
-	if _, err := os.Stat(exe); err != nil {
-		p, err := exec.LookPath("tectonic")
-		if err != nil {
-			t.Skip("no tectonic")
-		}
-		exe = p
+	exe := testTectonic(t)
+	if exe == "" {
+		t.Skip("no tectonic")
 	}
-	exe, _ = filepath.Abs(exe)
 	a, root := project(t)
 	if _, err := a.NewPaper(root, "article", "A test", "Me"); err != nil {
 		t.Fatal(err)
@@ -302,4 +297,19 @@ func TestWarmTectonic(t *testing.T) {
 	if err := warmTectonic(exe, nil); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// testTectonic finds a Tectonic for tests that build: the spike's copy, then PATH. "" if none.
+func testTectonic(t *testing.T) string {
+	t.Helper()
+	exe := filepath.Join("spike", "bin", "tectonic")
+	if _, err := os.Stat(exe); err != nil {
+		p, err := exec.LookPath("tectonic")
+		if err != nil {
+			return ""
+		}
+		exe = p
+	}
+	exe, _ = filepath.Abs(exe)
+	return exe
 }
