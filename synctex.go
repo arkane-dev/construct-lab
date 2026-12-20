@@ -18,6 +18,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -282,6 +283,7 @@ func (sd *synctexData) lineBox(i int) int {
 // typeset line carries the line where the paragraph ended.
 func (sd *synctexData) toSource(page int, x, y float64) (string, int, bool) {
 	best, bestScore := -1, math.Inf(1)
+	onPage := false
 	for i, n := range sd.nodes {
 		// Boxes with no height are skipped: page headers and footers are such boxes, and they
 		// carry whichever file TeX was reading when the page went out.
@@ -291,6 +293,14 @@ func (sd *synctexData) toSource(page int, x, y float64) (string, int, bool) {
 		top, bottom := n.y-n.h, n.y+n.d
 		dy := math.Max(0, math.Max(top-y, y-bottom))
 		dx := math.Max(0, math.Max(n.x-x, x-(n.x+n.w)))
+		// A header, footer or page number isn't the source's: a point on one finds nothing,
+		// and a point near one finds the nearest text instead.
+		if sd.furniture(i) {
+			if dx == 0 && dy == 0 {
+				onPage = true
+			}
+			continue
+		}
 		// Inside: the smallest box wins. Outside: the nearest, mostly by height.
 		score := dy*1e6 + dx*1e3
 		if dx == 0 && dy == 0 {
@@ -300,7 +310,7 @@ func (sd *synctexData) toSource(page int, x, y float64) (string, int, bool) {
 			best, bestScore = i, score
 		}
 	}
-	if best < 0 {
+	if best < 0 || onPage {
 		return "", 0, false
 	}
 	// Each record sits where a word starts. Take the last one before the point; before the
@@ -335,6 +345,49 @@ func (sd *synctexData) toSource(page int, x, y float64) (string, int, bool) {
 	}
 	n := sd.nodes[pick]
 	return sd.inputs[n.tag], n.line, true
+}
+
+// furniture says if box i is part of the page rather than the text: a header, a footer or a
+// page number. TeX builds those when the page goes out, so the box and everything in it carry
+// the page's own place, which is just whichever line TeX was reading then. Lines of text hold
+// records from the lines their words came from.
+func (sd *synctexData) furniture(i int) bool {
+	top := i
+	for sd.nodes[top].parent >= 0 {
+		top = sd.nodes[top].parent
+	}
+	t := sd.nodes[top]
+	same := func(n stNode) bool { return n.tag == t.tag && n.line == t.line }
+	if top == i || !same(sd.nodes[i]) {
+		return false
+	}
+	// Headers and footers sit beside the text block, a vertical box with the same parent that
+	// takes up most of it. Lines of text sit inside that block.
+	p := sd.nodes[i].parent
+	ph := sd.nodes[p].h + sd.nodes[p].d
+	beside := false
+	for j := p + 1; j < len(sd.nodes) && sd.nodes[j].page == sd.nodes[i].page; j++ {
+		n := sd.nodes[j]
+		if n.parent == p && n.kind == '[' && n.h+n.d >= ph/2 {
+			beside = true
+			break
+		}
+	}
+	if !beside {
+		return false
+	}
+	for j := i + 1; j < len(sd.nodes) && sd.nodes[j].page == sd.nodes[i].page; j++ {
+		if !sd.inside(j, i) {
+			if sd.nodes[j].parent < i {
+				break
+			}
+			continue
+		}
+		if !same(sd.nodes[j]) {
+			return false
+		}
+	}
+	return true
 }
 
 func (sd *synctexData) inside(i, box int) bool {
@@ -433,5 +486,41 @@ func (a *App) SyncToSource(root, main string, page int, x, y float64) (SyncSpot,
 	if err != nil || strings.HasPrefix(rel, "..") {
 		return SyncSpot{}, errors.New("that part of the PDF comes from a file outside the project")
 	}
+	if b, err := os.ReadFile(file); err == nil {
+		line = mathStart(strings.Split(string(b), "\n"), line)
+	}
 	return SyncSpot{File: filepath.ToSlash(rel), Line: line}, nil
+}
+
+var (
+	mathEnd   = regexp.MustCompile(`^\s*(\\end\{(equation|align|gather|multline|flalign|alignat|eqnarray|displaymath|math)\*?\}|\\\]|\$\$)`)
+	mathBegin = regexp.MustCompile(`\\begin\{(equation|align|gather|multline|flalign|alignat|eqnarray|displaymath|math)\*?\}|(?:^|[^\\])\\\[|\$\$`)
+)
+
+// mathStart moves a line that closes display maths to the first line of its body. TeX sets a
+// display when it reaches the end, so every point in it reports the closing line. Lines count
+// from 1.
+func mathStart(lines []string, line int) int {
+	if line < 1 || line > len(lines) || !mathEnd.MatchString(lines[line-1]) {
+		return line
+	}
+	for i := line - 1; i >= 1 && i > line-200; i-- {
+		text := lines[i-1]
+		if c := strings.Index(text, "%"); c >= 0 {
+			text = text[:c]
+		}
+		if i < line && mathEnd.MatchString(text) && !strings.Contains(text, "$$") {
+			return line // another display closes first: not ours to guess
+		}
+		if loc := mathBegin.FindStringIndex(text); loc != nil {
+			if strings.TrimSpace(text[loc[1]:]) != "" {
+				return i // the body starts on the opening line
+			}
+			if i+1 < line {
+				return i + 1
+			}
+			return i
+		}
+	}
+	return line
 }

@@ -229,3 +229,71 @@ func TestSyncBindings(t *testing.T) {
 		t.Fatalf("a file with no records: %+v %v", b, err)
 	}
 }
+
+func TestMathStart(t *testing.T) {
+	doc := strings.Split(`Text before.
+\begin{equation}
+  E = mc^2
+  \label{eq:one}
+\end{equation}
+After.
+\begin{align}
+  a &= b \\[2pt]
+  c &= d
+\end{align}
+\[ x = y
+\]
+$$
+z
+$$`, "\n")
+	for in, want := range map[int]int{5: 3, 10: 8, 12: 11, 15: 14, 6: 6, 1: 1, 99: 99} {
+		if got := mathStart(doc, in); got != want {
+			t.Errorf("line %d: got %d, want %d", in, got, want)
+		}
+	}
+}
+
+func TestPageFurniture(t *testing.T) {
+	// A page: the page box, the text block and the footer carry the page's place (tag 1, line
+	// 34). A text line whose box also says 34 holds words from lines 30 and 31.
+	data := `SyncTeX Version:1
+Input:1:/p/main.tex
+Output:pdf
+Magnification:1000
+Unit:1
+X Offset:0
+Y Offset:0
+Content:
+{1
+[1,34:0,800:600,800,0
+[1,34:72,740:400,700,0
+(1,34:72,700:400,10,2
+g1,30:80,700
+g1,31:200,700
+)
+(1,34:72,730:400,10,2
+g1,34:80,730
+)
+]
+(1,34:72,760:400,8,0
+x1,34:300,760
+)
+]
+}1
+`
+	sd, err := parseSynctex(strings.NewReader(data), "/p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bp := func(sp float64) float64 { return sp / spPerBP }
+	if _, l, ok := sd.toSource(1, bp(250), bp(698)); !ok || l != 31 {
+		t.Fatalf("text line: %d %v", l, ok)
+	}
+	// The last line holds only words from the line TeX was reading at ship-out. It's text.
+	if _, l, ok := sd.toSource(1, bp(250), bp(728)); !ok || l != 34 {
+		t.Fatalf("last line: %d %v", l, ok)
+	}
+	if _, _, ok := sd.toSource(1, bp(300), bp(756)); ok {
+		t.Fatal("the footer jumped somewhere")
+	}
+}
