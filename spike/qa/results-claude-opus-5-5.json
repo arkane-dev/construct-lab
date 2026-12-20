@@ -1,0 +1,854 @@
+[
+ {
+  "q": "How does the trust exhibited by LLM agents differ when directed towards other LLM agents versus human entities?",
+  "target": "2402.04559v4",
+  "answer": "Most LLM agents trust humans more than other LLM agents: when the trustee was identified as a human rather than an agent, they sent more money [3]. For example, Vicuna-33b's amount sent was much higher towards humans than towards agents ($0.40 vs. $\u22120.84) [3]. The authors summarize this as a relative preference for humans over agents in agent trust [4]. They suggest this preference may support the value of human\u2013agent collaboration [3][1].",
+  "seconds": 4.8,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "Most LLM agents trust humans more than other LLM agents: when the trustee was identified as a human rather than an agent, they sent more money.",
+    "refs": [
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "For example, Vicuna-33b's amount sent was much higher towards humans than towards agents ($0.40 vs. $\u22120.84).",
+    "refs": [
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The authors summarize this as a relative preference for humans over agents in agent trust.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "They suggest this preference may support the value of human\u2013agent collaboration.",
+    "refs": [
+     3,
+     1
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "How does the performance of a single reasoning agent compare to the three multi-agent approaches (peer review, triage-ranking, and triage-forms) in terms of the reduction in required atomistic simulations for materials discovery?",
+  "target": "2512.13930v1",
+  "answer": "The single agent outperforms trial-and-error, converging in fewer than ten iterations and reaching 100% cumulative success three times faster [1]. Peer review shows no discernible gain over the single agent, because its agents' differences were largely stochastic rather than chemically substantive [1][2]. Triage-ranking performs best, improving on the single agent by as much as 2.14 iterations on average, with most runs succeeding within two or three iterations [2]; triage-forms falls slightly below triage-ranking but beats the single agent across most energy windows [2][6]. Since each iteration requires two DFT simulations, fewer iterations directly means fewer calculations, and hierarchical reasoning cuts required atomistic calculations by up to 90% relative to trial-and-error [5][7]. This ranking holds mainly for Cu(100) targets; for M\u2013N\u2013C catalysts, other agentic designs performed comparably to or better than triage-ranking [8].",
+  "seconds": 6.2,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "The single agent outperforms trial-and-error, converging in fewer than ten iterations and reaching 100% cumulative success three times faster.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Peer review shows no discernible gain over the single agent, because its agents' differences were largely stochastic rather than chemically substantive.",
+    "refs": [
+     1,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Triage-ranking performs best, improving on the single agent by as much as 2.14 iterations on average, with most runs succeeding within two or three iterations; triage-forms falls slightly below triage-ranking but beats the single agent across most energy windows.",
+    "refs": [
+     2,
+     2,
+     6
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Since each iteration requires two DFT simulations, fewer iterations directly means fewer calculations, and hierarchical reasoning cuts required atomistic calculations by up to 90% relative to trial-and-error.",
+    "refs": [
+     5,
+     7
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "This ranking holds mainly for Cu(100) targets; for M\u2013N\u2013C catalysts, other agentic designs performed comparably to or better than triage-ranking.",
+    "refs": [
+     8
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "How does this system\u2019s agent architecture (MSM, BIM, BM, TM, DM) leverage LLM prompting to achieve dynamic functionality without pre-training?",
+  "target": "2405.16887v2",
+  "answer": "In Zhao et al.'s system, the agents are built from five modules: Machine Server (MSM), Bid Inviter (BIM), Bidder (BM), Thinking (TM), and Decision (DM) [4]. These modules use LLM reasoning to dynamically analyze shopfloor information and select suitable processing machines [4]. Each LLM-based module is defined by a system prompt, which is what gives the system its dynamic functionality without pre-training [4]. In physical shopfloor experiments, the system adapted well and achieved better makespan and stability (sample standard deviation) than approaches that required pre-training [4]. The excerpts don't describe the prompts themselves or how the modules interact during bidding and decision-making.",
+  "seconds": 3.9,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "In Zhao et al.'s system, the agents are built from five modules: Machine Server (MSM), Bid Inviter (BIM), Bidder (BM), Thinking (TM), and Decision (DM).",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "These modules use LLM reasoning to dynamically analyze shopfloor information and select suitable processing machines.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Each LLM-based module is defined by a system prompt, which is what gives the system its dynamic functionality without pre-training.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "In physical shopfloor experiments, the system adapted well and achieved better makespan and stability (sample standard deviation) than approaches that required pre-training.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The excerpts don't describe the prompts themselves or how the modules interact during bidding and decision-making.",
+    "refs": [],
+    "verdict": "UNCITED"
+   }
+  ]
+ },
+ {
+  "q": "Does using an LLM as a focus group moderator elicit quantitatively similar opinions from human participants compared to a human moderator?",
+  "target": "2409.01907v1",
+  "answer": "NOT IN LIBRARY",
+  "seconds": 3.7,
+  "refused": true,
+  "retrieved_target": true,
+  "cited_target": false,
+  "claims": []
+ },
+ {
+  "q": "How does the dominant question-answer interaction pattern in LLM-integrated agent-based models potentially hinder effective policy exploration compared to traditional agent-based simulation approaches?",
+  "target": "2608.07496v1",
+  "answer": "Chen argues that generative agent-based models (GABMs) inherit the question-answer pattern of conversational LLM interfaces, which treats users as consumers of system output rather than explorers of a possibility space [1]. Traditional ABMs made the parameter space the main object of interaction. In GABMs, each agent interaction becomes question-answering, so the whole simulation feels like something to consult for answers, and the user shifts from navigator to evaluator [4]. Even a policymaker who wants to update beliefs or build intuition gets channeled toward judging specific narrative outputs rather than mapping the space of possibilities [3]. Because policy problems are wicked and have no knowable ground truth, this mismatch creates a trust deficit that better model accuracy alone cannot fix [1][2]. Chen therefore frames trust as largely an interaction design problem and calls for interaction metaphors that restore simulation's exploratory capacity [1][3].",
+  "seconds": 4.1,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "Chen argues that generative agent-based models (GABMs) inherit the question-answer pattern of conversational LLM interfaces, which treats users as consumers of system output rather than explorers of a possibility space.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Traditional ABMs made the parameter space the main object of interaction.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "In GABMs, each agent interaction becomes question-answering, so the whole simulation feels like something to consult for answers, and the user shifts from navigator to evaluator.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Even a policymaker who wants to update beliefs or build intuition gets channeled toward judging specific narrative outputs rather than mapping the space of possibilities.",
+    "refs": [
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Because policy problems are wicked and have no knowable ground truth, this mismatch creates a trust deficit that better model accuracy alone cannot fix.",
+    "refs": [
+     1,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Chen therefore frames trust as largely an interaction design problem and calls for interaction metaphors that restore simulation's exploratory capacity.",
+    "refs": [
+     1,
+     3
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "How does varying the prompt affect the demonstrated intelligence of the agent in a wargame simulation environment?",
+  "target": "2312.01090v2",
+  "answer": "The library only partly answers this, since none of the excerpts directly compares different prompts in a wargame. The closest finding is from Sun et al.: giving the large language model prior knowledge from domain experts significantly improves its intelligence [3]. In their setup, expert prior-knowledge documents are first fed to the GPT-4 strategic agent, and then suitable prompts lead it to make decisions that become actions in the wargame [7]. The architecture's stated innovation includes using prompts to adjust the model's output, along with retrieving relevant information [5]. Prompts also follow a structured <Summary, Observations, Planning> format that turns the visual situation into semantic information for planning [4].",
+  "seconds": 3.8,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "The library only partly answers this, since none of the excerpts directly compares different prompts in a wargame.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "The closest finding is from Sun et al.: giving the large language model prior knowledge from domain experts significantly improves its intelligence.",
+    "refs": [
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "In their setup, expert prior-knowledge documents are first fed to the GPT-4 strategic agent, and then suitable prompts lead it to make decisions that become actions in the wargame.",
+    "refs": [
+     7
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The architecture's stated innovation includes using prompts to adjust the model's output, along with retrieving relevant information.",
+    "refs": [
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Prompts also follow a structured <Summary, Observations, Planning> format that turns the visual situation into semantic information for planning.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "How do the agents\u2019 decision-making processes incorporate both current market data *and* financial policy information?",
+  "target": "2406.19966v1",
+  "answer": "ASFM agents take in market data and policy information through an observation module, which prompts them with three inputs: the stock price over the past 15 days, the historical prices of the order book, and current economic policy news [6]. This sits alongside a profile prompt containing each agent's trading strategy, cash balance and stock holdings [6]. After observing price changes and economic news, agents pick a tool (Sell, Buy or Hold) from the toolset and generate code that places orders in the trading system [7][5]. In the experiments, policy information was delivered as news, such as an announcement of a Federal rate cut on the 10th day of trading [8]. Without the observation module, agents could not fully understand market conditions, and their trading became more random and volatile [8].",
+  "seconds": 4.3,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "ASFM agents take in market data and policy information through an observation module, which prompts them with three inputs: the stock price over the past 15 days, the historical prices of the order book, and current economic policy news.",
+    "refs": [
+     6
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "This sits alongside a profile prompt containing each agent's trading strategy, cash balance and stock holdings.",
+    "refs": [
+     6
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "After observing price changes and economic news, agents pick a tool (Sell, Buy or Hold) from the toolset and generate code that places orders in the trading system.",
+    "refs": [
+     7,
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "In the experiments, policy information was delivered as news, such as an announcement of a Federal rate cut on the 10th day of trading.",
+    "refs": [
+     8
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Without the observation module, agents could not fully understand market conditions, and their trading became more random and volatile.",
+    "refs": [
+     8
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "What percentage reduction in high-severity violations is achieved by combining deterministic rules with a locally run LLM checker, compared to using deterministic rules alone?",
+  "target": "2611.11541v1",
+  "answer": "Adding the LLM checker to deterministic rules reduced the proportion of episodes with a high-severity error by **3.5 percentage points** (95% CI: \u22126.3, \u22120.7) in the exploratory analysis pooled across six agents [1][2]. The proportion fell from 16.7% (95% CI: 11.0, 22.3) with rules alone to 13.2% (95% CI: 8.0, 18.4) with rules plus the checker [2]. The excerpts state this as an absolute difference in percentage points, not as a relative percentage reduction [2]. For individual agents, the estimates ranged from \u22121.0 to \u22127.3 percentage points, and no 95% CI excluded zero [2][3]. The checker was run locally so that no data left the hospital and the intervention stayed identical across agents [5].",
+  "seconds": 5.4,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "Adding the LLM checker to deterministic rules reduced the proportion of episodes with a high-severity error by **3.5 percentage points** (95% CI: \u22126.3, \u22120.7) in the exploratory analysis pooled across six agents.",
+    "refs": [
+     1,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The proportion fell from 16.7% (95% CI: 11.0, 22.3) with rules alone to 13.2% (95% CI: 8.0, 18.4) with rules plus the checker.",
+    "refs": [
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The excerpts state this as an absolute difference in percentage points, not as a relative percentage reduction.",
+    "refs": [
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "For individual agents, the estimates ranged from \u22121.0 to \u22127.3 percentage points, and no 95% CI excluded zero.",
+    "refs": [
+     2,
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The checker was run locally so that no data left the hospital and the intervention stayed identical across agents.",
+    "refs": [
+     5
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Within the simulated information environment, how much more predictive of an agent\u2019s response to misinformation is its assigned mental schema compared to its professional background?",
+  "target": "2511.04697v1",
+  "answer": "The excerpts do not give a figure for how much more predictive mental schema is than profession. They only say that schema had the stronger influence.\n\n- **Direction of the effect:** An agent's interpretation of information was more strongly influenced by mental schemas than by professional background [1]. Responses were relatively consistent across professions but differed significantly across cognitive predispositions [1][2].\n- **Closest numbers available:** Agreement was 0.53 between conspiracy and susceptible agents, and 0.33 between conspiracy and normal agents [2]. The authors take this to mean mental states affect responses to misinformation more than professions do [2].\n- **Performance:** Conspiracy and susceptible personas were worse at detecting misinformation than the normal persona [1].",
+  "seconds": 6.5,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "The excerpts do not give a figure for how much more predictive mental schema is than profession.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "They only say that schema had the stronger influence.\n\n- **Direction of the effect:** An agent's interpretation of information was more strongly influenced by mental schemas than by professional background.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Responses were relatively consistent across professions but differed significantly across cognitive predispositions.\n- **Closest numbers available:** Agreement was 0.53 between conspiracy and susceptible agents, and 0.33 between conspiracy and normal agents.",
+    "refs": [
+     1,
+     2,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The authors take this to mean mental states affect responses to misinformation more than professions do.\n- **Performance:** Conspiracy and susceptible personas were worse at detecting misinformation than the normal persona.",
+    "refs": [
+     2,
+     1
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Within the surveyed literature, how are researchers specifically categorizing and addressing the challenges of \u201chuman alignment\u201d when integrating LLMs into agent-based simulations of social systems?",
+  "target": "2312.11970v1",
+  "answer": "Gao et al. (2023) frame \"human alignment\" as one of two linked challenges, alongside personalization. Alignment matters because LLM agents lack domain knowledge in specific areas, which leads to irrational decisions [1]. They sort the remedies into two groups [1][2]:\n- **Prompt engineering:** supplying domain-specific task instructions, background knowledge, generation patterns and examples, plus reflection and memory modules [1][2].\n- **Tuning:** fine-tuning on domain datasets or expert feedback, as with Med-PaLM, which was guided by five clinicians [2].\n\nThe same survey also cites Stable Alignment, a three-stage framework that teaches LLMs social alignment through simulated social interactions, detailed feedback and progressive refinement of responses [3]. Xie et al. (2024) instead treat alignment as an empirical question, reporting \"behavioral alignment\" between agent and human trust that is especially high for GPT-4 [7].",
+  "seconds": 5.5,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "Gao et al. (2023) frame \"human alignment\" as one of two linked challenges, alongside personalization.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "Alignment matters because LLM agents lack domain knowledge in specific areas, which leads to irrational decisions.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "They sort the remedies into two groups:\n- **Prompt engineering:** supplying domain-specific task instructions, background knowledge, generation patterns and examples, plus reflection and memory modules.\n- **Tuning:** fine-tuning on domain datasets or expert feedback, as with Med-PaLM, which was guided by five clinicians.",
+    "refs": [
+     1,
+     2,
+     1,
+     2,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The same survey also cites Stable Alignment, a three-stage framework that teaches LLMs social alignment through simulated social interactions, detailed feedback and progressive refinement of responses.",
+    "refs": [
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Xie et al. (2024) instead treat alignment as an empirical question, reporting \"behavioral alignment\" between agent and human trust that is especially high for GPT-4.",
+    "refs": [
+     7
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Does value similarity impact the development of trust and interpersonal closeness between LLM agents equally across English and Japanese languages?",
+  "target": "2507.11979v2",
+  "answer": "**Partly: the direction is the same in both languages, but the score levels differ.** The excerpts do not say whether the *strength* of the similarity effect differs between English and Japanese.\n\n- **Same direction in both languages:** Greater value similarity was linked to higher trust and closeness (IOS) ratings in every language, dialogue task, and value classification tested (all p < .001) [5].\n- **Higher scores in Japanese:** Japanese dialogues produced significantly higher scores than English for trust with basic values, IOS with basic values, and IOS with higher-order values [5]. Language also interacted with dialogue topic for those three measures [5].\n- **One exception:** For trust with higher-order values, language had no main effect and no interaction [5]. The authors suggest that broader, more abstract values may weaken language's role as a cultural signal [4].\n- **Authors' framing:** They describe their findings as showing both universal and language-dependent aspects of how values shape relationship formation [7].",
+  "seconds": 4.8,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "**Partly: the direction is the same in both languages, but the score levels differ.** The excerpts do not say whether the *strength* of the similarity effect differs between English and Japanese.\n\n- **Same direction in both languages:** Greater value similarity was linked to higher trust and closeness (IOS) ratings in every language, dialogue task, and value classification tested (all p < .001).\n- **Higher scores in Japanese:** Japanese dialogues produced significantly higher scores than English for trust with basic values, IOS with basic values, and IOS with higher-order values.",
+    "refs": [
+     5,
+     5
+    ],
+    "verdict": "PARTIAL"
+   },
+   {
+    "claim": "Language also interacted with dialogue topic for those three measures.\n- **One exception:** For trust with higher-order values, language had no main effect and no interaction.",
+    "refs": [
+     5,
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The authors suggest that broader, more abstract values may weaken language's role as a cultural signal.\n- **Authors' framing:** They describe their findings as showing both universal and language-dependent aspects of how values shape relationship formation.",
+    "refs": [
+     4,
+     7
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Can a quantitative metric based on aligning simulated multivariate time series with empirical data using Dynamic Time Warping effectively assess the structural realism of social simulations beyond simply verifying final outcomes?",
+  "target": "2604.11466v1",
+  "answer": "The SLALOM paper argues that it can, though excerpts mostly present this as a proposal rather than demonstrated proof. It uses DTW to align simulated trajectories with empirical ground truth as a quantitative metric of structural realism, shifting validation from final outcomes to process fidelity [1][4]. The framework aggregates normalized DTW scores across multiple variables, such as sentiment, volatility, and diversity, rather than relying on a single metric [2][5]. A low aggregate score indicates the simulation unfolded in the correct order and relative duration, which the authors say validates causal structure rather than only the final output [5]. The authors note limitations: the method depends on scarce high-frequency longitudinal data, and DTW cannot handle branching, looping, or non-linear social time [7].",
+  "seconds": 4.1,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "The SLALOM paper argues that it can, though excerpts mostly present this as a proposal rather than demonstrated proof.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "It uses DTW to align simulated trajectories with empirical ground truth as a quantitative metric of structural realism, shifting validation from final outcomes to process fidelity.",
+    "refs": [
+     1,
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The framework aggregates normalized DTW scores across multiple variables, such as sentiment, volatility, and diversity, rather than relying on a single metric.",
+    "refs": [
+     2,
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "A low aggregate score indicates the simulation unfolded in the correct order and relative duration, which the authors say validates causal structure rather than only the final output.",
+    "refs": [
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The authors note limitations: the method depends on scarce high-frequency longitudinal data, and DTW cannot handle branching, looping, or non-linear social time.",
+    "refs": [
+     7
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "What specific interaction mode (step-by-step dialogue or single prompt) yields more reliable flowsheet construction for novice users?",
+  "target": "2601.11650v2",
+  "answer": "The excerpts call the **step-by-step dialogue mode** more reliable overall, but they don't directly test which mode is more reliable for novices specifically.\n\n- **Step-by-step:** This mode gives \"reliable, guided construction suitable for educational contexts\" [2]. It produced correct outcomes with only minor presentation issues [8], with no problematic or unnecessary tool calls [4].\n- **Single prompt:** This mode \"produced less consistent results,\" including attempts to set unspecified variables and redundant tool calls [7][3].\n- **The catch for novices:** Step-by-step requires detailed prompts that demand substantial domain knowledge, and inexperienced engineers would struggle to write the needed instructions [4][6]. The single-prompt mode suits users with some process engineering knowledge and still needs expert oversight [1][3], though it can let novices build functional flowsheets from simple descriptions [7].",
+  "seconds": 5.7,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "The excerpts call the **step-by-step dialogue mode** more reliable overall, but they don't directly test which mode is more reliable for novices specifically.\n\n- **Step-by-step:** This mode gives \"reliable, guided construction suitable for educational contexts\".",
+    "refs": [
+     2
+    ],
+    "verdict": "PARTIAL"
+   },
+   {
+    "claim": "It produced correct outcomes with only minor presentation issues, with no problematic or unnecessary tool calls.\n- **Single prompt:** This mode \"produced less consistent results,\" including attempts to set unspecified variables and redundant tool calls.\n- **The catch for novices:** Step-by-step requires detailed prompts that demand substantial domain knowledge, and inexperienced engineers would struggle to write the needed instructions.",
+    "refs": [
+     8,
+     4,
+     7,
+     3,
+     4,
+     6
+    ],
+    "verdict": "PARTIAL"
+   },
+   {
+    "claim": "The single-prompt mode suits users with some process engineering knowledge and still needs expert oversight, though it can let novices build functional flowsheets from simple descriptions.",
+    "refs": [
+     1,
+     3,
+     7
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "What specific improvements in performance were observed when transitioning from a single-agent LLM configuration to a multi-agent LLM configuration in terms of reducing implementation errors and hallucinations during tensor network simulations?",
+  "target": "2601.10194v1",
+  "answer": "The excerpts describe the improvement qualitatively but give no specific error-rate numbers comparing the single-agent and multi-agent setups. The multi-agent configuration substantially reduced implementation errors and hallucinations compared to simpler architectures [6]. Adding in-context learning to a single agent already improved performance substantially, and multi-agent decomposition added further gains by enabling focused expertise and iterative validation [1]. The multi-agent architecture consistently outperformed both the baseline and single-agent configurations across all LLM backends tested [7]. It reached roughly a 90% success rate across the three benchmark tasks [1][6].",
+  "seconds": 3.8,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "The excerpts describe the improvement qualitatively but give no specific error-rate numbers comparing the single-agent and multi-agent setups.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "The multi-agent configuration substantially reduced implementation errors and hallucinations compared to simpler architectures.",
+    "refs": [
+     6
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Adding in-context learning to a single agent already improved performance substantially, and multi-agent decomposition added further gains by enabling focused expertise and iterative validation.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The multi-agent architecture consistently outperformed both the baseline and single-agent configurations across all LLM backends tested.",
+    "refs": [
+     7
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "It reached roughly a 90% success rate across the three benchmark tasks.",
+    "refs": [
+     1,
+     6
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "How does the proposed interaction paradigm aim to address the cognitive burden placed on users in current human-agent collaboration systems?",
+  "target": "2603.11677v1",
+  "answer": "He et al. propose **simulation-in-the-loop**, a paradigm where users and agents explore simulated future trajectories before committing to decisions [1].\n\n- **The problem:** In current systems, users approve or correct individual actions without seeing what follows. This forces them to mentally simulate long-term effects, which is cognitively demanding and often inaccurate [1][2].\n- **The asymmetry:** Agents can explore many possible actions and their impacts, but users see only the single path the agent proposes [2].\n- **The fix:** The system generates and visualizes possible outcomes across multiple paths. This turns intervention from reactive guesswork into informed, proactive exploration [1][2].\n- **Added benefit:** Exploring simulated futures can help users discover latent constraints, preferences, and valuable alternatives they would otherwise miss [1][2].",
+  "seconds": 5.3,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "He et al. propose **simulation-in-the-loop**, a paradigm where users and agents explore simulated future trajectories before committing to decisions.\n\n- **The problem:** In current systems, users approve or correct individual actions without seeing what follows.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "This forces them to mentally simulate long-term effects, which is cognitively demanding and often inaccurate.\n- **The asymmetry:** Agents can explore many possible actions and their impacts, but users see only the single path the agent proposes.\n- **The fix:** The system generates and visualizes possible outcomes across multiple paths.",
+    "refs": [
+     1,
+     2,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "This turns intervention from reactive guesswork into informed, proactive exploration.\n- **Added benefit:** Exploring simulated futures can help users discover latent constraints, preferences, and valuable alternatives they would otherwise miss.",
+    "refs": [
+     1,
+     2,
+     1,
+     2
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Does a defense agent trained solely on clean data perform comparably in an adversarial setting to one trained on adversarial examples?",
+  "target": "2405.20770v4",
+  "answer": "NOT IN LIBRARY",
+  "seconds": 1.5,
+  "refused": true,
+  "retrieved_target": true,
+  "cited_target": false,
+  "claims": []
+ },
+ {
+  "q": "How does this platform attempt to maintain simulation reliability over extended periods, beyond simply initial error prevention?",
+  "target": "2410.04360v3",
+  "answer": "GenSim tackles the risk that unexpected results accumulate and amplify as a simulation runs, which earlier LLM-agent platforms could not correct [4]. It offers two correction strategies: GPT-4o acting as a judge to score or revise simulated results, or interfaces that let real humans do the same [4]. The scores feed PPO fine-tuning of the backbone LLMs, and the revised actions feed SFT [4]. In multi-round runs, the models fine-tuned in one round simulate the next, and the gains over no correction keep growing as rounds increase [1]. SFT outperformed PPO, likely because revised actions carry more effective and comprehensive information [1].",
+  "seconds": 4.6,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "GenSim tackles the risk that unexpected results accumulate and amplify as a simulation runs, which earlier LLM-agent platforms could not correct.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "It offers two correction strategies: GPT-4o acting as a judge to score or revise simulated results, or interfaces that let real humans do the same.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The scores feed PPO fine-tuning of the backbone LLMs, and the revised actions feed SFT.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "In multi-round runs, the models fine-tuned in one round simulate the next, and the gains over no correction keep growing as rounds increase.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "SFT outperformed PPO, likely because revised actions carry more effective and comprehensive information.",
+    "refs": [
+     1
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Does the system utilize logical reasoning to maintain narrative consistency when extending a given story beyond its initial parameters?",
+  "target": "2408.11801v1",
+  "answer": "Yes, Story3D-Agent uses rigorous logical reasoning when extending a story, and the LLMs must explain the rationale behind the new content to keep the continuation precise [6][5]. The authors report that extending a narrative on the basis of stringent logical reasoning is essential [5]. The continuation must be executable with the three pre-defined function libraries and follow specified conditions such as comedy or tragedy [2]. Reasoning is meant to integrate the new story smoothly with the context and content of the original narrative [2]. In the *Friendship* example, the continuation stayed coherent with the original (for instance, the kitten and puppy return to their earlier states) and met the \"happy ending\" condition without introducing misleading plots [1][3].",
+  "seconds": 3.9,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "Yes, Story3D-Agent uses rigorous logical reasoning when extending a story, and the LLMs must explain the rationale behind the new content to keep the continuation precise.",
+    "refs": [
+     6,
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The authors report that extending a narrative on the basis of stringent logical reasoning is essential.",
+    "refs": [
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "The continuation must be executable with the three pre-defined function libraries and follow specified conditions such as comedy or tragedy.",
+    "refs": [
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Reasoning is meant to integrate the new story smoothly with the context and content of the original narrative.",
+    "refs": [
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "In the *Friendship* example, the continuation stayed coherent with the original (for instance, the kitten and puppy return to their earlier states) and met the \"happy ending\" condition without introducing misleading plots.",
+    "refs": [
+     1,
+     3
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "How does dynamically tracking real dependencies between agents impact the degree of parallelism achievable in LLM-based multi-agent simulations compared to simulations using global synchronization?",
+  "target": "2411.03519v1",
+  "answer": "Dynamically tracking real dependencies greatly increases achievable parallelism compared to global synchronization. Global step-wise synchronization creates an implicit all-to-all dependency between agents in consecutive steps, which makes many agents wait unnecessarily and limits concurrent LLM queries [7][6]. In a full-day 25-agent simulation, there were on average only 1.94 concurrent LLM queries, yet each agent actually depended on only 1.85 agents from the prior step rather than all 25 [7][5]. AI Metropolis tracks real dependencies at runtime using agents' temporal-spatial relationships, which removes most false dependencies and lets some agents advance ahead of others, enabling larger inference batch sizes [2]. As a result, it outperforms parallel simulation with global synchronization by 1.3\u00d7 to 4.15\u00d7, with speedups growing as GPUs are added (from 1.44\u00d7 on one L4 GPU to 1.67\u00d7 on 8 GPUs over parallel-sync), and it approaches optimal performance as agent count increases [3][1].",
+  "seconds": 3.5,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "Dynamically tracking real dependencies greatly increases achievable parallelism compared to global synchronization.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "Global step-wise synchronization creates an implicit all-to-all dependency between agents in consecutive steps, which makes many agents wait unnecessarily and limits concurrent LLM queries.",
+    "refs": [
+     7,
+     6
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "In a full-day 25-agent simulation, there were on average only 1.94 concurrent LLM queries, yet each agent actually depended on only 1.85 agents from the prior step rather than all 25.",
+    "refs": [
+     7,
+     5
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "AI Metropolis tracks real dependencies at runtime using agents' temporal-spatial relationships, which removes most false dependencies and lets some agents advance ahead of others, enabling larger inference batch sizes.",
+    "refs": [
+     2
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "As a result, it outperforms parallel simulation with global synchronization by 1.3\u00d7 to 4.15\u00d7, with speedups growing as GPUs are added (from 1.44\u00d7 on one L4 GPU to 1.67\u00d7 on 8 GPUs over parallel-sync), and it approaches optimal performance as agent count increases.",
+    "refs": [
+     3,
+     1
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "Does combining LLMs with simulation models demonstrably improve decision-making accuracy compared to using either approach in isolation?",
+  "target": "2505.13761v2",
+  "answer": "**No, the excerpts do not show this.** Kleiman et al. propose combining simulations with LLM-based AI Agents to offset each tool's weaknesses, such as LLM hallucinations and hard-to-use simulation inputs and outputs [1][6]. They do not report accuracy gains over either approach alone. They say measures like prediction accuracy and decision-making support \"should be applied to establish a strong performance baseline,\" and that rigorous validation of accuracy and reliability is future work [3]. Liang et al. found their chemical-process agent gave no fundamentally incorrect suggestions, but it also stated implausible energy-savings figures (20\u201340%) without marking them as unverified [4]. Chen argues that even a much more reliable LLM-driven simulation, if used to seek definitive answers, would still suppress the exploratory engagement that policy simulation needs [2].",
+  "seconds": 5.9,
+  "refused": false,
+  "retrieved_target": true,
+  "cited_target": true,
+  "claims": [
+   {
+    "claim": "**No, the excerpts do not show this.** Kleiman et al. propose combining simulations with LLM-based AI Agents to offset each tool's weaknesses, such as LLM hallucinations and hard-to-use simulation inputs and outputs.",
+    "refs": [
+     1,
+     6
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "They do not report accuracy gains over either approach alone.",
+    "refs": [],
+    "verdict": "UNCITED"
+   },
+   {
+    "claim": "They say measures like prediction accuracy and decision-making support \"should be applied to establish a strong performance baseline,\" and that rigorous validation of accuracy and reliability is future work.",
+    "refs": [
+     3
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Liang et al. found their chemical-process agent gave no fundamentally incorrect suggestions, but it also stated implausible energy-savings figures (20\u201340%) without marking them as unverified.",
+    "refs": [
+     4
+    ],
+    "verdict": "SUPPORTED"
+   },
+   {
+    "claim": "Chen argues that even a much more reliable LLM-driven simulation, if used to seek definitive answers, would still suppress the exploratory engagement that policy simulation needs.",
+    "refs": [
+     2
+    ],
+    "verdict": "SUPPORTED"
+   }
+  ]
+ },
+ {
+  "q": "What learning-rate schedule was used to pretrain Llama 3?",
+  "target": null,
+  "answer": "NOT IN LIBRARY",
+  "seconds": 1.6,
+  "refused": true,
+  "retrieved_target": null,
+  "cited_target": null,
+  "claims": []
+ },
+ {
+  "q": "How does the Raft consensus algorithm elect a leader?",
+  "target": null,
+  "answer": "NOT IN LIBRARY",
+  "seconds": 0.6,
+  "refused": true,
+  "retrieved_target": null,
+  "cited_target": null,
+  "claims": []
+ },
+ {
+  "q": "What is the melting point of tungsten?",
+  "target": null,
+  "answer": "NOT IN LIBRARY",
+  "seconds": 1.3,
+  "refused": true,
+  "retrieved_target": null,
+  "cited_target": null,
+  "claims": []
+ }
+]

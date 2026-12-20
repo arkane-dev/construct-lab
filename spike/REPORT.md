@@ -78,6 +78,21 @@ One question per paper, written by a model from that paper's abstract, plus thre
 | Out-of-scope questions refused | 3 / 3 |
 | Median answer time | 4.9 s |
 
+**With Claude (2026-12-20).** The same 23 questions, answered by `claude-opus-5-5` through the Anthropic API, checked by the same local `gemma3-27b`. Results: `qa/results-claude-opus-5-5.json`.
+
+| Measure | Qwen3 30B | Claude Opus 5.5 |
+|---|---|---|
+| Answered | 18 / 20 | 18 / 20 (2 "not in library" with the right excerpts retrieved, one the same as Qwen's) |
+| Answer cites the right paper | 18 / 20 | 18 / 20 |
+| Claims supported | 79 / 90 | 71 / 83 |
+| Partly supported | 6 | 3 |
+| Unsupported | 0 | 0 |
+| Sentences with no citation | 5 | 9 (6 say what the excerpts don't cover, 3 are claims) |
+| Out-of-scope refused | 3 / 3 | 3 / 3 |
+| Median answer time | 4.9 s | 4.1 s |
+
+Claude flags gaps more: two thirds of its uncited sentences say what the excerpts don't state.
+
 - The local model is good enough to build on. Retrieval is strong at this size.
 - The claim check should drop or re-cite uncited sentences, as the Zettelkasten's check does with unsupported claims.
 - **Caveats.** Questions written from abstracts are easier than real ones. The judge is local and lenient. 20 papers is small: retrieval at 500+ papers needs testing, and probably a reranker (`Qwen3-Reranker` is installed).

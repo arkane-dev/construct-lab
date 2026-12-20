@@ -5,7 +5,7 @@
     python qa.py eval [model]     answer every question, check each cited claim, write results-<model>.json
 
 Answers come from one model. Claims are judged by a different one, so a model doesn't mark its own work.
-Everything runs through an OpenAI-compatible API (Ollama here). Claude and Bedrock plug in the same way later.
+Local models run through Ollama's OpenAI-compatible API. Models named claude-* use the Anthropic SDK.
 """
 import json
 import re
@@ -42,6 +42,11 @@ def embed(texts: list[str]) -> np.ndarray:
 
 
 def chat(model: str, prompt: str, system: str = '') -> str:
+    if model.startswith('claude'):  # the Anthropic API, through its own SDK (ANTHROPIC_API_KEY or ant auth login)
+        import anthropic
+        r = anthropic.Anthropic().messages.create(model=model, max_tokens=4096, system=system or anthropic.NOT_GIVEN,
+                                                  messages=[{'role': 'user', 'content': prompt}])
+        return ''.join(b.text for b in r.content if b.type == 'text').strip()
     msgs = ([{'role': 'system', 'content': system}] if system else []) + [{'role': 'user', 'content': prompt}]
     return API.chat.completions.create(model=model, messages=msgs, temperature=0).choices[0].message.content.strip()
 
