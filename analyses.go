@@ -107,10 +107,11 @@ func (a *App) RunAnalysis(root, dataset string, spec AnalysisSpec) (AnalysisRun,
 	if d.Variables == nil {
 		d.Variables = []Variable{}
 	}
-	if d.Steps == nil {
-		d.Steps = []DataStep{}
+	steps, err := a.resolveSteps(pr.Path, d.Name, d.Steps, nil)
+	if err != nil {
+		return AnalysisRun{}, err
 	}
-	req["variables"], req["steps"], req["spec"] = d.Variables, d.Steps, spec
+	req["variables"], req["steps"], req["spec"] = d.Variables, steps, spec
 	var result map[string]any
 	if err := dataCall(a, "/stats/run", req, &result); err != nil {
 		return AnalysisRun{}, err
@@ -315,7 +316,11 @@ func str(v any) string {
 // analysisScript is the analysis as Python: the recipe and spec written out, run through the
 // same code as the app.
 func analysisScript(root string, d Dataset, spec AnalysisSpec, req map[string]any, runID string, now time.Time) string {
-	recipe, _ := json.MarshalIndent(map[string]any{"variables": d.Variables, "steps": d.Steps}, "", "    ")
+	st := d.Steps
+	if rs, ok := req["steps"].([]DataStep); ok {
+		st = relativeWith(root, rs) // merged datasets, with paths from the project folder
+	}
+	recipe, _ := json.MarshalIndent(map[string]any{"variables": d.Variables, "steps": st}, "", "    ")
 	sp, _ := json.MarshalIndent(spec, "", "    ")
 	src, py := "", "python"
 	if dd, err := dataDir(); err == nil {
@@ -351,8 +356,23 @@ ROOT = Path(__file__).resolve().parents[2]
 RECIPE = json.loads(r'''%s''')
 SPEC = json.loads(r'''%s''')
 
+
+
+def merged(spec):
+    """A dataset that a merge step joins, after its own steps."""
+    if spec.get('table'):
+        d = pd.DataFrame(spec['table']['rows'], columns=spec['table']['columns'])
+    else:
+        d, _ = load.read(str(ROOT / spec['path']), spec.get('sheet', ''))
+    d, rs = steps.run(steps.apply_missing(d, spec.get('variables') or []), spec.get('steps') or [], merged)
+    for i, r in enumerate(rs, 1):
+        if r['error']:
+            raise steps.StepError(f'step {i} of the merged dataset failed: {r["error"]}')
+    return d
+
+
 %s
-df, step_results = steps.run(steps.apply_missing(df, RECIPE['variables']), RECIPE['steps'])
+df, step_results = steps.run(steps.apply_missing(df, RECIPE['variables']), RECIPE['steps'], merged)
 for i, r in enumerate(step_results, 1):
     if r['error']:
         raise SystemExit(f'step {i} fails: {r["error"]}')
@@ -362,6 +382,31 @@ print()
 print(result['markdown'])
 `, analysisName(spec), now.Format(time.RFC3339), runID, d.Name, src, py, filepath.ToSlash(filepath.Join("analysis", "scripts", "<this file>")),
 		recipe, sp, load)
+}
+
+// relativeWith copies steps with each merged dataset's path made relative to root, so the
+// script reruns from the project folder.
+func relativeWith(root string, steps []DataStep) []DataStep {
+	out := make([]DataStep, len(steps))
+	for i, st := range steps {
+		if st.With != nil {
+			w := make(map[string]any, len(st.With))
+			for k, v := range st.With {
+				w[k] = v
+			}
+			if p, ok := w["path"].(string); ok {
+				if rel, err := filepath.Rel(root, p); err == nil {
+					w["path"] = filepath.ToSlash(rel)
+				}
+			}
+			if inner, ok := w["steps"].([]DataStep); ok {
+				w["steps"] = relativeWith(root, inner)
+			}
+			st.With = w
+		}
+		out[i] = st
+	}
+	return out
 }
 
 func analysisRecord(r tracking.Run) AnalysisRecord {

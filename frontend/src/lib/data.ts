@@ -12,14 +12,19 @@ export const stepKinds = [
 	{ value: 'compute', label: 'Compute a variable' },
 	{ value: 'recode', label: 'Recode values' },
 	{ value: 'filter', label: 'Keep rows where…' },
-	{ value: 'drop_missing', label: 'Drop rows with missing values' }
+	{ value: 'drop_missing', label: 'Drop rows with missing values' },
+	{ value: 'merge', label: 'Merge another dataset' },
+	{ value: 'reshape_wide', label: 'Long to wide' }
 ];
 
 export const exprHelp =
 	'Use variable names (in `backticks` if they have spaces), numbers, "text", + - * / ** %, == != < <= > >=, and, or, not, in [1, 2], and abs, sqrt, log, log10, exp, round, missing, mean, sum, min, max.';
 
 export function newStep(kind: string): DataStep {
-	return { kind, target: '', expr: '', source: '', rules: [], otherwise: kind === 'recode' ? 'copy' : '', variables: [], reason: '', off: false };
+	return {
+		kind, target: '', expr: '', source: '', rules: [], otherwise: kind === 'recode' ? 'copy' : '', variables: [],
+		dataset: '', on: [], how: kind === 'merge' ? 'left' : '', key: '', values: [], reason: '', off: false
+	} as DataStep;
 }
 
 /** "1 = Disagree; 5 = Agree" ⇄ { "1": "Disagree", "5": "Agree" } */
@@ -73,6 +78,10 @@ export function stepLine(s: DataStep): string {
 			return `Keep rows where ${s.expr || '?'}`;
 		case 'drop_missing':
 			return `Drop rows missing ${(s.variables ?? []).join(', ') || 'any variable'}`;
+		case 'merge':
+			return `Merge ${s.dataset || '?'} on ${(s.on ?? []).join(', ') || '?'} (${s.how || 'left'} join)`;
+		case 'reshape_wide':
+			return `One row per ${(s.variables ?? []).join(', ') || '?'}, a column for each ${s.key || '?'}`;
 	}
 	return s.kind;
 }

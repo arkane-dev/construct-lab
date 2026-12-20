@@ -44,7 +44,10 @@ def run(q: RunQuery):
     from . import tests
     src = data_api.Source(path=q.path, sheet=q.sheet, table=data_api.Table(**q.table) if q.table else None)
     raw, _, _ = data_api._raw(src)
-    df, results = stp.run(stp.apply_missing(raw, q.variables), q.steps)
+    try:
+        df, results = data_api.prepared({'variables': q.variables, 'steps': q.steps}, raw=raw)
+    except stp.StepError as e:
+        raise HTTPException(400, str(e)) from None
     bad = next((i for i, r in enumerate(results) if r['error']), None)
     if bad is not None:
         raise HTTPException(400, f'step {bad + 1} of the dataset fails ({results[bad]["error"]}). Fix it in the Data tab first')

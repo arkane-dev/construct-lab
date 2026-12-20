@@ -634,8 +634,14 @@ export namespace main {
 	    rules: string[][];
 	    otherwise: string;
 	    variables: string[];
+	    dataset: string;
+	    on: string[];
+	    how: string;
+	    key: string;
+	    values: string[];
 	    reason: string;
 	    off: boolean;
+	    with?: Record<string, any>;
 	
 	    static createFrom(source: any = {}) {
 	        return new DataStep(source);
@@ -650,8 +656,14 @@ export namespace main {
 	        this.rules = source["rules"];
 	        this.otherwise = source["otherwise"];
 	        this.variables = source["variables"];
+	        this.dataset = source["dataset"];
+	        this.on = source["on"];
+	        this.how = source["how"];
+	        this.key = source["key"];
+	        this.values = source["values"];
 	        this.reason = source["reason"];
 	        this.off = source["off"];
+	        this.with = source["with"];
 	    }
 	}
 	export class VarSummary {
@@ -702,6 +714,7 @@ export namespace main {
 	    columns: string[];
 	    rows: any[][];
 	    total: number;
+	    matched: number;
 	    raw_total: number;
 	    steps: StepResult[];
 	    summaries: Record<string, VarSummary>;
@@ -715,6 +728,7 @@ export namespace main {
 	        this.columns = source["columns"];
 	        this.rows = source["rows"];
 	        this.total = source["total"];
+	        this.matched = source["matched"];
 	        this.raw_total = source["raw_total"];
 	        this.steps = this.convertValues(source["steps"], StepResult);
 	        this.summaries = this.convertValues(source["summaries"], VarSummary, true);
@@ -737,6 +751,22 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class DataViewOpts {
+	    sort: string;
+	    desc: boolean;
+	    search: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataViewOpts(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sort = source["sort"];
+	        this.desc = source["desc"];
+	        this.search = source["search"];
+	    }
 	}
 	export class Variable {
 	    name: string;

@@ -140,6 +140,8 @@ export function ReadText(arg1:string,arg2:string):Promise<main.FileText>;
 
 export function RecentProjects():Promise<Array<main.Project>>;
 
+export function RenameDataset(arg1:string,arg2:string,arg3:string):Promise<void>;
+
 export function RenamePath(arg1:string,arg2:string,arg3:string):Promise<main.FileEntry>;
 
 export function RerunLaunch(arg1:string,arg2:string):Promise<main.Launch>;
@@ -214,7 +216,7 @@ export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
 
 export function UpdatePaperSource(arg1:string,arg2:string,arg3:boolean):Promise<main.SourceStatus>;
 
-export function ViewDataset(arg1:string,arg2:main.Dataset,arg3:number,arg4:number,arg5:boolean):Promise<main.DataView>;
+export function ViewDataset(arg1:string,arg2:main.Dataset,arg3:number,arg4:number,arg5:boolean,arg6:main.DataViewOpts):Promise<main.DataView>;
 
 export function WriteResultsDraft(arg1:string):Promise<string>;
 

@@ -82,7 +82,7 @@ func TestDatasets(t *testing.T) {
 	if len(list) != 2 || list[0].Steps != 2 || list[0].Source != "data/raw/Survey 2026.csv" || list[0].Error != "" {
 		t.Errorf("list: %+v", list)
 	}
-	v, err := a.ViewDataset(root, got, 10, 50, false)
+	v, err := a.ViewDataset(root, got, 10, 50, false, DataViewOpts{})
 	if err != nil || v.Total != 3 || (*last)["offset"] != 10 || (*last)["route"] != "/data/view" {
 		t.Errorf("view: %+v %v %v", v, err, *last)
 	}
@@ -147,5 +147,83 @@ func TestEveryTestHasRoles(t *testing.T) {
 	}
 	if len(testRoles) != len(testCatalog) {
 		t.Errorf("roles for %d tests, catalog has %d", len(testRoles), len(testCatalog))
+	}
+}
+
+func TestMergeRenameAndLocks(t *testing.T) {
+	last := fakeData(t)
+	a, root := project(t)
+	os.MkdirAll(filepath.Join(root, "data"), 0o755)
+	os.WriteFile(filepath.Join(root, "data", "people.csv"), []byte("id\n1\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "data", "visits.csv"), []byte("id\n1\n"), 0o644)
+	people, _ := a.NewDataset(root, "people", DataSource{Kind: "file", Path: "data/people.csv"})
+	visits, _ := a.NewDataset(root, "visits", DataSource{Kind: "file", Path: "data/visits.csv"})
+	visits.Steps = []DataStep{{Kind: "filter", Expr: "id > 0"}}
+	if err := a.SaveDataset(root, visits); err != nil {
+		t.Fatal(err)
+	}
+	people.Steps = []DataStep{{Kind: "merge", Dataset: "visits", On: []string{"id"}, How: "left"}}
+	if err := a.SaveDataset(root, people); err != nil {
+		t.Fatal(err)
+	}
+	// The view sends the merged dataset's recipe along, and the view options.
+	if _, err := a.ViewDataset(root, people, 0, 10, false, DataViewOpts{Sort: "id", Search: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	steps := (*last)["steps"].([]DataStep)
+	if w := steps[0].With; w == nil || !strings.HasSuffix(w["path"].(string), "visits.csv") || len(w["steps"].([]DataStep)) != 1 || (*last)["sort"] != "id" {
+		t.Fatalf("request: %+v", *last)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "analysis", "datasets", "people.toml"))
+	if strings.Contains(string(b), "with") {
+		t.Error("the resolved recipe was saved")
+	}
+	// A loop is refused.
+	visits.Steps = append(visits.Steps, DataStep{Kind: "merge", Dataset: "people", On: []string{"id"}})
+	a.SaveDataset(root, visits)
+	if _, err := a.ViewDataset(root, people, 0, 10, false, DataViewOpts{}); err == nil || !strings.Contains(err.Error(), "leads back") {
+		t.Fatalf("loop: %v", err)
+	}
+	visits.Steps = visits.Steps[:1]
+	a.SaveDataset(root, visits)
+
+	// Renaming updates merges and the plan.
+	st, _ := a.PlanState(root)
+	st.Plan.Hypotheses = []Hypothesis{{ID: "H1", Dataset: "visits"}}
+	if _, err := a.SavePlan(root, st.Plan); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.RenameDataset(root, "visits", "people"); err == nil {
+		t.Error("renamed onto an existing dataset")
+	}
+	if err := a.RenameDataset(root, "visits", "clinic-visits"); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := readDataset(root, "people")
+	st, _ = a.PlanState(root)
+	if p.Steps[0].Dataset != "clinic-visits" || st.Plan.Hypotheses[0].Dataset != "clinic-visits" {
+		t.Fatalf("after rename: %+v %+v", p.Steps, st.Plan.Hypotheses)
+	}
+	if m := mergedRecipes(root, "people"); len(m) != 1 || m["clinic-visits"] == "" {
+		t.Fatalf("merged: %v", m)
+	}
+
+	// Locked recipes: a merged dataset that changes is a deviation, and a locked dataset keeps its name.
+	b, _ = os.ReadFile(filepath.Join(root, "analysis", "datasets", "clinic-visits.toml"))
+	l := Lock{Tag: "prereg-v1", Recipes: []DataFile{{Path: "analysis/datasets/clinic-visits.toml", Hash: sha(b)}}}
+	if d := mergedDiffs(root, "people", l); len(d) != 0 {
+		t.Fatalf("unchanged: %v", d)
+	}
+	cv, _ := readDataset(root, "clinic-visits")
+	cv.Steps[0].Expr = "id > 1"
+	a.SaveDataset(root, cv)
+	if d := mergedDiffs(root, "people", l); len(d) != 1 || !strings.Contains(d[0], "merged into people, changed") {
+		t.Fatalf("changed: %v", d)
+	}
+	lockFile := filepath.Join(root, "analysis", "locks", "v1.json")
+	os.MkdirAll(filepath.Dir(lockFile), 0o755)
+	os.WriteFile(lockFile, []byte(`{"version":1,"time":"2026-12-20T00:00:00Z","hash":"x","author":"me","dataSeen":"none","data":[],"recipes":[{"path":"analysis/datasets/clinic-visits.toml","hash":"y"}]}`), 0o644)
+	if err := a.RenameDataset(root, "clinic-visits", "cv"); err == nil || !strings.Contains(err.Error(), "prereg-v1") {
+		t.Fatalf("renamed a locked dataset: %v", err)
 	}
 }

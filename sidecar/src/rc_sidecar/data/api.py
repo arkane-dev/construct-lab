@@ -40,6 +40,41 @@ def _raw(src: Source) -> tuple[pd.DataFrame, dict, str]:
     return df, meta, f'{src.path}|{st.st_size}|{st.st_mtime_ns}|{src.sheet}'
 
 
+def prepared(spec: dict, depth: int = 0, raw: pd.DataFrame | None = None) -> tuple[pd.DataFrame, list[dict]]:
+    """A dataset after its steps, from {path, sheet, table, variables, steps}. Merge steps carry
+    the dataset they join in the same shape, as "with". raw: the source, if already read."""
+    if depth > 8:
+        raise stp.StepError('merges go more than 8 datasets deep')
+    if raw is None:
+        t = spec.get('table')
+        raw, _, _ = _raw(Source(path=spec.get('path', ''), sheet=spec.get('sheet', ''), table=Table(**t) if t else None))
+
+    def other(w: dict) -> pd.DataFrame:
+        df, results = prepared(w, depth + 1)
+        for i, r in enumerate(results):
+            if r.get('error'):
+                raise stp.StepError(f'step {i + 1} of the merged dataset failed: {r["error"]}')
+        return df
+    return stp.run(stp.apply_missing(raw, spec.get('variables') or []), spec.get('steps') or [], other)
+
+
+def _shown(df: pd.DataFrame, sort: str, desc: bool, search: str) -> pd.DataFrame:
+    """The rows as the view shows them: searched, then sorted. Missing values sort last."""
+    out = df
+    text = search.strip().lower()
+    if text:
+        hit = pd.Series(False, index=df.index)
+        for c in df.columns:
+            hit |= df[c].map(lambda v: '' if (x := load.cell(v)) is None else str(x)).str.lower().str.contains(text, regex=False)
+        out = out[hit]
+    if sort in out.columns:
+        try:
+            out = out.sort_values(sort, ascending=not desc, na_position='last', kind='stable')
+        except TypeError:  # numbers and text in one column: sort as text
+            out = out.sort_values(sort, ascending=not desc, na_position='last', kind='stable', key=lambda s: s.astype(str))
+    return out
+
+
 @router.post('/inspect')
 def inspect(src: Source):
     df, meta, _ = _raw(src)
@@ -52,6 +87,10 @@ class View(Source):
     offset: int = 0
     limit: int = 100
     raw: bool = False
+    # How the view shows the rows. Neither is part of the recipe.
+    sort: str = ''  # a column
+    desc: bool = False
+    search: str = ''  # rows with this text in any column, case ignored
 
 
 @router.post('/view')
@@ -61,20 +100,26 @@ def view(q: View):
         df, results = raw, []
     else:
         k = key + hashlib.sha256(json.dumps([q.variables, q.steps], sort_keys=True).encode()).hexdigest()
+        # A merged file can change on disk without changing the recipe, so merges aren't kept.
+        if any(st.get('kind') == 'merge' and not st.get('off') for st in q.steps):
+            k = ''
         if k in _done:
             _done.move_to_end(k)
             df, results = _done[k]
         else:
-            df, results = stp.run(stp.apply_missing(raw, q.variables), q.steps)
-            _done[k] = (df, results)
+            df, results = prepared(q.model_dump(), raw=raw)
+            if k:
+                _done[k] = (df, results)
             while len(_done) > 8:
                 _done.popitem(last=False)
     levels = {v.get('name'): v.get('level', 'scale') for v in q.variables}
-    page = df.iloc[max(q.offset, 0):max(q.offset, 0) + max(1, min(q.limit, 1000))]
+    shown = _shown(df, q.sort, q.desc, q.search)
+    page = shown.iloc[max(q.offset, 0):max(q.offset, 0) + max(1, min(q.limit, 1000))]
     return {
         'columns': list(df.columns),
         'rows': [[load.cell(v) for v in row] for row in page.itertuples(index=False, name=None)],
         'total': len(df),
+        'matched': len(shown),
         'raw_total': len(raw),
         'steps': results,
         'summaries': {c: stp.summary(df[c], levels.get(c, 'scale')) for c in df.columns},

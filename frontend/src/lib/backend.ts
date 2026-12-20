@@ -25,6 +25,7 @@ export type OSFDraft = main.OSFDraft;
 export type DataFileEntry = main.DataFileEntry;
 export type DatasetInfo = main.DatasetInfo;
 export type DataView = main.DataView;
+export type DataViewOpts = main.DataViewOpts;
 /** Datasets as plain data (the generated classes add a convertValues method). */
 export type DataSource = Omit<main.DataSource, 'convertValues'>;
 export type Variable = Omit<main.Variable, 'convertValues'>;
@@ -257,8 +258,9 @@ export const backend = {
 	readDataset: (root: string, name: string): Promise<Dataset> => (inWails ? (Go.ReadDataset(root, name) as Promise<Dataset>) : needsApp()),
 	saveDataset: (root: string, d: Dataset): Promise<void> => (inWails ? Go.SaveDataset(root, d as main.Dataset) : needsApp()),
 	deleteDataset: (root: string, name: string): Promise<void> => (inWails ? Go.DeleteDataset(root, name) : needsApp()),
-	viewDataset: (root: string, d: Dataset, offset: number, limit: number, raw: boolean): Promise<DataView> =>
-		inWails ? Go.ViewDataset(root, d as main.Dataset, offset, limit, raw) : needsApp(),
+	viewDataset: (root: string, d: Dataset, offset: number, limit: number, raw: boolean, opts: DataViewOpts = { sort: '', desc: false, search: '' }): Promise<DataView> =>
+		inWails ? Go.ViewDataset(root, d as main.Dataset, offset, limit, raw, opts) : needsApp(),
+	renameDataset: (root: string, from: string, to: string): Promise<void> => (inWails ? Go.RenameDataset(root, from, to) : needsApp()),
 	// Analyses (Analysis → Tests): run in the Python service, recorded as MLflow runs.
 	runAnalysis: (root: string, dataset: string, spec: AnalysisSpec): Promise<AnalysisRun> =>
 		inWails ? (Go.RunAnalysis(root, dataset, spec as main.AnalysisSpec) as unknown as Promise<AnalysisRun>) : needsApp(),

@@ -8,7 +8,13 @@
 	import { levelOptions, stepKinds, newStep, valuesText, parseValues, listText, parseList, cellText, fmt } from './data';
 	import { say } from './plan';
 
-	let { root, name, ondelete }: { root: string; name: string; ondelete: () => void } = $props();
+	let {
+		root,
+		name,
+		ondelete,
+		onrename,
+		onsave
+	}: { root: string; name: string; ondelete: () => void; onrename: (to: string) => void; onsave?: () => void } = $props();
 
 	const PAGE = 100;
 	let ds = $state<Dataset | null>(null);
@@ -22,6 +28,15 @@
 	let loading = $state(false);
 	let addKind = $state('compute');
 	let deleting = $state(false);
+	let renaming = $state(false);
+	let newName = $state('');
+	let renameError = $state('');
+	// How the data view shows rows: not part of the recipe.
+	let sort = $state('');
+	let desc = $state(false);
+	let search = $state('');
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let others = $state<string[]>([]);
 	let saved = '';
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -40,6 +55,7 @@
 			saved = JSON.stringify(d);
 			error = '';
 			offset = 0;
+			others = (await backend.datasets(root).catch(() => [])).map((x) => x.name).filter((n) => n !== name);
 			await refresh();
 		} catch (e) {
 			error = say(e);
@@ -50,7 +66,7 @@
 		if (!ds) return;
 		loading = true;
 		try {
-			view = await backend.viewDataset(root, $state.snapshot(ds) as Dataset, offset, PAGE, raw);
+			view = await backend.viewDataset(root, $state.snapshot(ds) as Dataset, offset, PAGE, raw, { sort, desc, search });
 			viewError = '';
 		} catch (e) {
 			viewError = say(e);
@@ -71,6 +87,7 @@
 				await backend.saveDataset(root, JSON.parse(json));
 				saved = json;
 				error = '';
+				onsave?.();
 				await refresh();
 			} catch (e) {
 				error = say(e);
@@ -81,6 +98,35 @@
 	function page(by: number) {
 		offset = Math.max(0, offset + by * PAGE);
 		refresh();
+	}
+	function sortBy(c: string) {
+		if (sort === c) {
+			if (desc) sort = '';
+			desc = !desc;
+		} else {
+			sort = c;
+			desc = false;
+		}
+		offset = 0;
+		refresh();
+	}
+	function setSearch(v: string) {
+		search = v;
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => {
+			offset = 0;
+			refresh();
+		}, 300);
+	}
+	async function rename() {
+		renameError = '';
+		try {
+			await backend.renameDataset(root, name, newName.trim());
+			renaming = false;
+			onrename(newName.trim());
+		} catch (e) {
+			renameError = say(e);
+		}
 	}
 	function setRaw(v: boolean) {
 		raw = v;
@@ -96,6 +142,8 @@
 			const t = s.kind === 'compute' ? s.target : s.kind === 'recode' ? s.target || s.source : '';
 			if (t && !out.includes(t)) out.push(t);
 		}
+		// Merges and reshapes make variables the recipe doesn't name: the view has them.
+		for (const c of view?.columns ?? []) if (!out.includes(c)) out.push(c);
 		return out;
 	});
 	const guessed = $derived((ds?.variables ?? []).filter((v) => v.guessed).length);
@@ -114,7 +162,8 @@
 			error = say(e);
 		}
 	}
-	const last = $derived(Math.min(offset + PAGE, view?.total ?? 0));
+	const shown = $derived(search.trim() && view ? view.matched : (view?.total ?? 0));
+	const last = $derived(Math.min(offset + PAGE, shown));
 </script>
 
 {#if error}<p class="err" role="alert">{error}</p>{/if}
@@ -131,6 +180,7 @@
 				{#if raw}{view.raw_total} rows as read{:else}{view.total} of {view.raw_total} rows after {ds.steps.filter((s) => !s.off).length} steps{/if}
 			{/if}
 		</p>
+		<Button type="button" variant="ghost" size="sm" onclick={() => { newName = ds!.name; renameError = ''; renaming = true; }}>Rename</Button>
 		<Button type="button" variant="ghost" size="sm" onclick={() => (deleting = true)}>Delete dataset</Button>
 	</div>
 
@@ -148,11 +198,13 @@
 				<div class="bar">
 					<Checkbox label="As read, before missing codes and steps" checked={raw} onchange={(e) => setRaw(e.currentTarget.checked)} />
 					<Checkbox label="Show value labels" bind:checked={labels} />
+					<div class="search"><Input label="Search the rows" prompt="" value={search} oninput={(e) => setSearch(e.currentTarget.value)} placeholder="text in any column" /></div>
 					<span class="grow"></span>
-					{#if view && view.total > PAGE}
+					{#if search.trim() && view}<span class="nd-meta" role="status">{view.matched} of {view.total} rows match</span>{/if}
+					{#if view && shown > PAGE}
 						<Button type="button" variant="outline" size="sm" disabled={offset === 0} onclick={() => page(-1)}>Previous</Button>
-						<span class="nd-meta">Rows {offset + 1}–{last} of {view.total}</span>
-						<Button type="button" variant="outline" size="sm" disabled={last >= view.total} onclick={() => page(1)}>Next</Button>
+						<span class="nd-meta">Rows {offset + 1}–{last} of {shown}</span>
+						<Button type="button" variant="outline" size="sm" disabled={last >= shown} onclick={() => page(1)}>Next</Button>
 					{/if}
 				</div>
 				{#if viewError}<p class="err" role="alert">{viewError}</p>{/if}
@@ -161,11 +213,15 @@
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div class="tablewrap" aria-busy={loading} tabindex="0" role="region" aria-label={`Rows of ${ds.name}`}>
 						<table>
-							<caption class="sr-only">Rows {offset + 1} to {last} of {ds.name}{raw ? ', as read' : ', after the steps'}. Empty cells are missing.</caption>
+							<caption class="sr-only">Rows {offset + 1} to {last} of {ds.name}{raw ? ', as read' : ', after the steps'}{search.trim() ? `, with "${search.trim()}"` : ''}{sort ? `, sorted by ${sort}` : ''}. Empty cells are missing. The row numbers count the rows shown.</caption>
 							<thead>
 								<tr>
 									<th scope="col" class="num"><span class="sr-only">Row</span></th>
-									{#each view.columns as c (c)}<th scope="col">{c}</th>{/each}
+									{#each view.columns as c, j (c)}
+										<th scope="col" class:n={view.rows.some((r) => typeof r[j] === 'number')} aria-sort={sort === c ? (desc ? 'descending' : 'ascending') : 'none'}>
+											<button type="button" class="sortbtn" onclick={() => sortBy(c)}>{c}<span aria-hidden="true">{sort === c ? (desc ? ' ▼' : ' ▲') : ''}</span><span class="sr-only">, sort</span></button>
+										</th>
+									{/each}
 								</tr>
 							</thead>
 							<tbody>
@@ -228,6 +284,7 @@
 								count={ds.steps.length}
 								result={raw ? undefined : view?.steps?.[i]}
 								columns={known}
+								datasets={others}
 								onmove={(by) => move(i, by)}
 								onremove={() => ds!.steps.splice(i, 1)}
 							/>
@@ -243,6 +300,17 @@
 			{/if}
 		{/snippet}
 	</Tabs>
+
+	<Dialog bind:open={renaming} title={`Rename ${ds.name}`} size="sm">
+		<form id="rename-form" onsubmit={(e) => { e.preventDefault(); rename(); }}>
+			<Input label="New name" bind:value={newName} hint="Lower-case letters, digits, - and _. The plan and other datasets' merges follow the new name." />
+		</form>
+		{#if renameError}<p class="err" role="alert">{renameError}</p>{/if}
+		{#snippet footer()}
+			<Button type="button" variant="outline" onclick={() => (renaming = false)}>Cancel</Button>
+			<Button type="submit" form="rename-form" disabled={!newName.trim() || newName.trim() === ds?.name}>Rename</Button>
+		{/snippet}
+	</Dialog>
 
 	<Dialog bind:open={deleting} title={`Delete ${ds.name}?`} size="sm">
 		<p>This removes analysis/datasets/{ds.name}.toml: its variables and steps. The data file stays.</p>
@@ -260,6 +328,9 @@
 	.count { flex: 1; text-align: right; color: var(--nd-text-dim); }
 	.bar { display: flex; align-items: center; gap: var(--nd-space-4); flex-wrap: wrap; margin: var(--nd-space-4) 0; }
 	.grow { flex: 1; }
+	.search { min-width: 14rem; }
+	.sortbtn { all: unset; cursor: pointer; text-transform: inherit; letter-spacing: inherit; }
+	.sortbtn:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
 	.tablewrap { overflow: auto; max-height: 34rem; border: 1px solid var(--nd-line); }
 	.tablewrap:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
 	table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
@@ -268,6 +339,7 @@
 	th, td { padding: 0.3rem 0.6rem; text-align: left; border-bottom: 1px solid var(--nd-line); white-space: nowrap; }
 	tbody th { font-weight: normal; }
 	.num { color: var(--nd-text-dim); text-align: right; font-family: var(--nd-font-mono); }
+	th.n { text-align: right; }
 	td.n { text-align: right; font-family: var(--nd-font-mono); }
 	td.miss { background: var(--nd-surface-2); }
 	.mono { font-family: var(--nd-font-mono); }

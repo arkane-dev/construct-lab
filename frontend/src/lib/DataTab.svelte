@@ -102,7 +102,7 @@
 	</div>
 	<div class="main">
 		{#if open}
-			{#key open}<DatasetEditor {root} name={open} ondelete={() => { open = ''; load(); }} />{/key}
+			{#key open}<DatasetEditor {root} name={open} ondelete={() => { open = ''; load(); }} onrename={(to) => { open = to; load(); }} onsave={load} />{/key}
 		{/if}
 	</div>
 </div>

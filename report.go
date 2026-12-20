@@ -264,6 +264,36 @@ func specDiffs(h Hypothesis, spec AnalysisSpec, dataset, recipeSHA string, l Loc
 	return d
 }
 
+// mergedDiffs lists the datasets merged into dataset whose recipes differ from the lock's.
+func mergedDiffs(root, dataset string, l Lock) []string {
+	if len(l.Recipes) == 0 {
+		return nil
+	}
+	locked := map[string]string{}
+	for _, r := range l.Recipes {
+		locked[r.Path] = r.Hash
+	}
+	var out []string
+	m := mergedRecipes(root, dataset)
+	for _, name := range sortedKeys(boolKeys(m)) {
+		switch want := locked[datasetDir+"/"+name+".toml"]; {
+		case want == "":
+			out = append(out, fmt.Sprintf("The dataset %s, merged into %s, was made after %s, so its steps weren't locked.", name, dataset, l.Tag))
+		case want != m[name]:
+			out = append(out, fmt.Sprintf("The steps of dataset %s, merged into %s, changed after %s.", name, dataset, l.Tag))
+		}
+	}
+	return out
+}
+
+func boolKeys(m map[string]string) map[string]bool {
+	out := make(map[string]bool, len(m))
+	for k := range m {
+		out[k] = true
+	}
+	return out
+}
+
 // judge places a run against the newest lock.
 func judge(root string, spec AnalysisSpec, dataset, recipeSHA string, result map[string]any) Judgement {
 	st, err := planState(root)
@@ -287,6 +317,9 @@ func judge(root string, spec AnalysisSpec, dataset, recipeSHA string, result map
 			continue
 		}
 		d := specDiffs(*h, spec, dataset, recipeSHA, l)
+		if h.Dataset != "" && h.Dataset == dataset {
+			d = append(d, mergedDiffs(root, dataset, l)...)
+		}
 		if best == nil || len(d) < len(bestDiffs) {
 			best, bestDiffs = h, d
 		}

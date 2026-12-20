@@ -9,7 +9,13 @@ Steps:
   "missing" matches missing values. Values with no rule are copied, or made missing.
 - filter: keep the rows where an expression is true. Rows where it's missing are dropped.
 - drop_missing: drop rows missing any of the listed variables.
+- merge: join another dataset (after its own steps) on key variables. A left join keeps every
+  row here and needs each key once in the other dataset, so no row is copied.
+- reshape_wide: long to wide. One row per id; each value of the key variable becomes a column
+  per value variable, named value_key.
 """
+from collections.abc import Callable
+
 import pandas as pd
 
 from .expr import ExprError, evaluate
@@ -68,8 +74,11 @@ def _value(to: str, like: pd.Series):
         return to
 
 
-def run(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[dict]]:
-    """Apply steps in order. Returns the data and, per step, rows before and after or an error."""
+def run(df: pd.DataFrame, steps: list[dict], other: Callable[[dict], pd.DataFrame] | None = None) -> tuple[pd.DataFrame, list[dict]]:
+    """Apply steps in order. Returns the data and, per step, rows before and after or an error.
+
+    other prepares the dataset a merge step names, from the spec the app put in the step.
+    """
     results = []
     stopped = False
     for i, st in enumerate(steps):
@@ -81,7 +90,7 @@ def run(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[dict]]:
             results.append({'rows_before': before, 'rows_after': before, 'error': '', 'skipped': True})
             continue
         try:
-            df = _one(df, st)
+            df = _one(df, st, other)
             results.append({'rows_before': before, 'rows_after': len(df), 'error': '', 'skipped': False})
         except (ExprError, StepError) as e:
             results.append({'rows_before': before, 'rows_after': before, 'error': str(e), 'skipped': False})
@@ -89,8 +98,60 @@ def run(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[dict]]:
     return df, results
 
 
-def _one(df: pd.DataFrame, st: dict) -> pd.DataFrame:
+def _need(df: pd.DataFrame, cols: list[str], where: str = '') -> None:
+    bad = [c for c in cols if c not in df.columns]
+    if bad:
+        raise StepError(f'there is no variable called {", ".join(bad)}{where}')
+
+
+def _merge(df: pd.DataFrame, st: dict, other) -> pd.DataFrame:
+    name = st.get('dataset', '')
+    on = st.get('on') or []
+    how = st.get('how') or 'left'
+    if not name or not on:
+        raise StepError('a merge needs a dataset and the variables to join on')
+    if how not in ('left', 'inner', 'outer'):
+        raise StepError(f'unknown join "{how}"')
+    if other is None or not st.get('with'):
+        raise StepError(f'the dataset {name} isn\'t available here')
+    right = other(st['with'])
+    _need(df, on)
+    _need(right, on, f' in {name}')
+    if how == 'left' and right.duplicated(on).any():
+        n = int(right.duplicated(on, keep=False).sum())
+        raise StepError(f'{n} rows of {name} share their {", ".join(on)}, so a left join would copy rows. Make the keys unique there first')
+    clash = [c for c in right.columns if c in df.columns and c not in on]
+    right = right.rename(columns={c: f'{c}_{name}' for c in clash})
+    return df.merge(right, on=on, how=how)
+
+
+def _wide(df: pd.DataFrame, st: dict) -> pd.DataFrame:
+    ids = st.get('variables') or []
+    key = (st.get('key') or '').strip()
+    values = st.get('values') or []
+    if not ids or not key or not values:
+        raise StepError('a reshape needs id variables, a key variable and value variables')
+    _need(df, [*ids, key, *values])
+    if df.duplicated([*ids, key]).any():
+        raise StepError(f'some {", ".join(ids)} have a {key} more than once, so they can\'t become one row')
+    wide = df.pivot(index=ids, columns=key, values=values)
+    wide.columns = [f'{v}_{_code_name(k)}' for v, k in wide.columns]
+    return wide.reset_index()
+
+
+def _code_name(v) -> str:
+    """A key value as part of a column name: 2.0 as 2."""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _one(df: pd.DataFrame, st: dict, other=None) -> pd.DataFrame:
     k = st.get('kind')
+    if k == 'merge':
+        return _merge(df, st, other)
+    if k == 'reshape_wide':
+        return _wide(df, st)
     if k == 'compute':
         target = (st.get('target') or '').strip()
         if not target:

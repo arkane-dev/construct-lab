@@ -274,6 +274,10 @@ export function RecentProjects() {
   return window['go']['main']['App']['RecentProjects']();
 }
 
+export function RenameDataset(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RenameDataset'](arg1, arg2, arg3);
+}
+
 export function RenamePath(arg1, arg2, arg3) {
   return window['go']['main']['App']['RenamePath'](arg1, arg2, arg3);
 }
@@ -422,8 +426,8 @@ export function UpdatePaperSource(arg1, arg2, arg3) {
   return window['go']['main']['App']['UpdatePaperSource'](arg1, arg2, arg3);
 }
 
-export function ViewDataset(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['main']['App']['ViewDataset'](arg1, arg2, arg3, arg4, arg5);
+export function ViewDataset(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['ViewDataset'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function WriteResultsDraft(arg1) {

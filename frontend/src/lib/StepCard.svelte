@@ -11,6 +11,7 @@
 		count,
 		result,
 		columns,
+		datasets,
 		onmove,
 		onremove
 	}: {
@@ -19,13 +20,16 @@
 		count: number;
 		result: Result | undefined;
 		columns: string[];
+		datasets: string[]; // the project's other datasets, for a merge
 		onmove: (by: number) => void;
 		onremove: () => void;
 	} = $props();
 
 	const kindName = $derived(stepKinds.find((k) => k.value === step.kind)?.label ?? step.kind);
 	const id = $derived(`step-${n}`);
-	const dropped = $derived(result && !result.error && !result.skipped ? result.rows_before - result.rows_after : 0);
+	// Only filters drop rows. A reshape folds them together, and a merge can add some.
+	const drops = $derived(step.kind === 'filter' || step.kind === 'drop_missing');
+	const dropped = $derived(drops && result && !result.error && !result.skipped ? result.rows_before - result.rows_after : 0);
 </script>
 
 <li class="step" class:off={step.off} class:bad={!!result?.error} aria-labelledby={`${id}-h`}>
@@ -67,6 +71,41 @@
 			/>
 		{:else if step.kind === 'filter'}
 			<div class="wide"><Input label="Keep rows where" bind:value={step.expr} placeholder="age >= 18 and `attention passed`" hint={exprHelp} /></div>
+		{:else if step.kind === 'merge'}
+			<Select label="Dataset" bind:value={step.dataset} options={[{ value: '', label: datasets.length ? 'Pick one' : 'No other datasets' }, ...datasets.map((d) => ({ value: d, label: d }))]} />
+			<Input
+				label="Join on"
+				value={listText(step.on)}
+				onchange={(e) => (step.on = parseList(e.currentTarget.value))}
+				placeholder="id"
+				hint="Comma-separated variables that both datasets have."
+			/>
+			<Select
+				label="Rows"
+				bind:value={step.how}
+				options={[
+					{ value: 'left', label: 'Keep every row here (left join)' },
+					{ value: 'inner', label: 'Only rows in both (inner join)' },
+					{ value: 'outer', label: 'Rows in either (outer join)' }
+				]}
+			/>
+			<p class="nd-meta wide">The other dataset is read with its own steps. A left join needs its keys to be unique, so no row here is copied. A variable both have, other than the keys, gets the other dataset's name: score_{step.dataset || 'visits'}.</p>
+		{:else if step.kind === 'reshape_wide'}
+			<Input
+				label="One row per"
+				value={listText(step.variables)}
+				onchange={(e) => (step.variables = parseList(e.currentTarget.value))}
+				placeholder="id"
+				hint="Comma-separated id variables."
+			/>
+			<Select label="A column for each value of" bind:value={step.key} options={[{ value: '', label: 'Pick one' }, ...columns.map((c) => ({ value: c, label: c }))]} />
+			<Input
+				label="Values"
+				value={listText(step.values)}
+				onchange={(e) => (step.values = parseList(e.currentTarget.value))}
+				placeholder="score"
+				hint="Comma-separated. Each becomes value_key, such as score_1, score_2."
+			/>
 		{:else if step.kind === 'drop_missing'}
 			<div class="wide"><Input
 				label="Variables"

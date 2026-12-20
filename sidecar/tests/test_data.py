@@ -114,3 +114,51 @@ def test_routes(tmp_path):
     r = c.post('/data/view', json={'table': {'columns': ['run', 'loss'], 'rows': [['r1', 0.5], ['r2', None]]}}).json()
     assert r['total'] == 2 and r['rows'][1] == ['r2', None]
     assert c.post('/data/inspect', json={'path': str(tmp_path / 'nope.csv')}).status_code == 404
+
+
+def test_merge_and_reshape(tmp_path):
+    from rc_sidecar.data import api as data_api
+    people = tmp_path / 'people.csv'
+    people.write_text('id,age,score\n1,30,5\n2,40,6\n3,50,7\n')
+    visits = tmp_path / 'visits.csv'
+    visits.write_text('id,visit,score\n1,1,10\n1,2,12\n2,1,20\n2,2,22\n3,1,30\n')
+    # Long to wide: one row per id, score_1 and score_2.
+    wide = {'kind': 'reshape_wide', 'variables': ['id'], 'key': 'visit', 'values': ['score']}
+    df, res = data_api.prepared({'path': str(visits), 'steps': [wide]})
+    assert not res[0]['error'] and list(df.columns) == ['id', 'score_1', 'score_2'] and len(df) == 3
+    assert df.loc[df.id == 3, 'score_2'].isna().all()
+    # Merge the wide visits into people: a clashing column gets the dataset's name.
+    merge = {'kind': 'merge', 'dataset': 'visits', 'on': ['id'], 'how': 'left', 'with': {'path': str(visits), 'steps': [wide]}}
+    df, res = data_api.prepared({'path': str(people), 'steps': [merge]})
+    assert not res[0]['error'] and len(df) == 3 and {'score', 'score_1', 'score_2'} <= set(df.columns)
+    # Left join on keys that repeat on the right would copy rows: refused.
+    bad = {**merge, 'with': {'path': str(visits)}}
+    df, res = data_api.prepared({'path': str(people), 'steps': [bad]})
+    assert 'share their id' in res[0]['error'] and len(df) == 3
+    # An inner join may repeat rows, and says nothing.
+    df, res = data_api.prepared({'path': str(people), 'steps': [{**bad, 'how': 'inner'}]})
+    assert not res[0]['error'] and len(df) == 5 and 'score_visits' in df.columns
+    # A failing step in the merged dataset is named.
+    broken = {**merge, 'with': {'path': str(visits), 'steps': [{'kind': 'filter', 'expr': 'nope > 1'}]}}
+    _, res = data_api.prepared({'path': str(people), 'steps': [broken]})
+    assert 'merged dataset' in res[0]['error']
+    # Reshape where an id has the same key twice: refused.
+    twice = tmp_path / 'twice.csv'
+    twice.write_text('id,visit,score\n1,1,10\n1,1,11\n')
+    _, res = data_api.prepared({'path': str(twice), 'steps': [wide]})
+    assert 'more than once' in res[0]['error']
+
+
+def test_view_sort_and_search(tmp_path):
+    from fastapi.testclient import TestClient
+    from rc_sidecar.app import create_app
+    f = tmp_path / 'd.csv'
+    f.write_text('name,age\nAda,36\nbob,\nCarol,29\nDan,41\n')
+    c = TestClient(create_app('t' * 32, library_root=str(tmp_path / 'lib'), index_on_start=False))
+    H = {'Authorization': 'Bearer ' + 't' * 32}
+    v = c.post('/data/view', json={'path': str(f), 'sort': 'age', 'desc': True}, headers=H).json()
+    assert [r[0] for r in v['rows']] == ['Dan', 'Ada', 'Carol', 'bob'] and v['matched'] == 4
+    v = c.post('/data/view', json={'path': str(f), 'search': 'A', 'sort': 'name'}, headers=H).json()
+    assert [r[0] for r in v['rows']] == ['Ada', 'Carol', 'Dan'] and v['total'] == 4 and v['matched'] == 3
+    v = c.post('/data/view', json={'path': str(f), 'search': 'none'}, headers=H).json()
+    assert v['matched'] == 0

@@ -62,7 +62,8 @@ type Variable struct {
 
 // DataStep is one cleaning step. Which fields matter depends on Kind:
 // compute (Target, Expr), recode (Source, Target, Rules, Otherwise), filter (Expr),
-// drop_missing (Variables). Reason says why, for the report.
+// drop_missing (Variables), merge (Dataset, On, How), reshape_wide (Variables as the ids, Key,
+// Values). Reason says why, for the report.
 type DataStep struct {
 	Kind      string     `json:"kind" toml:"kind"`
 	Target    string     `json:"target" toml:"target,omitempty"`
@@ -71,8 +72,22 @@ type DataStep struct {
 	Rules     [][]string `json:"rules" toml:"rules,omitempty"`         // [from, to]: a value, lo..hi, or missing
 	Otherwise string     `json:"otherwise" toml:"otherwise,omitempty"` // recode: copy | missing
 	Variables []string   `json:"variables" toml:"variables,omitempty"`
+	Dataset   string     `json:"dataset" toml:"dataset,omitempty"` // merge: the other dataset
+	On        []string   `json:"on" toml:"on,omitempty"`           // merge: key variables
+	How       string     `json:"how" toml:"how,omitempty"`         // merge: left | inner | outer
+	Key       string     `json:"key" toml:"key,omitempty"`         // reshape_wide: its values become columns
+	Values    []string   `json:"values" toml:"values,omitempty"`   // reshape_wide: the variables spread out
 	Reason    string     `json:"reason" toml:"reason,omitempty"`
 	Off       bool       `json:"off" toml:"off,omitempty"` // kept but not run
+	// With is the merged dataset as the service needs it, filled in before each call.
+	With map[string]any `json:"with,omitempty" toml:"-"`
+}
+
+// DataViewOpts says how the data view shows the rows. None of it is part of the recipe.
+type DataViewOpts struct {
+	Sort   string `json:"sort"`
+	Desc   bool   `json:"desc"`
+	Search string `json:"search"`
 }
 
 // DatasetInfo is one line of the dataset list.
@@ -94,6 +109,7 @@ type DataView struct {
 	Columns   []string              `json:"columns"`
 	Rows      [][]any               `json:"rows"`
 	Total     int                   `json:"total"`     // rows after the steps
+	Matched   int                   `json:"matched"`   // of those, rows with the searched text
 	RawTotal  int                   `json:"raw_total"` // rows in the source
 	Steps     []StepResult          `json:"steps"`
 	Summaries map[string]VarSummary `json:"summaries"`
@@ -348,7 +364,7 @@ func (a *App) DataSheets(root, path string) ([]string, error) {
 
 // ViewDataset runs a recipe (saved or not) and returns rows offset to offset+limit. raw shows
 // the source as read, before missing codes and steps.
-func (a *App) ViewDataset(root string, d Dataset, offset, limit int, raw bool) (DataView, error) {
+func (a *App) ViewDataset(root string, d Dataset, offset, limit int, raw bool, opts DataViewOpts) (DataView, error) {
 	pr, err := readProject(root)
 	if err != nil {
 		return DataView{}, err
@@ -363,13 +379,145 @@ func (a *App) ViewDataset(root string, d Dataset, offset, limit int, raw bool) (
 	if d.Variables == nil {
 		d.Variables = []Variable{}
 	}
-	if d.Steps == nil {
-		d.Steps = []DataStep{}
+	if d.Steps, err = a.resolveSteps(pr.Path, d.Name, d.Steps, nil); err != nil {
+		return DataView{}, err
 	}
 	req["variables"], req["steps"], req["offset"], req["limit"], req["raw"] = d.Variables, d.Steps, offset, limit, raw
+	req["sort"], req["desc"], req["search"] = opts.Sort, opts.Desc, opts.Search
 	var v DataView
 	err = dataCall(a, "/data/view", req, &v)
 	return v, err
+}
+
+// resolveSteps fills in each merge step's With: the other dataset's source, variables and steps,
+// its own merges included. seen holds the datasets on the way here, so a loop is an error.
+func (a *App) resolveSteps(root, name string, steps []DataStep, seen map[string]bool) ([]DataStep, error) {
+	out := make([]DataStep, 0, len(steps))
+	if seen == nil {
+		seen = map[string]bool{}
+	}
+	if name != "" {
+		seen[name] = true
+	}
+	for _, st := range steps {
+		st.With = nil
+		if st.Kind == "merge" && !st.Off && st.Dataset != "" {
+			if seen[st.Dataset] {
+				return nil, fmt.Errorf("dataset %s merges %s, which leads back to it", orNone(name), st.Dataset)
+			}
+			o, err := readDataset(root, st.Dataset)
+			if err != nil {
+				return nil, fmt.Errorf("the merged dataset: %w", err)
+			}
+			req, err := a.sourceRequest(root, o.Source)
+			if err != nil {
+				return nil, fmt.Errorf("the merged dataset %s: %w", o.Name, err)
+			}
+			inner := map[string]bool{}
+			for k := range seen {
+				inner[k] = true
+			}
+			if req["steps"], err = a.resolveSteps(root, o.Name, o.Steps, inner); err != nil {
+				return nil, err
+			}
+			if o.Variables == nil {
+				o.Variables = []Variable{}
+			}
+			req["variables"] = o.Variables
+			st.With = req
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
+// mergedRecipes is every dataset a dataset merges in, however deep, with its recipe's SHA-256.
+func mergedRecipes(root, name string) map[string]string {
+	out := map[string]string{}
+	var walk func(n string)
+	walk = func(n string) {
+		d, err := readDataset(root, n)
+		if err != nil {
+			return
+		}
+		for _, st := range d.Steps {
+			if st.Kind != "merge" || st.Off || st.Dataset == "" || out[st.Dataset] != "" || st.Dataset == name {
+				continue
+			}
+			if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(datasetDir), st.Dataset+".toml")); err == nil {
+				out[st.Dataset] = sha(b)
+				walk(st.Dataset)
+			}
+		}
+	}
+	walk(name)
+	return out
+}
+
+// RenameDataset gives a dataset a new name, in its file, the plan and other datasets' merges.
+// A dataset in a lock keeps its name: the lock records the recipe by its path.
+func (a *App) RenameDataset(root, old, name string) error {
+	pr, err := readProject(root)
+	if err != nil {
+		return err
+	}
+	from, err := datasetPath(pr.Path, old)
+	if err != nil {
+		return err
+	}
+	to, err := datasetPath(pr.Path, name)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(to); err == nil {
+		return fmt.Errorf("there is already a dataset called %s", name)
+	}
+	st, err := planState(pr.Path)
+	if err != nil {
+		return err
+	}
+	for _, l := range st.Locks {
+		for _, r := range l.Recipes {
+			if r.Path == datasetDir+"/"+old+".toml" {
+				return fmt.Errorf("%s is part of %s, which records it by name. Make a new dataset with the same steps instead", old, l.Tag)
+			}
+		}
+	}
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	// Other datasets that merge it.
+	infos, _ := a.Datasets(pr.Path)
+	for _, info := range infos {
+		d, err := readDataset(pr.Path, info.Name)
+		if err != nil {
+			continue
+		}
+		changed := false
+		for i := range d.Steps {
+			if d.Steps[i].Kind == "merge" && d.Steps[i].Dataset == old {
+				d.Steps[i].Dataset, changed = name, true
+			}
+		}
+		if changed {
+			if err := a.SaveDataset(pr.Path, d); err != nil {
+				return err
+			}
+		}
+	}
+	// The plan's hypotheses.
+	changed := false
+	for i := range st.Plan.Hypotheses {
+		if st.Plan.Hypotheses[i].Dataset == old {
+			st.Plan.Hypotheses[i].Dataset, changed = name, true
+		}
+	}
+	if changed {
+		if _, err := a.SavePlan(pr.Path, st.Plan); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sourceRequest is the part of a service request that says where rows come from: an absolute
