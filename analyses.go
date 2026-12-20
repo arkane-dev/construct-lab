@@ -112,6 +112,9 @@ func (a *App) RunAnalysis(root, dataset string, spec AnalysisSpec) (AnalysisRun,
 		return AnalysisRun{}, err
 	}
 	req["variables"], req["steps"], req["spec"] = d.Variables, steps, spec
+	if b := blindSpec(pr.Path); b != nil {
+		req["blind"] = b
+	}
 	var result map[string]any
 	if err := dataCall(a, "/stats/run", req, &result); err != nil {
 		return AnalysisRun{}, err
@@ -173,6 +176,14 @@ func (a *App) recordAnalysis(root string, d Dataset, spec AnalysisSpec, result m
 		tags["rc.recipe_sha256"] = sha(recipe)
 	}
 	j := judge(root, spec, d.Name, tags["rc.recipe_sha256"], result)
+	if bl, _ := result["blinded"].([]any); len(bl) > 0 {
+		names := make([]string, len(bl))
+		for i, v := range bl {
+			names[i] = str(v)
+		}
+		tags["rc.blinded"] = strings.Join(names, ",")
+		j.Notes = append(j.Notes, fmt.Sprintf("Blinded: the values of %s were shuffled across rows, as the plan says, until it's locked. Results with them mean nothing yet.", strings.Join(names, ", ")))
+	}
 	tags["rc.status"], tags["rc.hypothesis"] = j.Status, j.Hypothesis
 	if len(j.Notes) > 0 {
 		b, _ := json.Marshal(j.Notes)
@@ -320,7 +331,11 @@ func analysisScript(root string, d Dataset, spec AnalysisSpec, req map[string]an
 	if rs, ok := req["steps"].([]DataStep); ok {
 		st = relativeWith(root, rs) // merged datasets, with paths from the project folder
 	}
-	recipe, _ := json.MarshalIndent(map[string]any{"variables": d.Variables, "steps": st}, "", "    ")
+	rc := map[string]any{"variables": d.Variables, "steps": st}
+	if b, ok := req["blind"]; ok {
+		rc["blind"] = b
+	}
+	recipe, _ := json.MarshalIndent(rc, "", "    ")
 	sp, _ := json.MarshalIndent(spec, "", "    ")
 	src, py := "", "python"
 	if dd, err := dataDir(); err == nil {
@@ -373,6 +388,8 @@ def merged(spec):
 
 %s
 df, step_results = steps.run(steps.apply_missing(df, RECIPE['variables']), RECIPE['steps'], merged)
+if RECIPE.get('blind'):  # blind analysis: shuffled as the app did, until the plan locks
+    df, _ = steps.blind(df, RECIPE['blind']['variables'], RECIPE['blind']['seed'])
 for i, r in enumerate(step_results, 1):
     if r['error']:
         raise SystemExit(f'step {i} fails: {r["error"]}')

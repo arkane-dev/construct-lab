@@ -1,7 +1,7 @@
 # Reference values for the statistics conformance suite, from R on R's own datasets.
 # run-r.sh runs this in Docker (see Dockerfile) and writes reference.json, which
 # tests/test_conformance.py compares the app's results against.
-suppressPackageStartupMessages({ library(BayesFactor); library(effectsize); library(car); library(psych); library(jsonlite) })
+suppressPackageStartupMessages({ library(BayesFactor); library(effectsize); library(car); library(psych); library(jsonlite); library(lme4) })
 options(contrasts = c("contr.sum", "contr.poly"))
 out <- list()
 put <- function(name, ...) out[[name]] <<- list(...)
@@ -94,6 +94,14 @@ g <- glm(am ~ wt, binomial, mtcars, control = glm.control(epsilon = 1e-14, maxit
 put("logreg", b_wt = cg["wt", 1], se_wt = cg["wt", 2], p_wt = cg["wt", 4], lr = g$null.deviance - g$deviance,
     p_lr = pchisq(g$null.deviance - g$deviance, 1, lower.tail = FALSE))
 
+# linear mixed models (REML), random intercept, then intercept and slope
+cw <- as.data.frame(ChickWeight); cw$Chick <- factor(as.character(cw$Chick))
+m1 <- lmer(weight ~ Time + Diet + (1 | Chick), cw, contrasts = list(Diet = "contr.treatment")); v1 <- as.data.frame(VarCorr(m1))
+m2 <- lmer(weight ~ Time + (1 + Time | Chick), cw); v2 <- as.data.frame(VarCorr(m2)); c2 <- summary(m2)$coefficients
+put("lmm", b_time = fixef(m1)[["Time"]], se_time = summary(m1)$coefficients["Time", 2], b_diet2 = fixef(m1)[["Diet2"]],
+    var_int = v1$vcov[1], var_res = v1$vcov[2], se_diet2 = summary(m1)$coefficients["Diet2", 2],
+    s_b_time = c2["Time", 1], s_se_time = c2["Time", 2], s_var_int = v2$vcov[1], s_var_slope = v2$vcov[2], s_corr = v2$sdcor[3], s_var_res = v2$vcov[4])
+
 # equivalence, as two one-sided Welch and paired t-tests against raw bounds
 
 put("tost_ind", p_lower = t.test(sleep1, sleep2, mu = -0.9, alternative = "greater")$p.value, p_upper = t.test(sleep1, sleep2, mu = 0.9, alternative = "less")$p.value)
@@ -122,5 +130,5 @@ put("cronbach", alpha = a$total$raw_alpha)
 k <- psych::cohen.kappa(cbind(mtcars$am, mtcars$vs)); put("kappa", kappa = k$kappa, lo = k$confid[1, 1], hi = k$confid[1, 3])
 
 out[["_versions"]] <- list(R = R.version.string, BayesFactor = format(packageVersion("BayesFactor")), effectsize = format(packageVersion("effectsize")),
-                         car = format(packageVersion("car")), boot = format(packageVersion("boot")), psych = format(packageVersion("psych")))
+                         car = format(packageVersion("car")), boot = format(packageVersion("boot")), psych = format(packageVersion("psych")), lme4 = format(packageVersion("lme4")))
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "/out/reference.json")

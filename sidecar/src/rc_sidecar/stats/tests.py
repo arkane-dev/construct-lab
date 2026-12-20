@@ -844,6 +844,96 @@ def linreg(df, spec):
                    {'stat': 'F', 'value': fit.fvalue, 'df': [k, n - k - 1], 'p': fit.f_pvalue, 'effect': 'R²', 'effect_value': r2, 'ci': [lo, hi]}, text, m, warn, b)
 
 
+def lmm(df, spec):
+    """A linear mixed model: fixed predictors, a random intercept per group, and optionally a
+    random slope for one predictor. REML, as lme4's lmer. Wald z tests, as statsmodels."""
+    import warnings
+    import statsmodels.api as sm
+    from statsmodels.regression.mixed_linear_model import MixedLM
+    o, g = spec['outcome'], spec.get('subject') or ''
+    preds = [p for p in spec['predictors'] if p]
+    if not preds:
+        raise SpecError('pick at least one fixed predictor')
+    if not g:
+        raise SpecError('pick the grouping variable, such as the subject id')
+    slope = str(spec['options'].get('slope') or '').strip()
+    if slope and slope not in preds:
+        raise SpecError(f'the random slope ({slope}) must be one of the fixed predictors')
+    warn = []
+    sub, dropped = _complete(df, [o, g] + preds)
+    y = _numeric(sub, o).astype(float).to_numpy()
+    X = _design(sub, preds)
+    if slope and slope not in X.columns:
+        raise SpecError(f'a random slope needs a numeric predictor, and {slope} is categorical')
+    Xc = sm.add_constant(X, has_constant='add')
+    groups = sub[g].astype(str).to_numpy()
+    k = len(set(groups))
+    if k < 3:
+        raise SpecError(f'{g} has {k} groups. A random effect needs several, and five or more to estimate its variance well')
+    Z = np.column_stack([np.ones(len(y))] + ([X[slope].to_numpy(dtype=float)] if slope else []))
+    model = MixedLM(y, Xc.to_numpy(dtype=float), groups, exog_re=Z)
+    fit, caught = None, []
+    # BFGS, statsmodels' default, then the others if it fails or doesn't converge.
+    for method in ('bfgs', 'lbfgs', 'nm'):
+        with warnings.catch_warnings(record=True) as got:
+            warnings.simplefilter('always')
+            try:
+                f = model.fit(reml=True, method=method)
+            except (np.linalg.LinAlgError, ValueError):
+                continue
+        if fit is None or (f.converged and not fit.converged):
+            fit, caught = f, got
+        if f.converged:
+            break
+    if fit is None:
+        raise SpecError('the model could not be fitted. Check that the predictors vary within and between groups')
+    converged = bool(getattr(fit, 'converged', True)) and not any('converge' in str(w.message).lower() for w in caught)
+    if any('boundary' in str(w.message).lower() or 'singular' in str(w.message).lower() for w in caught):
+        warn.append('A random-effect variance is at or near zero (a singular fit). The model is simpler than it looks: consider dropping that term.')
+    names = ['(Intercept)'] + list(X.columns)
+    fe = fit.fe_params
+    se = fit.bse_fe
+    zs = fe / se
+    ps = 2 * stats.norm.sf(np.abs(zs))
+    rows = []
+    m = {}
+    for i, name in enumerate(names):
+        lo, hi = fe[i] - 1.959963984540054 * se[i], fe[i] + 1.959963984540054 * se[i]
+        rows.append([name, apa.num(fe[i]), apa.num(se[i]), apa.num(zs[i]), apa.p(ps[i]), apa.ci(lo, hi)])
+        key = 'intercept' if i == 0 else name
+        m[f'coef.{key}'], m[f'se.{key}'], m[f'p.{key}'] = fe[i], se[i], ps[i]
+    cov = np.asarray(fit.cov_re)
+    resid_var = float(fit.scale)
+    re_rows = [[f'{g}: intercept', apa.num(cov[0, 0]), apa.num(math.sqrt(max(cov[0, 0], 0)))]]
+    m['var.intercept'], m['var.residual'] = float(cov[0, 0]), resid_var
+    if slope:
+        corr = cov[0, 1] / math.sqrt(cov[0, 0] * cov[1, 1]) if cov[0, 0] > 0 and cov[1, 1] > 0 else float('nan')
+        re_rows.append([f'{g}: slope of {slope}', apa.num(cov[1, 1]), apa.num(math.sqrt(max(cov[1, 1], 0)))])
+        m['var.slope'], m['corr.intercept_slope'] = float(cov[1, 1]), corr
+    re_rows.append(['Residual', apa.num(resid_var), apa.num(math.sqrt(resid_var))])
+    icc = cov[0, 0] / (cov[0, 0] + resid_var)
+    m.update({'icc': icc, 'n': len(y), 'groups': k, 'loglik_reml': float(fit.llf)})
+    form = f'{o} ~ {" + ".join(preds)} + (1{" + " + slope if slope else ""} | {g})'
+    fixed = apa.table(f'Fixed effects: {form}', ['Term', 'B', 'SE', 'z', 'p', '95% CI'], rows,
+                      note=f'REML, as lme4\'s lmer. Wald z tests and CIs, as statsmodels. Satterthwaite df (lmerTest) give slightly larger p values with few groups. {len(y)} observations in {k} groups.')
+    rand = apa.table('Random effects', ['Term', 'Variance', 'SD'], re_rows,
+                     note=(f'Correlation of intercept and slope: {apa.num(m["corr.intercept_slope"])}. ' if slope else '') + f'Intraclass correlation (intercept variance over intercept plus residual): {apa.bounded(icc)}.')
+    if spec['sided'] != 'two-sided':
+        warn.append('The p values are two-sided.')
+    try:
+        resid = y - fit.fittedvalues
+    except ValueError:  # a singular random-effects covariance: use the fixed part
+        resid = y - Xc.to_numpy(dtype=float) @ np.asarray(fe)
+    asm = [{'name': 'The model converged', 'statistic': 'yes' if converged else 'no', 'p': None, 'ok': converged,
+            'note': '' if converged else 'Estimates may be wrong. Rescale the predictors or simplify the random effects.'},
+           _shapiro('of the residuals', np.asarray(resid))]
+    first = names[1]
+    lo, hi = fe[1] - 1.959963984540054 * se[1], fe[1] + 1.959963984540054 * se[1]
+    text = f'{form}: B({first}) = {apa.num(fe[1])}, SE = {apa.num(se[1])}, z = {apa.num(zs[1])}, {apa.p_eq(ps[1])}, 95% CI {apa.ci(lo, hi)}. ICC = {apa.bounded(icc)}.'
+    return _result(spec, 'Linear mixed model', len(y), dropped, [fixed, rand], asm,
+                   {'stat': 'z', 'value': float(zs[1]), 'df': None, 'p': float(ps[1]), 'effect': 'B', 'effect_value': float(fe[1]), 'ci': [float(lo), float(hi)]}, text, m, warn)
+
+
 def logreg(df, spec):
     import statsmodels.api as sm
     o = spec['outcome']
@@ -1061,7 +1151,7 @@ TESTS = {
     'mwu': mwu, 'wilcoxon': wilcoxon, 'kruskal': kruskal, 'friedman': friedman,
     'chi2_indep': chi2_indep, 'chi2_gof': chi2_gof, 'fisher': fisher, 'mcnemar': mcnemar, 'binom': binom,
     'pearson': pearson, 'spearman': spearman, 'kendall': kendall, 'partial_corr': partial_corr,
-    'linreg': linreg, 'logreg': logreg, 'tost_ind': tost_ind, 'tost_paired': tost_paired,
+    'linreg': linreg, 'lmm': lmm, 'logreg': logreg, 'tost_ind': tost_ind, 'tost_paired': tost_paired,
     'cv_ttest': cv_ttest, 'bootstrap': bootstrap, 'cronbach': cronbach, 'kappa': kappa,
 }
 

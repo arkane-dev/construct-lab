@@ -76,6 +76,7 @@ export const effects: Record<string, { label: string; hint: string }> = {
 	h: { label: "Cohen's h", hint: '0.2 is small, 0.5 medium and 0.8 large.' },
 	r: { label: 'Correlation r', hint: '0.1 is small, 0.3 medium and 0.5 large.' },
 	f2: { label: "Cohen's f²", hint: '0.02 is small, 0.15 medium and 0.35 large.' },
+	b: { label: 'B', hint: "A slope in the outcome's units: the smallest change per unit of the predictor that would matter." },
 	alpha: { label: "Cronbach's α", hint: 'The lowest reliability you would accept, such as 0.7.' },
 	kappa: { label: "Cohen's κ", hint: 'The lowest agreement you would accept, such as 0.6.' }
 };

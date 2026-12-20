@@ -36,6 +36,7 @@ class RunQuery(BaseModel):
     variables: list[dict] = Field(default_factory=list)
     steps: list[dict] = Field(default_factory=list)
     spec: dict
+    blind: dict | None = None  # {variables, seed}: shuffled after the steps, until the plan locks
 
 
 @router.post('/run')
@@ -48,6 +49,9 @@ def run(q: RunQuery):
         df, results = data_api.prepared({'variables': q.variables, 'steps': q.steps}, raw=raw)
     except stp.StepError as e:
         raise HTTPException(400, str(e)) from None
+    blinded: list[str] = []
+    if q.blind:
+        df, blinded = stp.blind(df, q.blind.get('variables') or [], int(q.blind.get('seed') or 0))
     bad = next((i for i, r in enumerate(results) if r['error']), None)
     if bad is not None:
         raise HTTPException(400, f'step {bad + 1} of the dataset fails ({results[bad]["error"]}). Fix it in the Data tab first')
@@ -58,4 +62,5 @@ def run(q: RunQuery):
     except (ValueError, ZeroDivisionError, ArithmeticError) as e:  # from the libraries: say what they said
         raise HTTPException(400, f'the test can\'t run on these rows: {e}') from None
     out['rows'] = {'read': len(raw), 'after_steps': len(df)}
+    out['blinded'] = blinded
     return out

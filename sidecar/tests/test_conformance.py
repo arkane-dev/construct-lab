@@ -1,12 +1,13 @@
 """The statistics suite against R (conformance/reference.json, written by conformance/run-r.sh).
 
-R 4.4.2 with BayesFactor, effectsize, car and psych, on R's own datasets (exported to
+R 4.4.2 with BayesFactor, effectsize, car, psych and lme4, on R's own datasets (exported to
 conformance/data). Statistics, p values and analytic CIs must agree to 1e-6 relative (1e-5 where
 R finds a CI with optim). Bayes factors agree to 5e-4: BayesFactor integrates with R's integrate,
 whose default tolerance is about 1e-4, and ours match pingouin and a fine grid to 1e-12
 (test_bayes_against_pingouin). BayesFactor's one-sided correlation differs by 0.14%, and ours
 matches pingouin and a grid, so that one is held to 2e-3. The one-way Bayesian ANOVA agrees to
-1e-6. The two-way one is sampled in BayesFactor (error about 0.9%), so it agrees to 2%.
+1e-6. The two-way one is sampled in BayesFactor (error about 0.9%), so it agrees to 2%. Linear
+mixed models agree with lme4's lmer (REML) to 1e-3: both stop their optimisers near 1e-4.
 
 Two results come from random draws, so they agree to within Monte Carlo error. The regression
 slopes' posterior (lmBF's posterior, 200,000 draws in R and 40,000 here) agrees to 1.5% of the
@@ -160,6 +161,18 @@ def test_regression():
     close(m['coef.wt'], r['b_wt']); close(m['p.wt'], r['p_wt']); close(m['chi2'], r['lr']); close(m['p'], r['p_lr'])
 
 
+def test_lmm():
+    r = REF['lmm']
+    cw = D['ChickWeight'].assign(Diet=D['ChickWeight'].Diet.astype(str))
+    m = run('lmm', cw, outcome='weight', predictors=['Time', 'Diet'], subject='Chick')['metrics']
+    for a, b in [('coef.Time', 'b_time'), ('se.Time', 'se_time'), ('coef.Diet_2', 'b_diet2'), ('se.Diet_2', 'se_diet2'), ('var.intercept', 'var_int'), ('var.residual', 'var_res')]:
+        close(m[a], r[b], 1e-3)
+    m = run('lmm', cw, outcome='weight', predictors=['Time'], subject='Chick', options={'slope': 'Time'})['metrics']
+    for a, b in [('coef.Time', 's_b_time'), ('se.Time', 's_se_time'), ('var.intercept', 's_var_int'), ('var.slope', 's_var_slope'),
+                 ('corr.intercept_slope', 's_corr'), ('var.residual', 's_var_res')]:
+        close(m[a], r[b], 1e-3)
+
+
 def test_equivalence():
     m = run('tost_ind', D['sleep'], outcome='extra', predictors=['group'], options={'bound': 0.9, 'bound_type': 'raw'})['metrics']
     close(m['p_lower'], REF['tost_ind']['p_lower']); close(m['p_upper'], REF['tost_ind']['p_upper'])
@@ -211,7 +224,7 @@ def test_every_test_has_a_case():
     names = {n.removeprefix('test_') for n in globals() if n.startswith('test_')}
     covered = {'ttest_one', 'ttest_paired', 'ttest_ind', 'anova_oneway', 'anova_factorial', 'rm_anova', 'ancova', 'mwu', 'wilcoxon', 'kruskal',
                'friedman', 'chi2_indep', 'chi2_gof', 'fisher', 'mcnemar', 'binom', 'pearson', 'spearman', 'kendall', 'partial_corr', 'linreg',
-               'logreg', 'tost_ind', 'tost_paired', 'cv_ttest', 'cronbach', 'kappa', 'bootstrap'}
+               'logreg', 'tost_ind', 'tost_paired', 'cv_ttest', 'cronbach', 'kappa', 'bootstrap', 'lmm'}
     assert set(T.TESTS) == covered, 'every test is checked against R or by hand'
     assert names
 

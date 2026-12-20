@@ -185,6 +185,13 @@
 					{#if form.hypotheses.length > 1}
 						<Select label="Correction across hypotheses" bind:value={form.analysis.correction} options={correctionOptions} />
 					{/if}
+					<Input
+						label="Blind until the first lock"
+						value={(form.analysis.blind ?? []).join(', ')}
+						onchange={(e) => (form!.analysis.blind = e.currentTarget.value.split(',').map((v) => v.trim()).filter(Boolean))}
+						placeholder="condition"
+						hint="Comma-separated variables. Until the plan is locked, the Data and Tests tabs shuffle their values across rows, so you can set up and check the analysis without seeing the result."
+					/>
 					<Textarea label="Exploratory analyses" bind:value={form.exploratory} rows={2} placeholder="Analyses you plan to run that aren't tests of a hypothesis." />
 					<Textarea label="Anything else" bind:value={form.other} rows={2} />
 				</div>

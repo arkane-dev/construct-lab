@@ -91,6 +91,8 @@ class View(Source):
     sort: str = ''  # a column
     desc: bool = False
     search: str = ''  # rows with this text in any column, case ignored
+    # Blind analysis: these variables' values are shuffled across rows, after the steps.
+    blind: dict | None = None  # {variables, seed}
 
 
 @router.post('/view')
@@ -112,6 +114,9 @@ def view(q: View):
                 _done[k] = (df, results)
             while len(_done) > 8:
                 _done.popitem(last=False)
+    blinded: list[str] = []
+    if q.blind:
+        df, blinded = stp.blind(df, q.blind.get('variables') or [], int(q.blind.get('seed') or 0))
     levels = {v.get('name'): v.get('level', 'scale') for v in q.variables}
     shown = _shown(df, q.sort, q.desc, q.search)
     page = shown.iloc[max(q.offset, 0):max(q.offset, 0) + max(1, min(q.limit, 1000))]
@@ -122,5 +127,6 @@ def view(q: View):
         'matched': len(shown),
         'raw_total': len(raw),
         'steps': results,
+        'blinded': blinded,
         'summaries': {c: stp.summary(df[c], levels.get(c, 'scale')) for c in df.columns},
     }

@@ -113,6 +113,7 @@ type DataView struct {
 	RawTotal  int                   `json:"raw_total"` // rows in the source
 	Steps     []StepResult          `json:"steps"`
 	Summaries map[string]VarSummary `json:"summaries"`
+	Blinded   []string              `json:"blinded"` // variables shuffled until the plan locks
 }
 
 type StepResult struct {
@@ -384,6 +385,9 @@ func (a *App) ViewDataset(root string, d Dataset, offset, limit int, raw bool, o
 	}
 	req["variables"], req["steps"], req["offset"], req["limit"], req["raw"] = d.Variables, d.Steps, offset, limit, raw
 	req["sort"], req["desc"], req["search"] = opts.Sort, opts.Desc, opts.Search
+	if b := blindSpec(pr.Path); b != nil {
+		req["blind"] = b
+	}
 	var v DataView
 	err = dataCall(a, "/data/view", req, &v)
 	return v, err

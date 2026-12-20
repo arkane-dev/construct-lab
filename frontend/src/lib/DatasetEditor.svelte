@@ -208,6 +208,7 @@
 					{/if}
 				</div>
 				{#if viewError}<p class="err" role="alert">{viewError}</p>{/if}
+				{#if view?.blinded?.length}<p class="blind" role="note"><Tag tone="warning">blind</Tag> The values of {view.blinded.join(', ')} are shuffled across rows until the plan is locked. The plan says so.</p>{/if}
 				{#if view}
 					<!-- It scrolls and holds nothing focusable, so keyboard users focus it to scroll (WCAG 2.1.1). -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -355,5 +356,6 @@
 	.steps { display: grid; gap: var(--nd-space-4); padding: 0; margin: var(--nd-space-4) 0; }
 	.add { display: flex; align-items: flex-end; gap: var(--nd-space-3); margin-top: var(--nd-space-4); max-width: 30rem; }
 	.err { color: var(--nd-danger); }
+	.blind { margin: 0 0 var(--nd-space-3); }
 	code { font-family: var(--nd-font-mono); }
 </style>

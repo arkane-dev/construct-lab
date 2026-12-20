@@ -206,3 +206,25 @@ func TestCheckDatasets(t *testing.T) {
 		t.Errorf("named: %v", got)
 	}
 }
+
+func TestBlindSpec(t *testing.T) {
+	a, root := project(t)
+	if blindSpec(root) != nil {
+		t.Error("blinded with no plan")
+	}
+	p := readyPlan()
+	p.Analysis.Blind = []string{"condition"}
+	if _, err := a.SavePlan(root, p); err != nil {
+		t.Fatal(err)
+	}
+	b := blindSpec(root)
+	if b == nil || b["variables"].([]string)[0] != "condition" || b["seed"].(int) == 0 || blindSpec(root)["seed"] != b["seed"] {
+		t.Fatalf("blind: %v", b)
+	}
+	if _, err := a.LockPlan(root, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if blindSpec(root) != nil {
+		t.Error("still blinded after the lock")
+	}
+}

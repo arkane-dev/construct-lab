@@ -206,3 +206,17 @@ def summary(s: pd.Series, level: str) -> dict:
         out['distinct'] = int(len(counts))
         out['top'] = [[k, int(n)] for k, n in counts.head(6).items()]
     return out
+
+
+def blind(df: pd.DataFrame, variables: list[str], seed: int) -> tuple[pd.DataFrame, list[str]]:
+    """Shuffle the values of these variables across rows, all by one permutation, so their link
+    to the other variables is gone. Returns the data and the variables shuffled."""
+    cols = [v for v in variables if v in df.columns]
+    if not cols or len(df) < 2:
+        return df, cols
+    import numpy as np
+    order = np.random.default_rng(seed).permutation(len(df))
+    out = df.copy()
+    for c in cols:
+        out[c] = df[c].to_numpy()[order]
+    return out, cols

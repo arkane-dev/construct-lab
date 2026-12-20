@@ -162,3 +162,24 @@ def test_view_sort_and_search(tmp_path):
     assert [r[0] for r in v['rows']] == ['Ada', 'Carol', 'Dan'] and v['total'] == 4 and v['matched'] == 3
     v = c.post('/data/view', json={'path': str(f), 'search': 'none'}, headers=H).json()
     assert v['matched'] == 0
+
+
+def test_blind(tmp_path):
+    from fastapi.testclient import TestClient
+    from rc_sidecar.app import create_app
+    f = tmp_path / 'd.csv'
+    f.write_text('id,group,score\n' + ''.join(f'{i},{"ab"[i % 2]},{i}\n' for i in range(40)))
+    c = TestClient(create_app('t' * 32, library_root=str(tmp_path / 'lib'), index_on_start=False))
+    H = {'Authorization': 'Bearer ' + 't' * 32}
+    q = {'path': str(f), 'limit': 100, 'blind': {'variables': ['group', 'nope'], 'seed': 7}}
+    a = c.post('/data/view', json=q, headers=H).json()
+    b = c.post('/data/view', json=q, headers=H).json()
+    assert a['blinded'] == ['group'] and a['rows'] == b['rows']
+    assert [r[0] for r in a['rows']] == list(range(40))  # other columns keep their order
+    groups = [r[1] for r in a['rows']]
+    assert sorted(groups) == sorted('ab'[i % 2] for i in range(40)) and groups != ['ab'[i % 2] for i in range(40)]
+    raw = c.post('/data/view', json={**q, 'raw': True}, headers=H).json()
+    assert raw['blinded'] == ['group'] and [r[1] for r in raw['rows']] == groups
+    r = c.post('/stats/run', json={'path': str(f), 'blind': {'variables': ['group'], 'seed': 7},
+                                   'spec': {'test': 'ttest_ind', 'outcome': 'score', 'predictors': ['group']}}, headers=H).json()
+    assert r['blinded'] == ['group']

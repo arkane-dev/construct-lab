@@ -100,6 +100,7 @@ export namespace main {
 	    missing: string;
 	    assumptions: string;
 	    correction: string;
+	    blind: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new AnalysisPlan(source);
@@ -111,6 +112,7 @@ export namespace main {
 	        this.missing = source["missing"];
 	        this.assumptions = source["assumptions"];
 	        this.correction = source["correction"];
+	        this.blind = source["blind"];
 	    }
 	}
 	export class AnalysisRecord {
@@ -718,6 +720,7 @@ export namespace main {
 	    raw_total: number;
 	    steps: StepResult[];
 	    summaries: Record<string, VarSummary>;
+	    blinded: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new DataView(source);
@@ -732,6 +735,7 @@ export namespace main {
 	        this.raw_total = source["raw_total"];
 	        this.steps = this.convertValues(source["steps"], StepResult);
 	        this.summaries = this.convertValues(source["summaries"], VarSummary, true);
+	        this.blinded = source["blinded"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

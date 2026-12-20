@@ -98,6 +98,24 @@ type AnalysisPlan struct {
 	Assumptions string `toml:"assumptions" json:"assumptions"` // what happens when a check fails
 	// Correction across the confirmatory tests: "holm", "bonferroni", "fdr_bh" or "none".
 	Correction string `toml:"correction" json:"correction"`
+	// Blind: variables whose values are shuffled across rows in every view and analysis until
+	// the plan is first locked, such as the condition. Left out when empty.
+	Blind []string `toml:"blind,omitempty" json:"blind"`
+}
+
+// blindSpec is what the service needs to blind the data: the plan's blind variables and a seed
+// fixed for the project, while no lock exists. nil when nothing is blinded.
+func blindSpec(dir string) map[string]any {
+	st, err := planState(dir)
+	if err != nil || len(st.Locks) > 0 || len(st.Plan.Analysis.Blind) == 0 {
+		return nil
+	}
+	seed := 0
+	if m, err := readMeta(dir); err == nil {
+		n, _ := strconv.ParseInt(sha([]byte(m.ID + "|blind"))[:6], 16, 64)
+		seed = int(n)
+	}
+	return map[string]any{"variables": st.Plan.Analysis.Blind, "seed": seed}
 }
 
 // TestInfo describes a test the plan can name. Effect is the effect size its SESOI is in.
@@ -168,6 +186,7 @@ var testRoles = map[string][]TestRole{
 	"kendall":         {role("outcome", "Variable 1", ""), role("predictors", "Variable 2", "")},
 	"partial_corr":    {role("outcome", "Variable 1", "scale"), role("predictors", "Variable 2", "scale"), roles("covariates", "Control for", "scale")},
 	"linreg":          {role("outcome", "Outcome", "scale"), roles("predictors", "Predictors", "")},
+	"lmm":             {role("outcome", "Outcome", "scale"), roles("predictors", "Fixed predictors (the first is tested)", ""), role("subject", "Group, such as the subject id", "")},
 	"logreg":          {role("outcome", "Outcome (two values)", "nominal"), roles("predictors", "Predictors", "")},
 	"tost_ind":        {role("outcome", "Outcome", "scale"), role("predictors", "Group", "nominal")},
 	"tost_paired":     {role("outcome", "First measure", "scale"), role("predictors", "Second measure", "scale")},
@@ -186,6 +205,7 @@ var testOptions = map[string][]TestOption{
 	"chi2_gof":        {{Key: "expected", Label: "Expected proportions", Kind: "proportions", Hint: "Such as a = 0.5; b = 0.3; c = 0.2. Empty means equal."}},
 	"binom":           {optSuccess, {Key: "p0", Label: "Proportion under the null", Kind: "number", Default: "0.5"}},
 	"logreg":          {optSuccess},
+	"lmm":             {{Key: "slope", Label: "Random slope for", Kind: "text", Hint: "A numeric fixed predictor whose effect may differ by group, such as time. Empty for random intercepts only."}},
 	"tost_ind":        {optBound, optBoundTp, optLevels},
 	"tost_paired":     {optBound, optBoundTp},
 	"cv_ttest":        {{Key: "test_ratio", Label: "Test / training size", Kind: "number", Hint: "0.25 for 5-fold cross-validation (one part tested, four trained)."}, optLevels},
@@ -225,6 +245,7 @@ var testCatalog = []TestInfo{
 	{"kendall", "Kendall correlation", "Correlation", "r", "", false, 0, nil, nil},
 	{"partial_corr", "Partial correlation", "Correlation", "r", "", false, 0, nil, nil},
 	{"linreg", "Linear regression", "Regression", "f2", "linreg", true, 0, nil, nil},
+	{"lmm", "Linear mixed model", "Regression", "b", "", false, 0, nil, nil},
 	{"logreg", "Logistic regression", "Regression", "or", "", false, 0, nil, nil},
 	{"tost_ind", "Equivalence test (TOST), two groups", "Equivalence", "d", "", false, 2, nil, nil},
 	{"tost_paired", "Equivalence test (TOST), paired", "Equivalence", "d", "", false, 0, nil, nil},
@@ -939,7 +960,7 @@ func planFields(p Plan) [][2]string {
 		{"Sample size", n(p.Sample.N)}, {"Unit", p.Sample.Unit}, {"Per group", strconv.FormatBool(p.Sample.PerGroup)},
 		{"Sample size rationale", p.Sample.Rationale}, {"Stopping rule", p.Sample.Stopping}, {"Maximum sample size", n(p.Sample.MaxN)},
 		{"Alpha spending", spendingName[p.Sample.Spending]},
-		{"Exclusions", p.Analysis.Exclusions}, {"Missing data", p.Analysis.Missing}, {"If an assumption check fails", p.Analysis.Assumptions},
+		{"Exclusions", p.Analysis.Exclusions}, {"Missing data", p.Analysis.Missing}, {"If an assumption check fails", p.Analysis.Assumptions}, {"Blind until locked", strings.Join(p.Analysis.Blind, ", ")},
 		{"Correction", correctionName(p.Analysis.Correction)}, {"Exploratory analyses", p.Exploratory}, {"Other", p.Other},
 	}...)
 }
@@ -989,7 +1010,7 @@ func sidedText(s string) string {
 
 var effectNames = map[string]string{
 	"d": "Cohen's d", "eta2": "η²", "w": "Cohen's w", "w_kendall": "Kendall's W", "or": "odds ratio", "h": "Cohen's h",
-	"r": "r", "f2": "Cohen's f²", "alpha": "Cronbach's α", "kappa": "κ",
+	"r": "r", "f2": "Cohen's f²", "b": "B (the outcome's units)", "alpha": "Cronbach's α", "kappa": "κ",
 }
 
 // planMarkdown is the readable copy of a locked plan, committed beside it. prev is the last
