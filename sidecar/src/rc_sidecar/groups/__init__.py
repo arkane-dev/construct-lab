@@ -1,6 +1,5 @@
 """Group papers by topic with the Zettelkasten's phrase communities.
 
-build.py, match.py and extract.py are copied unchanged from zettelkasten/sidecar/src/zk_sidecar/graph.
-tests/test_groups.py fails if they drift from the Zettelkasten's copies. Change them there first.
-They are copied, not shared, because this app embeds its Python sources in the Go binary.
+The phrase extraction, the graph, the clusters and the matching come from cyberpunk_shared.phrases,
+which the Zettelkasten uses too. service.py fits them to the library.
 """

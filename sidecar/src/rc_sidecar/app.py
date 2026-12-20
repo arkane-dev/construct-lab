@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from . import __version__
 from .library.api import router as library_router
 from .library.store import Library
-from .groups.extract import NounPhrases
+from cyberpunk_shared.phrases.extract import NounPhrases
 from .groups.service import Grouper
 from .index.api import router as index_router
 from .index.service import Index

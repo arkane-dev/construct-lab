@@ -37,3 +37,6 @@ remote/trackingd-*
 
 # Release archives (make dist)
 build/dist
+
+# Copied from sharable_assets by make shared
+sidecar/src/cyberpunk_shared/

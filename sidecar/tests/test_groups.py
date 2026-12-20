@@ -8,20 +8,10 @@ from fastapi.testclient import TestClient
 
 from rc_sidecar.app import create_app
 from rc_sidecar.groups import service
-from rc_sidecar.groups.extract import NounPhrases
+from cyberpunk_shared.phrases.extract import NounPhrases
 from rc_sidecar.groups.service import Grouper, body, split
 from rc_sidecar.library.store import Library, Paper
-
 HERE = Path(__file__).parent
-ZK = HERE.parents[2] / 'zettelkasten' / 'sidecar' / 'src' / 'zk_sidecar' / 'graph'
-VENDORED = HERE.parent / 'src' / 'rc_sidecar' / 'groups'
-
-
-@pytest.mark.skipif(not ZK.exists(), reason='zettelkasten repo not next to this one')
-@pytest.mark.parametrize('name', ['build.py', 'match.py', 'extract.py'])
-def test_vendored_files_match_zettelkasten(name):
-    assert (VENDORED / name).read_text() == (ZK / name).read_text(), \
-        f'{name} differs from the Zettelkasten copy. Copy it over again, or change it there first.'
 
 
 def test_body_cuts_references_and_markers():

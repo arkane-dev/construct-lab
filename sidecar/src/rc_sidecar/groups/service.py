@@ -18,9 +18,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..library.store import Library, Paper
-from .build import cluster, noun_graph, prune
-from .extract import NounPhrases
-from .match import match, new_id
+from cyberpunk_shared.phrases.build import cluster, noun_graph, prune
+from cyberpunk_shared.phrases.extract import NounPhrases
+from cyberpunk_shared.phrases.match import match, new_id
 from . import naming
 
 CHUNK_TOKENS = 1200

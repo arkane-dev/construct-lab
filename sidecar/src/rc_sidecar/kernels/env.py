@@ -8,12 +8,13 @@ replaces all of this.
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
+
+from cyberpunk_shared.kernels import find_uv as shared_find_uv, venv_python
 
 SETUP_TIMEOUT = 600
 
@@ -23,14 +24,8 @@ class EnvError(RuntimeError):
 
 
 def find_uv() -> str:
-    for path in (os.environ.get('RC_UV'), shutil.which('uv'), '~/.local/bin/uv', '~/.cargo/bin/uv'):
-        if path and Path(path).expanduser().is_file():
-            return str(Path(path).expanduser())
-    return ''
-
-
-def venv_python(venv: Path) -> Path:
-    return venv / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    """uv's path, or '': RC_UV first, which the app sets to the uv it found."""
+    return shared_find_uv(os.environ.get('RC_UV'))
 
 
 class ProjectPython:

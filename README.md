@@ -52,6 +52,11 @@ make test                          # go vet + go test
 make bindings                      # after adding/changing exported Go methods
 make dist VERSION=0.2.0            # release archives + SHA256SUMS in build/dist/
 ```
+
+The Python service uses `cyberpunk-shared` from `../sharable_assets/python` (topic groups and
+kernel runs, shared with the Zettelkasten). `go:embed` can't reach outside this folder, so every
+make target that builds copies it into `sidecar/src/cyberpunk_shared/` first (`make shared`).
+That copy is in `.gitignore`. Change the code in `sharable_assets`, never in the copy.
 UI-only work without Go: `cd frontend && npm run dev`. Backend calls fall back to stubs
 (`src/lib/backend.ts`), and the status bar shows `BROWSER` instead of `NATIVE`.
 

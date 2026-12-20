@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 
 from rc_sidecar.app import create_app
 from rc_sidecar.kernels.env import ProjectPython
-from rc_sidecar.kernels.pool import CUT, MAX_STREAM, KernelPool, Run
+from cyberpunk_shared.kernels import CUT, MAX_STREAM, Run
+from rc_sidecar.kernels.pool import KernelPool
 
 pytest.importorskip('ipykernel')
 

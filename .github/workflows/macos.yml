@@ -72,7 +72,7 @@ jobs:
         working-directory: construct-lab
         run: |
           (cd frontend && npm ci --no-audit --no-fund)
-          make trackingd
+          make trackingd shared
           wails build -platform darwin/universal -clean
 
       - name: Ad-hoc sign, zip and attach to the release
