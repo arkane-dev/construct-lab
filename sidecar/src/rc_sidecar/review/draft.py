@@ -18,6 +18,7 @@ from ..index.service import Index
 from ..library import bibtex
 from ..library.store import Library
 from ..qa.answer import label
+from ..stats.apa import tex_symbols
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS reviews (
@@ -130,7 +131,40 @@ def delete(lib: Library, review_id: int):
 def latex_escape(s: str) -> str:
     s = s.replace('\\', r'\textbackslash{}')
     s = re.sub(r'([&%$#_{}])', r'\\\1', s)
-    return s.replace('~', r'\textasciitilde{}').replace('^', r'\textasciicircum{}')
+    return tex_symbols(s.replace('~', r'\textasciitilde{}').replace('^', r'\textasciicircum{}'))
+
+
+def render(result: dict, sources: list[dict], tex: bool, cited: list[str]) -> tuple[list[str], int]:
+    """One checked answer as paragraphs, Markdown or LaTeX. Sources with a key are cited by it,
+    and the keys are added to cited. Sources without one (the authors' own results) aren't
+    cited. Flagged claims get a comment naming the flag. Returns the paragraphs and the flags."""
+    by_n = {s['n']: s for s in sources}
+    out, flags = [], 0
+    for block in result.get('blocks', []):
+        parts = []
+        for s in block['sentences']:
+            keys = []
+            for n in s['refs']:
+                key = by_n.get(n, {}).get('key')
+                if key and key not in keys:
+                    keys.append(key)
+            for key in keys:
+                if key not in cited:
+                    cited.append(key)
+            text = latex_escape(s['text']) if tex else s['text']
+            if keys:
+                cite = f"\\cite{{{','.join(keys)}}}" if tex else '[' + '; '.join(f'@{k}' for k in keys) + ']'
+                text = re.sub(r'([.!?])$', lambda m: f'~{cite}{m.group(1)}' if tex else f' {cite}{m.group(1)}', text) \
+                    if re.search(r'[.!?]$', text) else f'{text} {cite}'
+            flag = FLAGS.get(s.get('verdict') or '')
+            if flag:
+                flags += 1
+                note = f": {' '.join(s['note'].split())}" if s.get('note') else ''  # one line: it's a comment
+                text += f'%\n% CHECK ({flag}{note})\n' if tex else f' <!-- CHECK: {flag}{note} -->'
+            parts.append(text)
+        para = ' '.join(parts).replace('\n ', '\n')
+        out.append(('- ' if block['kind'] == 'li' and not tex else '') + para)
+    return out, flags
 
 
 def export(lib: Library, review: dict, fmt: str = 'markdown') -> dict:
@@ -144,34 +178,13 @@ def export(lib: Library, review: dict, fmt: str = 'markdown') -> dict:
     if review.get('question'):
         out.append(('% ' if tex else '') + f"Research question: {review['question']}")
     for sec in review['sections']:
-        result, sources = sec.get('result'), {s['n']: s for s in sec.get('sources', [])}
+        result = sec.get('result')
         if not result or result.get('refused') or not result.get('blocks'):
             continue
         out.append(f"\\subsection{{{latex_escape(sec['title'])}}}" if tex else f"## {sec['title']}")
-        for block in result['blocks']:
-            parts = []
-            for s in block['sentences']:
-                keys = []
-                for n in s['refs']:
-                    key = sources.get(n, {}).get('key')
-                    if key and key not in keys:
-                        keys.append(key)
-                for key in keys:
-                    if key not in cited:
-                        cited.append(key)
-                text = latex_escape(s['text']) if tex else s['text']
-                if keys:
-                    cite = f"\\cite{{{','.join(keys)}}}" if tex else '[' + '; '.join(f'@{k}' for k in keys) + ']'
-                    text = re.sub(r'([.!?])$', lambda m: f'~{cite}{m.group(1)}' if tex else f' {cite}{m.group(1)}', text) \
-                        if re.search(r'[.!?]$', text) else f'{text} {cite}'
-                flag = FLAGS.get(s.get('verdict') or '')
-                if flag:
-                    flags += 1
-                    note = f": {s['note']}" if s.get('note') else ''
-                    text += f'%\n% CHECK ({flag}{note})\n' if tex else f' <!-- CHECK: {flag}{note} -->'
-                parts.append(text)
-            para = ' '.join(parts).replace('\n ', '\n')
-            out.append(('- ' if block['kind'] == 'li' and not tex else '') + para)
+        paras, n = render(result, sec.get('sources', []), tex, cited)
+        out += paras
+        flags += n
     papers = []
     for key in cited:
         try:

@@ -17,7 +17,7 @@
 			<li>
 				<p class="head"><span class="n">[{s.n}]</span> <span class="title">{s.title}</span> <span class="nd-meta">{s.label}</span></p>
 				<blockquote>{snippet(s.text)}</blockquote>
-				{#if s.page}<Button size="sm" variant="outline" href={passageHref(s.key, s.page, s.text)} aria-label={`Open at page ${s.page}: ${s.title}`}>Open at page {s.page}</Button>{/if}
+				{#if s.page && s.key}<Button size="sm" variant="outline" href={passageHref(s.key, s.page, s.text)} aria-label={`Open at page ${s.page}: ${s.title}`}>Open at page {s.page}</Button>{/if}
 			</li>
 		{/each}
 	</ol>

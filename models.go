@@ -62,6 +62,9 @@ func (a *App) ChatStart(id, providerID string, req llm.Request) error {
 	if req.Model == "" {
 		req.Model = s.DefaultModel
 	}
+	if req.Model == "" {
+		return errors.New("no model is chosen yet: pick a default model in Settings")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	p, err := a.provider(ctx, providerID)
 	if err != nil {

@@ -24,7 +24,7 @@
 		{#each b.sentences as s, si (si)}
 			<span class={['claim', flagged(s) && `v-${s.verdict}`]}>{s.text}</span>{#each s.refs as n (n)}{@const src = source(n)}<a
 					class={['cite', s.added && 'added']}
-					href={src ? passageHref(src.key, src.page, src.text) : undefined}
+					href={src?.key ? passageHref(src.key, src.page, src.text) : undefined}
 					title={s.added ? `${src?.label ?? ''}. Taken from the sentences around it, then checked.` : src?.label}
 					aria-label={`Source ${n}${s.added ? ', from the sentences around it' : ''}: ${src?.label ?? ''}`}>[{n}]</a
 				>{/each}{#if flagged(s) && s.verdict}<span class="mark"><Tag tone={tones[s.verdict]}>{marks[s.verdict]}</Tag></span

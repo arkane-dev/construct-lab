@@ -218,6 +218,10 @@ export const library = {
 		backend.call<{ sections: ReviewSection[]; grouped: boolean; stale: boolean | null }>('GET', `/review/outline?collection=${enc(collection)}`),
 	reviewSection: (s: { title: string; summary: string; keys: string[]; question: string }) =>
 		backend.call<{ sources: QaSource[]; system: string; prompt: string; note: string }>('POST', '/review/section', s),
+	paperDraft: (b: { heading: string; notes: string; collection: string; results: { name: string; text: string; status: string }[]; library: boolean }) =>
+		backend.call<{ sources: QaSource[]; system: string; prompt: string; note: string }>('POST', '/paper/draft', b),
+	paperLatex: (b: { heading: string; result: QaResult; sources: QaSource[]; level?: string }) =>
+		backend.call<{ text: string; cited: string[]; flags: number }>('POST', '/paper/latex', b),
 	reviewSave: (r: Review) => backend.call<{ id: number }>('POST', '/review/save', r),
 	reviews: (collection: string) => backend.call<ReviewListing[]>('GET', `/review/list?collection=${enc(collection)}`),
 	review: (id: number) => backend.call<Review>('GET', `/review/${id}`),

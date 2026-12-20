@@ -9,6 +9,9 @@
 	import FileTree from '#lib/FileTree.svelte';
 	import PdfView from '#lib/PdfView.svelte';
 	import PaperFigures from '#lib/PaperFigures.svelte';
+	import PaperEdit from '#lib/PaperEdit.svelte';
+	import PaperDraft from '#lib/PaperDraft.svelte';
+	import type { EditMode } from '#lib/paper-ai.js';
 	import { backend, workspace, inWails, type FileEntry } from '#lib';
 	import type { PaperState, TexProblem, SetupProgress, SyncBox, CiteUse, SourceStatus } from '#lib/backend.js';
 	import { library } from '#lib/library.js';
@@ -255,7 +258,21 @@
 		const [papers, bib] = await Promise.all([library.list().catch(() => []), backend.bibKeys(root).catch(() => [])]);
 		return { papers, bib, collection: project?.meta.id ?? '' };
 	});
-	const extensions = $derived(active && /\.tex$/i.test(active.path) ? citeExt : []);
+	// The selection, for AI edits.
+	let sel = $state({ from: 0, to: 0, lines: '' });
+	const selExt = EditorView.updateListener.of((u) => {
+		if (!u.selectionSet && !u.docChanged) return;
+		const r = u.state.selection.main;
+		const a = u.state.doc.lineAt(r.from).number;
+		const b = u.state.doc.lineAt(r.to).number;
+		sel = { from: r.from, to: r.to, lines: a === b ? `line ${a}` : `lines ${a}–${b}` };
+	});
+	const isTex = $derived(!!active && /\.tex$/i.test(active.path));
+	$effect(() => {
+		void active?.path;
+		sel = { from: 0, to: 0, lines: '' }; // another file: its editor starts with no selection
+	});
+	const extensions = $derived(isTex ? [citeExt, selExt] : []);
 
 	// Swap an unknown key for a library one where it's cited, then save and build.
 	async function useKey(u: CiteUse, key: string) {
@@ -319,6 +336,42 @@
 		} finally {
 			writingResults = false;
 		}
+	}
+
+	// --- AI help: edit a selection, or draft a section ---
+	let edit = $state<{ path: string; from: number; to: number; passage: string; mode: EditMode; ask: string; where: string } | null>(null);
+	let askText = $state('');
+	let draftOpen = $state(false);
+	const canEdit = $derived(isTex && sel.to - sel.from >= 20 && !!editorView);
+	function startEdit(mode: EditMode) {
+		const v = editorView;
+		if (!v || !active || !canEdit) return;
+		if (mode === 'ask' && !askText.trim()) return;
+		const r = v.state.selection.main;
+		edit = { path: active.path, from: r.from, to: r.to, passage: v.state.sliceDoc(r.from, r.to), mode, ask: askText.trim(), where: `${name(active.path)}, ${sel.lines}` };
+	}
+	// Put the accepted edit where the passage is now: the file may have changed meanwhile.
+	function acceptEdit(text: string) {
+		const e = edit;
+		const v = editorView;
+		if (!e || !v) return;
+		if (active?.path !== e.path) {
+			error = `Open ${name(e.path)} to apply the edit.`;
+			return;
+		}
+		const doc = v.state.doc.toString();
+		let from = e.from;
+		if (doc.slice(e.from, e.to) !== e.passage) {
+			from = doc.indexOf(e.passage);
+			if (from < 0 || doc.indexOf(e.passage, from + 1) >= 0) {
+				error = 'The passage changed while the edit was written, so it was left alone.';
+				return;
+			}
+		}
+		v.dispatch({ changes: { from, to: from + e.passage.length, insert: text }, selection: { anchor: from, head: from + text.length }, scrollIntoView: true });
+		v.focus();
+		edit = null;
+		status = `Applied the edit to ${e.where}. Ctrl+Z undoes it.`;
 	}
 
 	// --- SyncTeX: from the cursor's line to the PDF, and from a double-click back ---
@@ -430,6 +483,7 @@
 				<Button onclick={build} disabled={!st.tectonic.ready || paper.building || !inWails}>{paper.building ? 'Building…' : 'Build'}</Button>
 				<Checkbox label="Build on save" bind:checked={onSave} onchange={() => buildOnSave.set(onSave)} />
 				<Button variant="outline" onclick={() => (figuresOpen = true)}>Figures and tables{stale ? ` (${stale} out of date)` : ''}</Button>
+				<Button variant="outline" onclick={() => (draftOpen = true)}>Draft a section</Button>
 				<Button variant="outline" onclick={writeResults} disabled={writingResults || !inWails} title="Writes paper/results.tex from the recorded analyses, the same as the Markdown draft">Write the Results</Button>
 				<span class="nd-meta note" role="status" aria-live="polite">{paper.building ? paper.note : ''}</span>
 			</div>
@@ -483,6 +537,19 @@
 							{#if syncable}<Button size="sm" variant="outline" onclick={showInPdf} title="Ctrl+Alt+J. Double-click the PDF to come back.">Show in PDF</Button>{/if}
 							<Button size="sm" onclick={saveActive} disabled={!isDirty(active)}>Save</Button>
 						</div>
+						{#if canEdit && !edit}
+							<form class="airow" aria-label="AI edit of the selection" onsubmit={(e) => { e.preventDefault(); startEdit('ask'); }}>
+								<span class="nd-meta">Selection, {sel.lines}:</span>
+								<Button size="sm" variant="outline" onclick={() => startEdit('rewrite')}>Rewrite</Button>
+								<Button size="sm" variant="outline" onclick={() => startEdit('shorten')}>Shorten</Button>
+								<Button size="sm" variant="outline" onclick={() => startEdit('expand')}>Expand</Button>
+								<input class="askin" bind:value={askText} placeholder="or ask: make it more formal" aria-label="Ask for an edit" />
+								<Button size="sm" type="submit" disabled={!askText.trim()}>Ask</Button>
+							</form>
+						{/if}
+						{#if edit}
+							<PaperEdit passage={edit.passage} mode={edit.mode} ask={edit.ask} where={edit.where} onaccept={acceptEdit} onclose={() => (edit = null)} />
+						{/if}
 					{:else}
 						<p class="nd-meta pad empty">Pick a file on the left. Ctrl+S saves{onSave ? ' and builds' : ''}.</p>
 					{/if}
@@ -545,6 +612,7 @@
 		{/if}
 		{#if project}
 			<PaperFigures root={project.path} bind:open={figuresOpen} bind:sources oninsert={insertSnippet} />
+			<PaperDraft root={project.path} collection={project.meta.id} bind:open={draftOpen} oninsert={insertSnippet} />
 		{/if}
 		<p class="nd-meta msg" role="status" aria-live="polite">{#if error}<span class="err">{error}</span>{:else}{status}{/if}</p>
 	{/if}
@@ -575,6 +643,9 @@
 	.dot { color: var(--nd-warning, #f6bd6a); margin-left: 0.4rem; }
 	.banner { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3); border: 1px solid var(--nd-danger); margin: var(--nd-space-2) 0; }
 	.filebar { display: flex; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-2) 0; }
+	.airow { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); align-items: center; padding-bottom: var(--nd-space-2); }
+	.askin { flex: 1; min-width: 10rem; background: var(--nd-surface-1); border: 1px solid var(--nd-line); color: var(--nd-text); font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); min-height: 28px; padding: 0 var(--nd-space-2); }
+	.askin:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 1px; }
 	.fpath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
 	.pad { padding: var(--nd-space-5); }
 	.empty { border: 1px dashed var(--nd-line-strong, var(--nd-line)); margin: 0; }

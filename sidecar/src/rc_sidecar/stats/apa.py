@@ -71,6 +71,12 @@ def _tex(s: str) -> str:
     """Escapes TeX's special characters, and writes the symbols Latin Modern lacks as commands."""
     for a, b in [('\\', r'\textbackslash{}'), ('&', r'\&'), ('%', r'\%'), ('_', r'\_'), ('#', r'\#'), ('$', r'\$')]:
         s = s.replace(a, b)
+    return tex_symbols(s)
+
+
+def tex_symbols(s: str) -> str:
+    """Statistics symbols Latin Modern lacks (Greek, sub- and superscript digits) as LaTeX commands.
+    s must already be escaped."""
     s = re.sub('[₀-₉ₛ]+', lambda m: r'\textsubscript{' + m.group().translate(_SUB) + '}', s)
     s = re.sub('[²³]+', lambda m: r'\textsuperscript{' + m.group().translate(_SUB) + '}', s)
     return ''.join(r'\ensuremath{' + _MATH[c] + '}' if c in _MATH else c for c in s)
