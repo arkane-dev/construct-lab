@@ -240,6 +240,10 @@
 						{:else if l.pushErr}Not pushed: {l.pushErr}
 						{:else}Not pushed yet.{/if}
 					</p>
+					<p class="nd-meta">
+						{#if l.ots}OpenTimestamps proof in {l.ots}. It completes a few hours after stamping: run <code>ots upgrade</code> on it, then <code>ots verify</code>.
+						{:else}No OpenTimestamps proof. One ties the lock to a Bitcoin block, so its date doesn't rest on this computer's clock. Only the lock record's SHA-256 is sent.{/if}
+					</p>
 					<div class="row">
 						<Button type="button" variant="outline" size="sm" onclick={() => open(`Plan ${l.tag}`, () => backend.planMarkdown(root, l.tag), true)}>View {l.tag}</Button>
 						{#if l.osfUrl}
@@ -253,6 +257,9 @@
 						{/if}
 						{#if !l.pushed && st.upstream}
 							<Button type="button" variant="outline" size="sm" disabled={busy} onclick={() => act(() => backend.pushPlanLock(root, l.tag), () => `${l.tag} is on ${st.upstream}.`)}>Push {l.tag}</Button>
+						{/if}
+						{#if !l.ots}
+							<Button type="button" variant="outline" size="sm" disabled={busy} onclick={() => act(() => backend.timestampLock(root, l.version), () => `${l.tag} is stamped. The proof is committed beside its record.`)}>Timestamp {l.tag}</Button>
 						{/if}
 					</div>
 				</li>

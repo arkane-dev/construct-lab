@@ -239,6 +239,7 @@ export const backend = {
 	lockPlan: (root: string, reason: string, push: boolean): Promise<PlanState> =>
 		inWails ? Go.LockPlan(root, reason, push) : planStub.lock(reason, push),
 	pushPlanLock: (root: string, tag: string): Promise<PlanState> => (inWails ? Go.PushPlanLock(root, tag) : planStub.state()),
+	timestampLock: (root: string, version: number): Promise<PlanState> => (inWails ? Go.TimestampLock(root, version) : planStub.state()),
 	/** What changed from a lock to the next, or to the plan now when to is "". */
 	planDiff: (root: string, from: string, to: string): Promise<PlanChange[]> => (inWails ? Go.PlanDiff(root, from, to) : planStub.diff()),
 	planMarkdown: (root: string, tag: string): Promise<string> => (inWails ? Go.PlanMarkdown(root, tag) : planStub.markdown(tag)),

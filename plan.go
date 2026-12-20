@@ -310,6 +310,7 @@ type Lock struct {
 	CopiedTo string `json:"copiedTo,omitempty"` // the folder holding a copy of its data
 	Copied   string `json:"copied,omitempty"`   // RFC 3339, when the copy finished
 	CopyErr  string `json:"copyErr,omitempty"`
+	OTS      string `json:"ots,omitempty"` // the OpenTimestamps proof beside the record, "" if none
 }
 
 // PlanState reads the plan and its locks.
@@ -576,6 +577,9 @@ func readLocks(dir string) ([]Lock, error) {
 			return nil, fmt.Errorf("%s/%s: %w", locksDir, name, err)
 		}
 		l.Tag = tagPrefix + strconv.Itoa(l.Version)
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(locksDir), name+".ots")); err == nil {
+			l.OTS = locksDir + "/" + name + ".ots"
+		}
 		if s, ok := local[l.Tag]; ok {
 			l.Pushed, l.PushedTo, l.PushErr, l.OSFURL = s.Pushed, s.PushedTo, s.PushErr, s.OSFURL
 			l.CopiedTo, l.Copied, l.CopyErr = s.CopiedTo, s.Copied, s.CopyErr

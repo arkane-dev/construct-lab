@@ -1279,6 +1279,7 @@ export namespace main {
 	    copiedTo?: string;
 	    copied?: string;
 	    copyErr?: string;
+	    ots?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Lock(source);
@@ -1302,6 +1303,7 @@ export namespace main {
 	        this.copiedTo = source["copiedTo"];
 	        this.copied = source["copied"];
 	        this.copyErr = source["copyErr"];
+	        this.ots = source["ots"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

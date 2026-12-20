@@ -422,6 +422,10 @@ export function TestCatalog() {
   return window['go']['main']['App']['TestCatalog']();
 }
 
+export function TimestampLock(arg1, arg2) {
+  return window['go']['main']['App']['TimestampLock'](arg1, arg2);
+}
+
 export function TrackingInfo(arg1) {
   return window['go']['main']['App']['TrackingInfo'](arg1);
 }

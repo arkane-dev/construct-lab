@@ -214,6 +214,8 @@ export function TermWrite(arg1:string,arg2:string):Promise<void>;
 
 export function TestCatalog():Promise<Array<main.TestInfo>>;
 
+export function TimestampLock(arg1:string,arg2:number):Promise<main.PlanState>;
+
 export function TrackingInfo(arg1:string):Promise<main.TrackingInfo>;
 
 export function UpdatePaperSource(arg1:string,arg2:string,arg3:boolean):Promise<main.SourceStatus>;
