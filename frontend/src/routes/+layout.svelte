@@ -42,14 +42,14 @@
 
 	// With the hash router, page.url.hash holds the route ("#/settings"); "" means home.
 	const current = $derived(page.url.hash || '#/');
-	const viewName = $derived(app.nav.find((n) => n.href === current)?.label ?? 'Research Companion');
+	const viewName = $derived(app.nav.find((n) => n.href === current)?.label ?? 'Construct Lab');
 	const tone = (s?: string) => (s === 'ready' ? 'success' : s === 'error' ? 'danger' : 'warning');
 </script>
 
 <svelte:window onbeforeunload={beforeUnload} />
 
 <svelte:head>
-	<title>{viewName} · Research Companion</title>
+	<title>{viewName} · Construct Lab</title>
 </svelte:head>
 
 <AppShell brand={app.brand} home="#/" scanlines={prefs.value?.scanlines ?? false}>

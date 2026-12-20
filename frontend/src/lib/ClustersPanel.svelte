@@ -54,7 +54,7 @@
 				<Input label="SSH host" bind:value={c.host} placeholder="an alias, or user@login.cluster.edu" />
 				<Input label="Port" type="number" bind:value={c.port} placeholder="22" />
 				<Input label="Key file (optional)" bind:value={c.keyFile} placeholder="ssh's default keys and agent" />
-				<Input label="Work folder on the cluster" bind:value={c.workDir} placeholder="~/research-companion" />
+				<Input label="Work folder on the cluster" bind:value={c.workDir} placeholder="~/construct-lab" />
 				<Input label="Default partition" bind:value={c.partition} placeholder="the cluster's default" />
 				<Input label="Account (optional)" bind:value={c.account} placeholder="sbatch --account" />
 			</div>

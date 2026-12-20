@@ -15,16 +15,17 @@ import (
 var assets embed.FS
 
 // appName is rewritten by new-project.sh. It names the window and the settings folder.
-const appName = "research-companion"
+const appName = "construct-lab"
 
 // updateRepo is where releases are published. Auto-update checks its latest release.
-const updateRepo = "arkane-dev/research-companion"
+const updateRepo = "arkane-dev/construct-lab"
 
 func main() {
+	migrateAppDirs() // here, not in NewApp: tests make apps too
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:     "Research Companion",
+		Title:     "Construct Lab",
 		Width:     1280,
 		Height:    820,
 		MinWidth:  960,

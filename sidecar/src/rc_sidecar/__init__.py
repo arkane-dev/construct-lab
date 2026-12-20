@@ -1,3 +1,3 @@
-"""Research companion's local Python service."""
+"""Construct Lab's local Python service."""
 
 __version__ = '0.1.0'

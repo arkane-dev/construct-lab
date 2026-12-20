@@ -268,7 +268,7 @@ func warmTectonic(exe string, note func(string, int)) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	tex := fillTemplate(mustTemplate("article"), "A first build", "Research Companion")
+	tex := fillTemplate(mustTemplate("article"), "A first build", "Construct Lab")
 	// One citation, so BibTeX and the bibliography style are fetched too.
 	tex = strings.Replace(tex, `\section{Introduction}\label{sec:intro}`, `\section{Introduction}\label{sec:intro}
 Warming up~\cite{warm}.`, 1)

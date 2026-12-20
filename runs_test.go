@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 func TestTrackingServerPerProject(t *testing.T) {

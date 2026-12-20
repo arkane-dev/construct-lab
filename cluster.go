@@ -26,7 +26,7 @@ type Cluster struct {
 	Host      string `json:"host"`      // ssh destination: an alias from ~/.ssh/config, or user@host
 	Port      int    `json:"port"`      // 0: ssh's default, or the config's
 	KeyFile   string `json:"keyFile"`   // "": ssh's default keys and the agent
-	WorkDir   string `json:"workDir"`   // on the cluster. "": ~/research-companion
+	WorkDir   string `json:"workDir"`   // on the cluster. "": ~/construct-lab
 	Partition string `json:"partition"` // default for new launches. "": the cluster's default
 	Account   string `json:"account"`   // sbatch --account, if the cluster needs one
 	Setup     string `json:"setup"`     // shell lines run before the script, such as module load
@@ -225,7 +225,7 @@ func (s sshClient) workDir(ctx context.Context) (string, error) {
 	}
 	dir := s.c.WorkDir
 	if dir == "" {
-		dir = "~/research-companion"
+		dir = "~/construct-lab"
 	}
 	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
 		dir = home + "/" + rest

@@ -15,7 +15,7 @@ import (
 
 	git "github.com/go-git/go-git/v5"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // The Report: every analysis on record, each judged against the locked plan.
@@ -736,7 +736,7 @@ type draftStyle struct {
 
 var markdownStyle = draftStyle{
 	header: func(when string) string {
-		return fmt.Sprintf("<!-- Written by Research Companion on %s from the recorded analyses. The app rewrites this\n     file when you write the draft again: copy what you keep into the paper. -->\n\n", when)
+		return fmt.Sprintf("<!-- Written by Construct Lab on %s from the recorded analyses. The app rewrites this\n     file when you write the draft again: copy what you keep into the paper. -->\n\n", when)
 	},
 	section: func(level int, s string) string { return strings.Repeat("#", level) + " " + s + "\n\n" },
 	text:    func(s string) string { return s },
@@ -768,7 +768,7 @@ var markdownStyle = draftStyle{
 
 var latexStyle = draftStyle{
 	header: func(when string) string {
-		return fmt.Sprintf("%% Written by Research Companion on %s from the recorded analyses.\n%% The app rewrites this file when you write the draft again. Put \\input{results} in the\n%% paper to use it as it stands, or copy what you keep into your own file.\n\n", when)
+		return fmt.Sprintf("%% Written by Construct Lab on %s from the recorded analyses.\n%% The app rewrites this file when you write the draft again. Put \\input{results} in the\n%% paper to use it as it stands, or copy what you keep into your own file.\n\n", when)
 	},
 	section: func(level int, s string) string {
 		cmd := map[int]string{1: "section", 2: "subsection", 3: "subsubsection"}[level]

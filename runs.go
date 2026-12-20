@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // Each open project gets its own MLflow-compatible tracking server on a random local port.

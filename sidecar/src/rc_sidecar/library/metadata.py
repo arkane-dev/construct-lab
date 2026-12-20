@@ -9,7 +9,7 @@ from difflib import SequenceMatcher
 
 import httpx
 
-UA = {'User-Agent': 'research-companion/0.1 (desktop research app)'}
+UA = {'User-Agent': 'construct-lab/0.1 (desktop research app)'}
 TIMEOUT = 20.0
 
 

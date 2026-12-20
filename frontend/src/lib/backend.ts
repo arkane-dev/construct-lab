@@ -182,7 +182,7 @@ const defaults = {
 } as unknown as Settings;
 const noUpdate = { current: 'dev', latest: 'dev', available: false, canInstall: false, why: '', notes: '', pageUrl: '' } as UpdateInfo;
 const browserInfo = {
-	name: 'research-companion', version: 'dev', goVersion: '—', os: 'browser', arch: '—', hostname: 'localhost', cpus: 0
+	name: 'construct-lab', version: 'dev', goVersion: '—', os: 'browser', arch: '—', hostname: 'localhost', cpus: 0
 } as AppInfo;
 const stubProject = {
 	path: '/home/you/Research/agent-sims',

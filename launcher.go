@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // A launch is one program the app started to make runs: a Python script with its arguments.

@@ -66,7 +66,7 @@ func identity() object.Signature {
 		}
 	}
 	if s.Name == "" {
-		s.Name = "Research Companion"
+		s.Name = "Construct Lab"
 	}
 	return s
 }

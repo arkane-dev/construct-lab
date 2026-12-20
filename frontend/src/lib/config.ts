@@ -1,7 +1,7 @@
 // Project identity and navigation.
 export const app = {
-	name: 'research-companion', // must match appName in main.go
-	brand: 'RESEARCH_COMPANION_', // top-bar brand block; NEONDECK brands end in "_"
+	name: 'construct-lab', // must match appName in main.go
+	brand: 'CONSTRUCT_LAB_', // top-bar brand block; NEONDECK brands end in "_"
 	nav: [
 		{ label: 'Project', zh: '项目', href: '#/' },
 		{ label: 'Library', zh: '文献', href: '#/library' },

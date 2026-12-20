@@ -41,7 +41,7 @@ type Project struct {
 	Git  bool        `json:"git"` // false for a project made before repos were automatic
 }
 
-const projectGitignore = `# Research companion: run outputs and caches stay out of git.
+const projectGitignore = `# Construct Lab: run outputs and caches stay out of git.
 /runs/
 /paper/build/
 __pycache__/

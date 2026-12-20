@@ -1,4 +1,4 @@
-# research-companion
+# Construct Lab
 
 Desktop app: Wails v2 (Go) + SvelteKit (Svelte 5) + NEONDECK.
 

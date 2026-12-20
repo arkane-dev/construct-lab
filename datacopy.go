@@ -23,7 +23,7 @@ import (
 //
 // So one folder can serve many projects, and a file that didn't change between locks is
 // stored once. Where the copies go is a setting of this computer, not of the study, so it's
-// kept in .git/research-companion/, out of the commits, like the push status.
+// kept in .git/construct-lab/, out of the commits, like the push status.
 //
 // S3 and its archive classes come later, once AWS access is set.
 
@@ -34,7 +34,7 @@ type DataCopySettings struct {
 }
 
 func copySettingsPath(dir string) string {
-	return filepath.Join(dir, ".git", "research-companion", "data-copies.json")
+	return filepath.Join(projectStateDir(dir), "data-copies.json")
 }
 
 func readCopySettings(dir string) DataCopySettings {
@@ -227,7 +227,7 @@ func writeStoreReadme(folder string) {
 	if _, err := os.Stat(p); err == nil {
 		return
 	}
-	os.WriteFile(p, []byte(`Research Companion keeps copies of locked data here.
+	os.WriteFile(p, []byte(`Construct Lab keeps copies of locked data here.
 
 blobs/sha256/  one read-only file per distinct content, named by its SHA-256
 locks/         one folder per project, one record per lock: which path held which content

@@ -1,4 +1,4 @@
-module research-companion
+module construct-lab
 
 go 1.27.4
 

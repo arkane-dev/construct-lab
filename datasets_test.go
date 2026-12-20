@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // fakeData stands in for the Python service's /data routes and keeps the last request.

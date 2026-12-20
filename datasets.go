@@ -18,7 +18,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // Datasets for analysis. A dataset is a recipe, kept in analysis/datasets/<name>.toml: where
@@ -239,7 +239,7 @@ func (a *App) SaveDataset(root string, d Dataset) error {
 		return err
 	}
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "# Dataset %q, written by Research Companion. The data file is never changed:\n# every view reads it and runs these steps in order.\n\n", d.Name)
+	fmt.Fprintf(&b, "# Dataset %q, written by Construct Lab. The data file is never changed:\n# every view reads it and runs these steps in order.\n\n", d.Name)
 	if err := toml.NewEncoder(&b).Encode(d); err != nil {
 		return err
 	}

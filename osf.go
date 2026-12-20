@@ -195,7 +195,7 @@ func osfAnswers(p Plan, l Lock) map[string]string {
 	if s := strings.TrimSpace(p.Analysis.Assumptions); s != "" {
 		other = append(other, "If an assumption check fails: "+s)
 	}
-	prov := fmt.Sprintf("Written and locked with Research Companion as version %d on %s. analysis/plan.toml SHA-256: %s. Git tag: %s.", l.Version, l.Time, l.Hash, l.Tag)
+	prov := fmt.Sprintf("Written and locked with Construct Lab as version %d on %s. analysis/plan.toml SHA-256: %s. Git tag: %s.", l.Version, l.Time, l.Hash, l.Tag)
 	if l.PushedTo != "" {
 		prov += " The tag is on " + l.PushedTo + "."
 	}

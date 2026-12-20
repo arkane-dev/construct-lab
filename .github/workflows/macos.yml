@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || env.TAG }}
-          path: research-companion
+          path: construct-lab
 
       - name: Check out NEONDECK
         uses: actions/checkout@v7
@@ -54,8 +54,8 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: research-companion/go.mod
-          cache-dependency-path: research-companion/go.sum
+          go-version-file: construct-lab/go.mod
+          cache-dependency-path: construct-lab/go.sum
 
       - name: Build NEONDECK, Markdown and the editor
         working-directory: sharable_assets
@@ -65,24 +65,24 @@ jobs:
           done
 
       - name: Install the Wails CLI (same version as go.mod)
-        working-directory: research-companion
+        working-directory: construct-lab
         run: go install github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)
 
       - name: Build the universal app
-        working-directory: research-companion
+        working-directory: construct-lab
         run: |
           (cd frontend && npm ci --no-audit --no-fund)
           make trackingd
           wails build -platform darwin/universal -clean
 
       - name: Ad-hoc sign, zip and attach to the release
-        working-directory: research-companion/build/bin
+        working-directory: construct-lab/build/bin
         run: |
           VERSION="${TAG#v}"
           APP="$(ls -d *.app | head -1)"
           codesign --force --deep --sign - "$APP"
           codesign --verify --verbose "$APP"
-          ZIP="research-companion-${VERSION}-macos-universal.zip"
+          ZIP="construct-lab-${VERSION}-macos-universal.zip"
           ditto -c -k --keepParent "$APP" "$ZIP"
           gh release upload "$TAG" "$ZIP" --clobber -R "$GITHUB_REPOSITORY"
           # Add the zip to SHA256SUMS, replacing any older line for it.

@@ -16,7 +16,7 @@ import (
 
 	git "github.com/go-git/go-git/v5"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // Analyses: each statistical test run from the Tests tab is recorded as an MLflow run in the
@@ -334,7 +334,7 @@ func analysisScript(root string, d Dataset, spec AnalysisSpec, req map[string]an
 			"df = pd.DataFrame(table['rows'], columns=table['columns'])"
 	}
 	return fmt.Sprintf(`# %s
-# Written by Research Companion on %s, MLflow run %s.
+# Written by Construct Lab on %s, MLflow run %s.
 # The app ran exactly this: the dataset recipe from analysis/datasets/%s.toml, then the test.
 #
 # Rerun it from the project folder with the app's Python service:

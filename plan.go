@@ -570,7 +570,7 @@ type lockStatus struct {
 }
 
 func lockStatusPath(dir string) string {
-	return filepath.Join(dir, ".git", "research-companion", "prereg.json")
+	return filepath.Join(projectStateDir(dir), "prereg.json")
 }
 
 func readLockStatus(dir string) map[string]lockStatus {

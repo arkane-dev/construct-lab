@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 const paperSourcesFile = "paper/sources.json"

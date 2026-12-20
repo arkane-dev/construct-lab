@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"research-companion/tracking"
+	"construct-lab/tracking"
 )
 
 // Launches on a Slurm cluster. The app copies the launch's code to the cluster, makes a
@@ -32,7 +32,7 @@ import (
 // mlflow logs as it does on this machine. When the job ends, the app copies its runs into
 // the project's store and its new files into the launch's outputs/ folder.
 //
-// On the cluster, under the work folder (~/research-companion by default):
+// On the cluster, under the work folder (~/construct-lab by default):
 //
 //	bin/trackingd-<hash>             the tracking server, sent once per version
 //	envs/<hash>/                     environments, one per package list, shared by projects
@@ -234,7 +234,7 @@ func logTo(root, id, format string, args ...any) {
 		return
 	}
 	defer f.Close()
-	fmt.Fprintf(f, "[research-companion] "+format+"\n", args...)
+	fmt.Fprintf(f, "[construct-lab] "+format+"\n", args...)
 }
 
 func (a *App) submit(ctx context.Context, j *remoteJob, codeDir string) {
@@ -607,7 +607,7 @@ func jobScript(l Launch, c Cluster, L, env, tracker, token string) string {
 		args[i] = q(a)
 	}
 	fmt.Fprintf(&b, `
-# Written by research-companion for launch %s.
+# Written by Construct Lab for launch %s.
 L=%s
 %s
 # The job's own tracking server. The app copies its runs into the project when the job ends.

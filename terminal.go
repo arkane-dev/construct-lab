@@ -134,7 +134,7 @@ func (t *terminals) start(dir string, argv []string, cols, rows int, env []strin
 	// with "C:\\project\\powershell.exe: file does not exist".
 	cmd := pt.Command(fullPath(argv[0]), argv[1:]...)
 	cmd.Dir = dir
-	cmd.Env = append(append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=research-companion"), env...)
+	cmd.Env = append(append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=construct-lab"), env...)
 	if err := cmd.Start(); err != nil {
 		pt.Close()
 		return "", err
