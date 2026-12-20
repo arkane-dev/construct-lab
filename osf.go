@@ -27,8 +27,8 @@ import (
 // when it sends, and matches answers to them by their labels.
 //
 // Checked against OSF's API source (CenterForOpenScience/osf.io, api/draft_registrations and
-// api/nodes/serializers.py) and its live schema list, 2026-12-19. Not yet tried with a real
-// token.
+// api/nodes/serializers.py) and its live schema list, 2026-12-19. Tried with a real token on
+// 2026-12-20: see osf_live_test.go.
 
 // osfAPI is OSF's API root. Tests point it at a stand-in, and so does RC_OSF_API for trying
 // the app against one.
@@ -143,6 +143,8 @@ func (a *App) SendPlanToOSF(root, tag string, accept bool) (OSFDraft, error) {
 }
 
 // osfAnswers maps the template's question labels (normalised) to text from the plan.
+// OSF stores answers HTML-escaped ("<" as "&lt;"), so the generated text says "below" and
+// "above" instead of "<" and ">".
 func osfAnswers(p Plan, l Lock) map[string]string {
 	var hyp, models, criteria, measured, manipulated []string
 	seenVar := map[string]bool{}
@@ -156,10 +158,10 @@ func osfAnswers(p Plan, l Lock) map[string]string {
 		models = append(models, fmt.Sprintf("%s: %s, %s, on %s.", h.ID, testName(h.Test), sidedText(h.Sided), on))
 		var c []string
 		if h.Framework != "bayesian" {
-			c = append(c, fmt.Sprintf("p < %g", h.Alpha))
+			c = append(c, fmt.Sprintf("p below %g", h.Alpha))
 		}
 		if h.Framework != "frequentist" {
-			c = append(c, fmt.Sprintf("a Bayes factor with a Cauchy prior of scale %g: evidence for the hypothesis at BF10 > %g, against it at BF10 < 1/%g", h.PriorScale, h.BFThreshold, h.BFThreshold))
+			c = append(c, fmt.Sprintf("a Bayes factor with a Cauchy prior of scale %g: evidence for the hypothesis at BF10 above %g, against it at BF10 below 1/%g", h.PriorScale, h.BFThreshold, h.BFThreshold))
 		}
 		criteria = append(criteria, fmt.Sprintf("%s: %s. Smallest effect size of interest: %s = %g.", h.ID, strings.Join(c, "; "), effectNames[t.Effect], h.SESOI))
 		if !seenVar["o:"+h.Outcome] {
