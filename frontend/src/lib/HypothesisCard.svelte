@@ -67,7 +67,7 @@
 			{/if}
 		{/each}
 		{#if bayes}
-			<Input label="Prior scale" type="number" step="any" min="0" bind:value={h.priorScale} hint="The Cauchy prior's width. JASP's default is 0.707." />
+			<Input label="Prior scale" type="number" step="any" min="0" bind:value={h.priorScale} hint="For t-tests the Cauchy prior's width. 0.707 means each test's default: 0.707 for t-tests, 1 for correlation, 0.5 for ANOVA, as JASP." />
 			<Input label="Bayes factor threshold" type="number" step="any" min="1" bind:value={h.bfThreshold} hint={`Evidence for the hypothesis above BF₁₀ = ${h.bfThreshold || '…'}, against it below 1/${h.bfThreshold || '…'}.`} />
 		{/if}
 	</div>

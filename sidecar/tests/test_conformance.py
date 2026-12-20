@@ -5,7 +5,8 @@ conformance/data). Statistics, p values and analytic CIs must agree to 1e-6 rela
 R finds a CI with optim). Bayes factors agree to 5e-4: BayesFactor integrates with R's integrate,
 whose default tolerance is about 1e-4, and ours match pingouin and a fine grid to 1e-12
 (test_bayes_against_pingouin). BayesFactor's one-sided correlation differs by 0.14%, and ours
-matches pingouin and a grid, so that one is held to 2e-3.
+matches pingouin and a grid, so that one is held to 2e-3. The one-way Bayesian ANOVA agrees to
+1e-6. The two-way one is sampled in BayesFactor (error about 0.9%), so it agrees to 2%.
 
 Two results come from random draws, so they agree to within Monte Carlo error. The regression
 slopes' posterior (lmBF's posterior, 200,000 draws in R and 40,000 here) agrees to 1.5% of the
@@ -68,6 +69,10 @@ def test_anova_oneway():
     r, m = REF['anova_oneway'], run('anova_oneway', D['PlantGrowth'], outcome='weight', predictors=['group'])['metrics']
     for a, b in [('F', 'F'), ('df1', 'df1'), ('df2', 'df2'), ('p', 'p'), ('eta2', 'eta2'), ('eta2_ci_low', 'eta2_lo'), ('eta2_ci_high', 'eta2_hi')]:
         close(m[a], r[b], 1e-5)
+    # The Bayes factor: a 1-D integral in both.
+    w = run('anova_oneway', D['PlantGrowth'], outcome='weight', predictors=['group'], framework='both')
+    close(w['metrics']['bf10'], r['bf10'], 1e-6)
+    close(w['bayes']['robustness'][1]['bf10'], r['bf10_wide'], 1e-6)
 
 
 def test_anova_factorial():
@@ -77,6 +82,10 @@ def test_anova_factorial():
     close(m['wool_x_tension.F'], r['F_inter']); close(m['wool_x_tension.p'], r['p_inter'])
     close(m['tension.np2'], r['np2_tension'])
     close(m['tension.np2_ci_low'], r['np2_tension_lo'], 1e-5); close(m['tension.np2_ci_high'], r['np2_tension_hi'], 1e-5)
+    # Bayes factors: BayesFactor samples (error about 0.9% here). Ours is a grid, converged to 1e-6.
+    m = run('anova_factorial', D['warpbreaks'], outcome='breaks', predictors=['wool', 'tension'], framework='both')['metrics']
+    for a, b in [('bf10', 'bf10'), ('bf10.wool', 'bf_wool'), ('bf10.tension', 'bf_tension'), ('bf10.wool:tension', 'bf_inter')]:
+        close(m[a], r[b], 0.02)
 
 
 def test_rm_anova():

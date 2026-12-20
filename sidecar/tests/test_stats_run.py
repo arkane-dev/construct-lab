@@ -71,3 +71,15 @@ def test_tex_writes_symbols_as_commands():
     out = _tex('BF₁₀ = 3.2, η² = .04, χ²(1) = 5, ω², ε, κ, ρ, τ, d ≥ 0.2, ≤, ±, ×, ∞, −0.3, Mₛ, 95% CI, a_b')
     assert all(ord(c) < 128 for c in out), out
     assert r'BF\textsubscript{10}' in out and r'\ensuremath{\eta}\textsuperscript{2}' in out and r'95\% CI' in out
+
+
+def test_factor_with_one_level():
+    import pandas as pd
+    import pytest
+    from rc_sidecar.stats import tests as T
+    df = pd.DataFrame({'y': [1.0, 2, 3, 4, 5, 6], 'a': list('xxyyxy'), 'b': ['k'] * 6})
+    with pytest.raises(T.SpecError, match='b has one value'):
+        T.run(df, {'test': 'anova_factorial', 'outcome': 'y', 'predictors': ['a', 'b']})
+    df['b'] = df['a']
+    with pytest.raises(T.SpecError, match='2 combinations of the factors have no rows'):
+        T.run(df, {'test': 'anova_factorial', 'outcome': 'y', 'predictors': ['a', 'b']})

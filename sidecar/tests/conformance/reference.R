@@ -33,6 +33,19 @@ q <- subset(as.data.frame(CO2), Type == "Quebec"); q$conc <- factor(q$conc); q$P
 r <- aov(uptake ~ conc + Error(Plant / conc), q); s <- summary(r)[["Error: Plant:conc"]][[1]]; e <- eta_squared(r, partial = TRUE, alternative = "two.sided")
 put("rm_anova", F = s["conc", "F value"], df1 = s["conc", "Df"], df2 = s["Residuals", "Df"], p = s["conc", "Pr(>F)"], np2 = e$Eta2_partial[e$Parameter == "conc"],
     np2_lo = e$CI_low[e$Parameter == "conc"], np2_hi = e$CI_high[e$Parameter == "conc"])
+# Bayesian ANOVA: anovaBF's default prior (rscaleFixed = 0.5). Two factors need sampling, so many
+# iterations and a fixed seed; the one-factor model is a 1-D integral.
+set.seed(1)
+out$anova_oneway$bf10 <- bf(anovaBF(weight ~ group, PlantGrowth))
+out$anova_oneway$bf10_wide <- bf(anovaBF(weight ~ group, PlantGrowth, rscaleFixed = "wide"))
+wb <- warpbreaks
+full <- lmBF(breaks ~ wool + tension + wool:tension, wb, iterations = 1e6)
+out$anova_factorial$bf10 <- bf(full)
+out$anova_factorial$bf10_err <- full@bayesFactor$error[1]
+top <- function(f) bf(full) / bf(lmBF(f, wb, iterations = 1e6))
+out$anova_factorial$bf_wool <- top(breaks ~ tension + wool:tension)
+out$anova_factorial$bf_tension <- top(breaks ~ wool + wool:tension)
+out$anova_factorial$bf_inter <- top(breaks ~ wool + tension)
 mt <- mtcars; mt$am <- factor(mt$am)
 a <- Anova(lm(mpg ~ am + wt, mt), type = 2)
 put("ancova", F = a["am", "F value"], p = a["am", "Pr(>F)"])

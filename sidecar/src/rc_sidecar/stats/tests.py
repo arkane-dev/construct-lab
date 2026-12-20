@@ -126,6 +126,24 @@ def _bf_metrics(m, b):
             m['posterior_ci_low'], m['posterior_ci_high'] = b['posterior']['ci']
 
 
+def _anova_bayes(spec, sub, o, factors, tables, m, warn):
+    """The Bayes factors of a between-subjects ANOVA, as anovaBF, with a table of the effects."""
+    from itertools import combinations
+    terms = [t for k in range(1, len(factors) + 1) for t in combinations(factors, k)]
+    if len(terms) > bayes.ANOVA_MAX_EFFECTS:
+        warn.append('The Bayes factors cover designs with up to two factors. This one has more, so there are none.')
+        return None
+    r = spec['prior_scale'] if spec['prior_scale'] not in (0, 0.707) else 0.5
+    codes = {f: pd.factorize(sub[f], sort=True)[0] for f in factors}
+    b = bayes.anova(sub[o].to_numpy(dtype=float), codes, terms, r)
+    if len(terms) > 1:
+        tables.append(apa.table(f'Bayes factors of the effects on {o}', ['Effect', 'BF₁₀'], [[e['effect'], apa.bf(e['bf10'])] for e in b['effects']],
+                                note=f'Each compares the full model with the full model without that effect. The full model against the null: BF₁₀ = {apa.bf(b["bf10"])}. Prior scale {r:g}.'))
+    for e in b['effects']:
+        m[f'bf10.{e["effect"].replace(" × ", ":")}'] = e['bf10']
+    return b
+
+
 def _result(spec, name, n, dropped, tables, assumptions, key, text, metrics, warn, bayes_part=None):
     return {'test': spec['test'], 'name': name, 'n': int(n), 'dropped': int(dropped), 'tables': tables, 'assumptions': assumptions,
             'key': key, 'bayes': bayes_part, 'text': text, 'metrics': {k: float(v) for k, v in metrics.items() if v is not None},
@@ -272,10 +290,14 @@ def anova_oneway(df, spec):
         tables.append(apa.table(f'Post hoc comparisons ({"Games-Howell" if post == "games-howell" else "Tukey HSD"})', ['A', 'B', 'M diff', 'SE', 'p', "Cohen's d"],
                                 [[str(r['A']), str(r['B']), apa.num(r['diff']), apa.num(r['se']), apa.p(r[pcol]), apa.num(r['cohen'])] for _, r in ph.iterrows()],
                                 note='p values are adjusted for the comparisons.'))
-    text = f"{o} by {g} ({len(groups)} groups): Welch's F({apa.df(w['ddof1'])}, {apa.df(w['ddof2'])}) = {apa.num(w['F'])}, {apa.p_eq(w['p_unc'])}, η² = {apa.bounded(eta2)}, 95% CI {apa.ci(lo, hi, bound=True)}."
     m = {'F': w['F'], 'df1': w['ddof1'], 'df2': w['ddof2'], 'p': w['p_unc'], 'eta2': eta2, 'eta2_ci_low': lo, 'eta2_ci_high': hi, 'omega2': om, 'n': len(sub)}
+    b = _anova_bayes(spec, sub, o, [g], tables, m, warn) if _wants_bayes(spec) else None
+    if b:
+        warn.append('The Bayes factor assumes equal variances, like the classic F, not Welch\'s.')
+    text = f"{o} by {g} ({len(groups)} groups): Welch's F({apa.df(w['ddof1'])}, {apa.df(w['ddof2'])}) = {apa.num(w['F'])}, {apa.p_eq(w['p_unc'])}, η² = {apa.bounded(eta2)}, 95% CI {apa.ci(lo, hi, bound=True)}{_bf_text(b)}."
+    _bf_metrics(m, b)
     return _result(spec, "One-way ANOVA (Welch)", len(sub), dropped, tables, [_shapiro(str(lv), x) for lv, x in groups] + [_levene([x for _, x in groups])],
-                   {'stat': 'F', 'value': w['F'], 'df': [w['ddof1'], w['ddof2']], 'p': w['p_unc'], 'effect': 'η²', 'effect_value': eta2, 'ci': [lo, hi]}, text, m, warn)
+                   {'stat': 'F', 'value': w['F'], 'df': [w['ddof1'], w['ddof2']], 'p': w['p_unc'], 'effect': 'η²', 'effect_value': eta2, 'ci': [lo, hi]}, text, m, warn, b)
 
 
 def _anova_rows(tab, effect_col='np2'):
@@ -306,6 +328,14 @@ def anova_factorial(df, spec):
     sub, dropped = _complete(df, [o] + fs)
     _numeric(sub, o)
     sub = sub.assign(**{o: sub[o].astype(float)}, **{f: sub[f].astype(str) for f in fs})
+    for f in fs:
+        if sub[f].nunique() < 2:
+            raise SpecError(f'{f} has one value in the rows used ({sub[f].iloc[0] if len(sub) else "none"}), so it can\'t be a factor. Check the steps')
+    full = pd.MultiIndex.from_product([sorted(sub[f].unique()) for f in fs])
+    seen = set(map(tuple, sub[fs].itertuples(index=False, name=None)))
+    empty = [' × '.join(c) for c in full if c not in seen]
+    if empty:
+        raise SpecError(f'{len(empty)} combinations of the factors have no rows ({", ".join(empty[:4])}{"…" if len(empty) > 4 else ""}), so their interaction can\'t be estimated')
     ss_type = int(spec['options'].get('ss_type', 3))
     tab = pg.anova(data=sub, dv=o, between=fs, ss_type=ss_type, detailed=True)
     rows, metrics, df_err = _anova_rows(tab)
@@ -316,10 +346,15 @@ def anova_factorial(df, spec):
     parts = [f"{r['Source']}: F({apa.df(r['DF'])}, {apa.df(df_err)}) = {apa.num(r['F'])}, {apa.p_eq(r['p_unc'])}, partial η² = {apa.bounded(r['np2'])}" for _, r in tab.iterrows() if r['Source'] != 'Residual']
     metrics['n'] = len(sub)
     resid = sub[o] - sub.groupby(fs)[o].transform('mean')
-    return _result(spec, 'Factorial ANOVA', len(sub), dropped, [apa.table('Cell means', ['Cell', 'n', 'M', 'SD'], cells), main],
+    tables = [apa.table('Cell means', ['Cell', 'n', 'M', 'SD'], cells), main]
+    b = _anova_bayes(spec, sub, o, fs, tables, metrics, warn) if _wants_bayes(spec) else None
+    _bf_metrics(metrics, b)
+    if b:
+        parts.append(f'full model against the null, BF₁₀ = {apa.bf(b["bf10"])}')
+    return _result(spec, 'Factorial ANOVA', len(sub), dropped, tables,
                    [_shapiro('of the residuals', resid.to_numpy()), _levene([s[o].to_numpy() for _, s in sub.groupby(fs)])],
                    {'stat': 'F', 'value': float(first['F']), 'df': [float(first['DF']), df_err], 'p': float(first['p_unc']), 'effect': 'partial η²', 'effect_value': float(first['np2']), 'ci': [lo, hi]},
-                   f'{o}: ' + '; '.join(parts) + '.', metrics, warn)
+                   f'{o}: ' + '; '.join(parts) + '.', metrics, warn, b)
 
 
 def ancova(df, spec):

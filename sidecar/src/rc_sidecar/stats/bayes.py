@@ -243,3 +243,89 @@ def regression(n, p, r2) -> dict:
         'posterior': None,
         'robustness': [{'prior': f'{name} ({v:.3f})', 'bf10': regression_bf(n, p, r2, v)} for name, v in REG_SCALES],
     }
+
+
+# ---- ANOVA ----
+#
+# As BayesFactor's anovaBF (Rouder et al., 2012): each fixed effect's columns are the factor's
+# indicators times orthonormal sum-to-zero contrasts (an interaction takes the row-wise product of
+# its factors' columns), with slopes ~ N(0, g σ²) and g ~ inverse gamma(1/2, r²/2), r = 0.5 by
+# default. The intercept and σ² have the usual flat priors. Given the g's the Bayes factor against
+# the intercept-only model has a closed form, so it is integrated over log g on a grid: one
+# dimension per effect, up to three.
+
+ANOVA_SCALES = [('medium', 0.5), ('wide', math.sqrt(2) / 2), ('ultrawide', 1.0)]
+ANOVA_MAX_EFFECTS = 3
+
+
+def _contrasts(j: int) -> np.ndarray:
+    """j × (j − 1) orthonormal columns orthogonal to 1."""
+    c = np.eye(j) - 1 / j
+    w, v = np.linalg.eigh(c)
+    return v[:, w > 0.5]
+
+
+def anova_columns(levels: dict[str, np.ndarray], term: tuple[str, ...]) -> np.ndarray:
+    """The design columns of one effect, from each factor's codes (0 .. J−1)."""
+    cols = None
+    for f in term:
+        codes = levels[f]
+        x = _contrasts(int(codes.max()) + 1)[codes]
+        cols = x if cols is None else np.einsum('ni,nj->nij', cols, x).reshape(len(codes), -1)
+    return cols
+
+
+def _anova_log_bf(X: list[np.ndarray], y: np.ndarray, r: float) -> float:
+    """log BF of the model with these effects against the intercept-only model."""
+    n = len(y)
+    if not X:
+        return 0.0
+    Xc = np.hstack(X)
+    Xc = Xc - Xc.mean(axis=0)
+    yc = y - y.mean()
+    sst = float(yc @ yc)
+    xtx, b = Xc.T @ Xc, Xc.T @ yc
+    sizes = [x.shape[1] for x in X]
+    d = len(X)
+    k = {1: 400, 2: 120, 3: 60}[d]
+    tau = np.linspace(-15, 20, k)
+    h = tau[1] - tau[0]
+    # Prior of log g, with trapezoid weights.
+    lp = stats.invgamma.logpdf(np.exp(tau), 0.5, scale=r * r / 2) + tau + math.log(h)
+    lp[[0, -1]] += math.log(0.5)
+    grids = np.meshgrid(*([tau] * d), indexing='ij')
+    T = np.stack([g.ravel() for g in grids], axis=1)  # points × effects
+    LP = sum(lp[np.searchsorted(tau, T[:, i])] for i in range(d))
+    out = np.empty(len(T))
+    expand = np.repeat(np.arange(d), sizes)
+    for s in range(0, len(T), 20000):
+        t = T[s:s + 20000][:, expand]  # log g per column
+        M = xtx[None] + np.einsum('bi,ij->bij', np.exp(-t), np.eye(len(expand)))
+        L = np.linalg.cholesky(M)
+        logdet = 2 * np.log(np.diagonal(L, axis1=1, axis2=2)).sum(axis=1) + t.sum(axis=1)
+        z = np.linalg.solve(L, np.broadcast_to(b, (len(t), len(b)))[..., None])[..., 0]
+        frac = 1 - (z * z).sum(axis=1) / sst
+        out[s:s + 20000] = -0.5 * logdet - (n - 1) / 2 * np.log(frac)
+    v = out + LP
+    top = v.max()
+    return float(top + math.log(np.exp(v - top).sum()))
+
+
+def anova(y: np.ndarray, levels: dict[str, np.ndarray], terms: list[tuple[str, ...]], r: float = 0.5) -> dict | None:
+    """BF10 of the full model against the null, each effect's BF (the full model against the
+    full model without it, as anovaBF's whichModels = "top"), and robustness over r."""
+    if len(terms) > ANOVA_MAX_EFFECTS:
+        return None
+    X = {t: anova_columns(levels, t) for t in terms}
+    full = _anova_log_bf([X[t] for t in terms], y, r)
+    effects = []
+    for t in terms:
+        rest = _anova_log_bf([X[u] for u in terms if u != t], y, r) if len(terms) > 1 else 0.0
+        effects.append({'effect': ' × '.join(t), 'bf10': math.exp(full - rest)})
+    return {
+        'bf10': math.exp(full),
+        'prior': f'g prior on the effects, scale {r:g} (anovaBF\'s default "medium" is 0.5)',
+        'posterior': None,
+        'effects': effects,
+        'robustness': [{'prior': f'{name} ({v:.3f})', 'bf10': math.exp(_anova_log_bf([X[t] for t in terms], y, v))} for name, v in ANOVA_SCALES],
+    }

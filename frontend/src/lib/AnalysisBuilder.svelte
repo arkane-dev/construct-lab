@@ -36,15 +36,25 @@
 	});
 	$effect(() => {
 		if (!dsName) return;
-		backend.readDataset(root, dsName).then((d) => (ds = d)).catch((e) => (error = say(e)));
+		cols = null;
+		backend
+			.readDataset(root, dsName)
+			.then(async (d) => {
+				ds = d;
+				// The columns after the steps: merges and reshapes make and remove some.
+				cols = await backend.viewDataset(root, d, 0, 1, false).then((v) => v.columns).catch(() => null);
+			})
+			.catch((e) => (error = say(e)));
 	});
 
+	let cols = $state<string[] | null>(null);
 	const info = $derived(catalog.find((t) => t.id === spec.test));
 	const qs = $derived(goal ? questions(goal, answers) : []);
 	const suggestion = $derived(goal ? suggest(goal, answers) : null);
 	const name = (id: string) => catalog.find((t) => t.id === id)?.name ?? id;
 
-	// Variables: the dataset's, then those its steps make.
+	// Variables: the dataset's, then those its steps make. When the rows could be read, the
+	// columns they have, in their order.
 	const vars = $derived.by(() => {
 		const out = (ds?.variables ?? []).map((v) => ({ name: v.name, level: v.level, label: v.label }));
 		for (const s of ds?.steps ?? []) {
@@ -52,7 +62,8 @@
 			const t = s.kind === 'compute' ? s.target : s.kind === 'recode' ? s.target || s.source : '';
 			if (t && !out.some((v) => v.name === t)) out.push({ name: t, level: '', label: 'made by a step' });
 		}
-		return out;
+		if (!cols) return out;
+		return cols.map((c) => out.find((v) => v.name === c) ?? { name: c, level: '', label: 'made by a step' });
 	});
 	function varOptions(level: string) {
 		const fits = (l: string) => !level || !l || l === level || (level === 'scale' && l === 'ordinal');
@@ -191,7 +202,7 @@
 						<Input label="Alpha" type="number" step="any" min="0" max="0.5" bind:value={spec.alpha} />
 						{#if info.bayes}
 							<Select label="Framework" bind:value={spec.framework} options={[{ value: 'frequentist', label: 'Frequentist' }, { value: 'bayesian', label: 'Bayesian' }, { value: 'both', label: 'Both' }]} />
-							{#if spec.framework !== 'frequentist'}<Input label="Prior scale" type="number" step="any" min="0" bind:value={spec.prior_scale} hint="t-tests: Cauchy r (0.707). Correlation: beta width (1)." />{/if}
+							{#if spec.framework !== 'frequentist'}<Input label="Prior scale" type="number" step="any" min="0" bind:value={spec.prior_scale} hint="t-tests: Cauchy r (0.707). Correlation: beta width (1). ANOVA: g prior scale (0.5). 0.707 means each test's default." />{/if}
 						{/if}
 					</div>
 					<div class="run">

@@ -55,5 +55,7 @@ def run(q: RunQuery):
         out = tests.run(df, q.spec)
     except tests.SpecError as e:
         raise HTTPException(400, str(e)) from None
+    except (ValueError, ZeroDivisionError, ArithmeticError) as e:  # from the libraries: say what they said
+        raise HTTPException(400, f'the test can\'t run on these rows: {e}') from None
     out['rows'] = {'read': len(raw), 'after_steps': len(df)}
     return out
