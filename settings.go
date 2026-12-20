@@ -29,6 +29,9 @@ type Settings struct {
 	// that didn't write the text is a fairer judge of it.
 	CheckProvider string `json:"checkProvider"`
 	CheckModel    string `json:"checkModel"`
+	// Paper edits and section drafts. Empty means the default provider and model.
+	WriteProvider string `json:"writeProvider"`
+	WriteModel    string `json:"writeModel"`
 
 	// Projects, most recent first. Paths to project folders.
 	RecentProjects []string `json:"recentProjects"`

@@ -178,7 +178,7 @@ function devChat(req: ChatRequest, onText: (t: string) => void, onEnd: (e: ChatE
 const defaults = {
 	accent: 'magenta', glowSize: 1, scanlines: false, autoUpdate: true, lastUpdateCheck: '',
 	providers: [{ id: 'ollama', kind: 'openai', name: 'Ollama (this machine)', baseURL: 'http://localhost:11434/v1' }],
-	defaultProvider: 'ollama', defaultModel: '', checkProvider: '', checkModel: '', recentProjects: [], lastProject: ''
+	defaultProvider: 'ollama', defaultModel: '', checkProvider: '', checkModel: '', writeProvider: '', writeModel: '', recentProjects: [], lastProject: ''
 } as unknown as Settings;
 const noUpdate = { current: 'dev', latest: 'dev', available: false, canInstall: false, why: '', notes: '', pageUrl: '' } as UpdateInfo;
 const browserInfo = {

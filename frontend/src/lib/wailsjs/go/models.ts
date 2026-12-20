@@ -1704,6 +1704,8 @@ export namespace main {
 	    defaultModel: string;
 	    checkProvider: string;
 	    checkModel: string;
+	    writeProvider: string;
+	    writeModel: string;
 	    recentProjects: string[];
 	    libraryPath: string;
 	    lastProject: string;
@@ -1725,6 +1727,8 @@ export namespace main {
 	        this.defaultModel = source["defaultModel"];
 	        this.checkProvider = source["checkProvider"];
 	        this.checkModel = source["checkModel"];
+	        this.writeProvider = source["writeProvider"];
+	        this.writeModel = source["writeModel"];
 	        this.recentProjects = source["recentProjects"];
 	        this.libraryPath = source["libraryPath"];
 	        this.lastProject = source["lastProject"];

@@ -4,7 +4,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { Button, Tag } from '@cyberpunk-apps/neondeck';
-	import { complete } from '#lib';
+	import { complete, writer } from '#lib';
 	import { editRequest, cleanReply, editChecks, diffWords, texSymbols, type EditMode } from './paper-ai.js';
 
 	interface Props {
@@ -29,7 +29,8 @@
 		text = '';
 		error = '';
 		running = true;
-		const c = complete(editRequest(mode, passage, ask), (t) => (text += t));
+		const w = writer();
+		const c = complete(editRequest(mode, passage, ask, w.model), (t) => (text += t), w.provider);
 		stop = c.stop;
 		try {
 			const r = await c.done;

@@ -30,6 +30,13 @@ export async function savePrefs() {
 	await backend.saveSettings(prefs.value);
 }
 
+/** The provider and model for paper edits and drafts: the ones set for writing, or '' for the defaults. */
+export function writer(): { provider: string; model: string } {
+	const s = prefs.value;
+	if (!s?.writeProvider) return { provider: '', model: '' };
+	return { provider: s.writeProvider, model: s.writeModel ?? '' };
+}
+
 /** The provider and model for claim checks: the ones set for checking, or '' for the defaults. */
 export function checker(): { provider: string; model: string } {
 	const s = prefs.value;

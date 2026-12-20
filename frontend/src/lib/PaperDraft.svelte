@@ -5,7 +5,7 @@
 	import { onDestroy } from 'svelte';
 	import { Dialog, Button, Input, Textarea, Checkbox } from '@cyberpunk-apps/neondeck';
 	import CitedText from './CitedText.svelte';
-	import { backend, checker, complete, library, tallyText, inWails, type QaResult, type QaSource } from '#lib';
+	import { backend, checker, writer, complete, library, tallyText, inWails, type QaResult, type QaSource } from '#lib';
 
 	interface Props {
 		root: string;
@@ -55,7 +55,8 @@
 			const prep = await library.paperDraft({ heading, notes, collection, results: useResults ? await results() : [], library: useLibrary });
 			note = prep.note;
 			phase = 'writing';
-			const answer = await call({ model: '', system: prep.system, messages: [{ role: 'user', text: prep.prompt }], maxTokens: 2000 }, (t) => (draft += t));
+			const w = writer();
+			const answer = await call({ model: w.model, system: prep.system, messages: [{ role: 'user', text: prep.prompt }], maxTokens: 2000 }, (t) => (draft += t), w.provider);
 			phase = 'checking';
 			const claims = await library.qaClaims(answer.text, prep.sources, 'inherit');
 			const replies: Record<number, string> = {};

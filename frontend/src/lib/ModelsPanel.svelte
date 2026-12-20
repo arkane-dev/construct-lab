@@ -138,8 +138,19 @@
 					{#each tests[prefs.value.checkProvider]?.models ?? [] as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
 				</datalist>
 			{/if}
+			<Select
+				label="Paper writing"
+				bind:value={prefs.value.writeProvider}
+				options={[{ value: '', label: 'The default model' }, ...providers.map((p) => ({ value: p.id, label: p.name || p.id }))]}
+			/>
+			{#if prefs.value.writeProvider}
+				<Input label="Writing model" bind:value={prefs.value.writeModel} list="write-models" placeholder="test the provider to list its models" />
+				<datalist id="write-models">
+					{#each tests[prefs.value.writeProvider]?.models ?? [] as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+				</datalist>
+			{/if}
 		</div>
-		<p class="nd-meta hint">Answers and reviews are checked claim by claim. A different model from the one that wrote them is a fairer judge.</p>
+		<p class="nd-meta hint">Paper writing covers edits and section drafts in the Paper view. Answers, reviews and drafts are checked claim by claim. A different model from the one that wrote them is a fairer judge.</p>
 	{/if}
 
 	<div class="row">
