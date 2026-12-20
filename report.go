@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
 	git "github.com/go-git/go-git/v5"
 
 	"construct-lab/tracking"
@@ -338,7 +340,34 @@ func judge(root string, spec AnalysisSpec, dataset, recipeSHA string, result map
 		j.Status = "interim"
 		j.Notes = append(j.Notes, note)
 	}
+	if note := fallbackNote(p.Analysis.Assumptions, l.Tag, result); note != "" {
+		j.Notes = append(j.Notes, note)
+	}
 	return j
+}
+
+// fallbackNote names the assumption checks a planned run failed, with what the locked plan says
+// happens then. The run stays as planned: switching tests after seeing a check is a new choice.
+func fallbackNote(planned, tag string, result map[string]any) string {
+	checks, _ := result["assumptions"].([]any)
+	var failed []string
+	for _, c := range checks {
+		m, _ := c.(map[string]any)
+		if ok, isBool := m["ok"].(bool); isBool && !ok {
+			failed = append(failed, str(m["name"]))
+		}
+	}
+	if len(failed) == 0 {
+		return ""
+	}
+	what := failed[0]
+	if len(failed) > 1 {
+		what = strings.Join(failed[:len(failed)-1], ", ") + " and " + failed[len(failed)-1]
+	}
+	if planned = strings.TrimSpace(planned); planned == "" {
+		return fmt.Sprintf("Not met: %s. %s doesn't say what happens when a check fails, so say in the paper how you handled it.", what, tag)
+	}
+	return fmt.Sprintf("Not met: %s. %s says: %s", what, tag, planned)
 }
 
 // interimNote says why a run is an interim look: its sample is below the planned size.
@@ -427,6 +456,72 @@ type Deviation struct {
 	Where string `json:"where"`
 	What  string `json:"what"`
 	Why   string `json:"why"` // "" when nobody has said yet
+	// Said: Why was written in the Report tab (analysis/deviations.toml), not given at a lock,
+	// so it can be edited there.
+	Said bool `json:"said"`
+}
+
+const deviationsFile = "analysis/deviations.toml"
+
+// deviationKey is how a reason finds its deviation again: where and what, which stay the same
+// while the deviation does.
+func deviationKey(d Deviation) string { return d.Where + " | " + d.What }
+
+type deviationReasons struct {
+	Reason []struct {
+		Key  string `toml:"key"`
+		Why  string `toml:"why"`
+		Time string `toml:"time"`
+	} `toml:"reason"`
+}
+
+func readReasons(dir string) map[string]string {
+	var r deviationReasons
+	out := map[string]string{}
+	if _, err := toml.DecodeFile(filepath.Join(dir, filepath.FromSlash(deviationsFile)), &r); err == nil {
+		for _, x := range r.Reason {
+			out[x.Key] = x.Why
+		}
+	}
+	return out
+}
+
+// SayWhy records why a deviation happened, for the report and the Results draft. An empty why
+// removes it. Reasons given when a plan was amended are part of the lock and stay as they are.
+func (a *App) SayWhy(root string, d Deviation, why string) error {
+	pr, err := readProject(root)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(pr.Path, filepath.FromSlash(deviationsFile))
+	var r deviationReasons
+	if _, err := toml.DecodeFile(path, &r); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%s doesn't parse: %w", deviationsFile, err)
+	}
+	key, why := deviationKey(d), strings.TrimSpace(why)
+	kept := r.Reason[:0]
+	for _, x := range r.Reason {
+		if x.Key != key {
+			kept = append(kept, x)
+		}
+	}
+	r.Reason = kept
+	if why != "" {
+		r.Reason = append(r.Reason, struct {
+			Key  string `toml:"key"`
+			Why  string `toml:"why"`
+			Time string `toml:"time"`
+		}{key, why, time.Now().UTC().Format(time.RFC3339)})
+	}
+	var b bytes.Buffer
+	b.WriteString("# Why the analysis departs from the plan, as said in Construct Lab's Report tab.\n# Each key is where and what, as the report lists them.\n\n")
+	if err := toml.NewEncoder(&b).Encode(r); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return writeAtomic(path, b.Bytes())
 }
 
 // Report is the Report tab: the ledger, the hypotheses and the deviations.
@@ -671,6 +766,14 @@ func (a *App) AnalysisReport(root string) (Report, error) {
 	}
 	if missing > 0 && len(fam) > 1 && p.Analysis.Correction != "none" {
 		rep.Notes = append(rep.Notes, fmt.Sprintf("%d planned test(s) have no result yet. They count as p = 1 in the %s correction, so the others aren't corrected for fewer tests than planned.", missing, correctionName(p.Analysis.Correction)))
+	}
+	reasons := readReasons(dir)
+	for i, d := range rep.Deviations {
+		if d.Why == "" {
+			if why, ok := reasons[deviationKey(d)]; ok {
+				rep.Deviations[i].Why, rep.Deviations[i].Said = why, true
+			}
+		}
 	}
 	return rep, nil
 }

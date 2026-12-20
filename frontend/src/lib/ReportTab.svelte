@@ -3,8 +3,8 @@
      draft into paper/. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Panel, Button, Select, Tag } from '@cyberpunk-apps/neondeck';
-	import { backend, type Report } from './backend';
+	import { Panel, Button, Select, Tag, Textarea } from '@cyberpunk-apps/neondeck';
+	import { backend, type Report, type Deviation } from './backend';
 	import { useProject, open as openFile } from '#lib/code.svelte.js';
 	import StatusTag from './StatusTag.svelte';
 	import { say } from './plan';
@@ -16,6 +16,21 @@
 	let busy = $state(false);
 	let wrote = $state('');
 	let show = $state('all');
+	let whyError = $state('');
+	let whySaved = $state('');
+
+	// Save a reason when the field loses focus, if it changed.
+	async function sayWhy(d: Deviation, why: string) {
+		if (why.trim() === (d.said ? d.why : '')) return;
+		try {
+			await backend.sayWhy(root, $state.snapshot(d) as Deviation, why);
+			whyError = '';
+			whySaved = `Saved the reason for ${d.where} in analysis/deviations.toml.`;
+			await load();
+		} catch (e) {
+			whyError = say(e);
+		}
+	}
 
 	async function load() {
 		try {
@@ -121,13 +136,23 @@
 
 		<Panel title="Deviations from the plan" index="02" meta={`${rep.deviations.length}`}>
 			{#if rep.deviations.length}
+				<p class="nd-meta">Reasons given when the plan was amended are part of the lock. Say why for the others here: they go in analysis/deviations.toml and the Results draft.</p>
+				{#if whyError}<p class="err" role="alert">{whyError}</p>{/if}
+				<p class="nd-meta" role="status">{whySaved}</p>
 				<div class="tablewrap">
 					<table>
 						<caption>Amendments between locks, edits not locked yet, and analyses that differ from a hypothesis</caption>
 						<thead><tr><th scope="col">Where</th><th scope="col">What changed</th><th scope="col">Why</th></tr></thead>
 						<tbody>
 							{#each rep.deviations as d, i (i)}
-								<tr><th scope="row">{d.where}</th><td class="text">{d.what}</td><td class="text">{d.why || 'Not said yet. Say why in the draft.'}</td></tr>
+								<tr>
+									<th scope="row">{d.where}</th>
+									<td class="text">{d.what}</td>
+									<td class="text why">
+										{#if d.why && !d.said}{d.why}
+										{:else}<Textarea aria-label={`Why: ${d.where}, ${d.what}`} rows={2} value={d.why} placeholder="Not said yet" onchange={(e) => sayWhy(d, e.currentTarget.value)} />{/if}
+									</td>
+								</tr>
 							{/each}
 						</tbody>
 					</table>
@@ -190,6 +215,7 @@
 	.stmt, .sub { display: block; margin-top: 0.2rem; }
 	.stmt { color: var(--nd-text-dim); }
 	.text { min-width: 18rem; }
+	.why { min-width: 22rem; }
 	.nowrap { white-space: nowrap; }
 	.num { font-family: var(--nd-font-mono); white-space: nowrap; text-align: right; }
 	.filter { max-width: 16rem; margin: var(--nd-space-3) 0; }

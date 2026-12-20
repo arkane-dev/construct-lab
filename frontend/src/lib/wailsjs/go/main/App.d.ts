@@ -170,6 +170,8 @@ export function SaveSettings(arg1:main.Settings):Promise<void>;
 
 export function SaveText(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function SayWhy(arg1:string,arg2:main.Deviation,arg3:string):Promise<void>;
+
 export function SearchRuns(arg1:string,arg2:Array<string>,arg3:string,arg4:Array<string>):Promise<Array<tracking.Run>>;
 
 export function SendPlanToOSF(arg1:string,arg2:string,arg3:boolean):Promise<main.OSFDraft>;

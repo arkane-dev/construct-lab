@@ -189,3 +189,20 @@ func TestLockAndAmend(t *testing.T) {
 		t.Errorf("AsPredicted:\n%s", text)
 	}
 }
+
+func TestCheckDatasets(t *testing.T) {
+	dir := t.TempDir()
+	p := Plan{Hypotheses: []Hypothesis{{ID: "H1"}, {ID: "H2", Dataset: "gone"}}}
+	if got := checkDatasets(dir, p); len(got) != 1 || !strings.Contains(got[0], "no dataset called gone") {
+		t.Errorf("no datasets: %v", got)
+	}
+	os.MkdirAll(filepath.Join(dir, "analysis", "datasets"), 0o755)
+	os.WriteFile(filepath.Join(dir, "analysis", "datasets", "s.toml"), nil, 0o644)
+	if got := checkDatasets(dir, p); len(got) != 2 || !strings.Contains(got[0], "H1: name its dataset") {
+		t.Errorf("with one: %v", got)
+	}
+	p.Hypotheses = []Hypothesis{{ID: "H1", Dataset: "s"}}
+	if got := checkDatasets(dir, p); len(got) != 0 {
+		t.Errorf("named: %v", got)
+	}
+}

@@ -268,6 +268,7 @@ export const backend = {
 	readAnalysis: (root: string, runId: string): Promise<AnalysisRun> => (inWails ? (Go.ReadAnalysis(root, runId) as unknown as Promise<AnalysisRun>) : needsApp()),
 	dropAnalysis: (root: string, runId: string, reason: string): Promise<AnalysisRecord> => (inWails ? Go.DropAnalysis(root, runId, reason) : needsApp()),
 	analysisReport: (root: string): Promise<Report> => (inWails ? Go.AnalysisReport(root) : needsApp()),
+	sayWhy: (root: string, d: Deviation, why: string): Promise<void> => (inWails ? Go.SayWhy(root, d as main.Deviation, why) : needsApp()),
 	writeResultsDraft: (root: string): Promise<string> => (inWails ? Go.WriteResultsDraft(root) : needsApp()),
 	writeResultsLatex: (root: string): Promise<string> => (inWails ? Go.WriteResultsLatex(root) : needsApp()),
 	dataCopySettings: (root: string): Promise<DataCopySettings> => (inWails ? Go.DataCopySettings(root) : Promise.resolve({ kind: 'none', folder: '' } as DataCopySettings)),

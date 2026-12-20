@@ -56,7 +56,7 @@ func TestReport(t *testing.T) {
 	plan.Hypotheses[0].Dataset = "s"
 	h2 := newHypothesis("H2")
 	h2.Statement, h2.Outcome, h2.Test, h2.SESOI = "Age relates to trust.", "trust", "pearson", 0.1
-	h2.Predictors = []string{"age"}
+	h2.Predictors, h2.Dataset = []string{"age"}, "s"
 	plan.Hypotheses = append(plan.Hypotheses, h2)
 	if _, err := a.SavePlan(root, plan); err != nil {
 		t.Fatal(err)
@@ -202,5 +202,43 @@ func TestInterimOnly(t *testing.T) {
 		if !strings.Contains(md, want) {
 			t.Errorf("draft lacks %q:\n%s", want, md)
 		}
+	}
+}
+
+func TestFallbackNote(t *testing.T) {
+	res := map[string]any{"assumptions": []any{
+		map[string]any{"name": "Normality of A", "ok": false},
+		map[string]any{"name": "Equal variances", "ok": true},
+		map[string]any{"name": "Outliers", "ok": nil},
+		map[string]any{"name": "Normality of B", "ok": false},
+	}}
+	if n := fallbackNote("Use the Mann-Whitney U test instead.", "prereg-v1", res); n != "Not met: Normality of A and Normality of B. prereg-v1 says: Use the Mann-Whitney U test instead." {
+		t.Errorf("with a fallback: %q", n)
+	}
+	if n := fallbackNote(" ", "prereg-v1", res); !strings.Contains(n, "doesn't say what happens") {
+		t.Errorf("without one: %q", n)
+	}
+	if n := fallbackNote("x", "prereg-v1", map[string]any{"assumptions": []any{map[string]any{"name": "a", "ok": true}}}); n != "" {
+		t.Errorf("all met: %q", n)
+	}
+}
+
+func TestSayWhy(t *testing.T) {
+	a, root := project(t)
+	d := Deviation{Where: "H1", What: "The dataset is s. The plan says t."}
+	if err := a.SayWhy(root, d, "The pilot file was renamed."); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SayWhy(root, Deviation{Where: "H2", What: "x"}, "Other."); err != nil {
+		t.Fatal(err)
+	}
+	r := readReasons(root)
+	if r[deviationKey(d)] != "The pilot file was renamed." || len(r) != 2 {
+		t.Fatalf("reasons: %v", r)
+	}
+	a.SayWhy(root, d, "Changed.")
+	a.SayWhy(root, Deviation{Where: "H2", What: "x"}, " ")
+	if r = readReasons(root); r[deviationKey(d)] != "Changed." || len(r) != 1 {
+		t.Fatalf("after edit and removal: %v", r)
 	}
 }

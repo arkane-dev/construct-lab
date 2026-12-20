@@ -852,6 +852,7 @@ export namespace main {
 	    where: string;
 	    what: string;
 	    why: string;
+	    said: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Deviation(source);
@@ -862,6 +863,7 @@ export namespace main {
 	        this.where = source["where"];
 	        this.what = source["what"];
 	        this.why = source["why"];
+	        this.said = source["said"];
 	    }
 	}
 	export class PackageChange {

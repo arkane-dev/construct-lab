@@ -334,6 +334,10 @@ export function SaveText(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveText'](arg1, arg2, arg3);
 }
 
+export function SayWhy(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SayWhy'](arg1, arg2, arg3);
+}
+
 export function SearchRuns(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SearchRuns'](arg1, arg2, arg3, arg4);
 }

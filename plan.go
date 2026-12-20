@@ -364,6 +364,7 @@ func planState(dir string) (PlanState, error) {
 		st.Problems = append(st.Problems, st.Error)
 	} else {
 		st.Problems = append(st.Problems, checkPlan(st.Plan)...)
+		st.Problems = append(st.Problems, checkDatasets(dir, st.Plan)...)
 		if st.Plan.Study.DataStatus == "none" {
 			if files, err := dataManifest(dir); err == nil && len(files) > 0 {
 				st.Problems = append(st.Problems, fmt.Sprintf("The plan says no data has been collected, but data/ has %s. Say what data exists.", plural(len(files), "file")))
@@ -374,6 +375,30 @@ func planState(dir string) (PlanState, error) {
 		st.Upstream = info.Remote
 	}
 	return st, nil
+}
+
+// checkDatasets: when the project has datasets, each hypothesis names one that exists, so its
+// exclusions are locked with the plan and checked when it runs.
+func checkDatasets(dir string, p Plan) []string {
+	have := map[string]bool{}
+	files, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(datasetDir), "*.toml"))
+	for _, f := range files {
+		have[strings.TrimSuffix(filepath.Base(f), ".toml")] = true
+	}
+	var out []string
+	for i, h := range p.Hypotheses {
+		name := h.ID
+		if name == "" {
+			name = fmt.Sprintf("Hypothesis %d", i+1)
+		}
+		switch {
+		case h.Dataset == "" && len(have) > 0:
+			out = append(out, fmt.Sprintf("%s: name its dataset, so its exclusions are locked with the plan.", name))
+		case h.Dataset != "" && !have[h.Dataset]:
+			out = append(out, fmt.Sprintf("%s: there is no dataset called %s.", name, h.Dataset))
+		}
+	}
+	return out
 }
 
 func readMeta(dir string) (ProjectMeta, error) {

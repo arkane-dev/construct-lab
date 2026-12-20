@@ -40,6 +40,7 @@ func TestRunAnalysis(t *testing.T) {
 	}
 	plan := readyPlan()
 	plan.Study.DataStatus, plan.Study.DataNote = "seen", "A pilot file is in data/."
+	plan.Hypotheses[0].Dataset = "s"
 	a.SavePlan(root, plan)
 	if _, err := a.LockPlan(root, "", false); err != nil {
 		t.Fatal(err)
