@@ -449,6 +449,19 @@ type HypothesisResult struct {
 	BF10        *float64        `json:"bf10"`
 	Verdict     string          `json:"verdict"`
 	Notes       []string        `json:"notes"`
+	// Sequential: each look against its boundary, when the plan spends alpha across looks.
+	Sequential []SeqLook `json:"sequential,omitempty"`
+}
+
+// SeqLook is one look of a sequential design: its share of the planned sample, its p and the
+// boundary it was held to.
+type SeqLook struct {
+	RunID    string  `json:"runId"`
+	N        float64 `json:"n"`
+	T        float64 `json:"t"`
+	P        float64 `json:"p"`
+	NominalP float64 `json:"nominalP"`
+	Crossed  bool    `json:"crossed"`
 }
 
 // Deviation is one way the analysis departs from the plan.
@@ -576,6 +589,110 @@ func adjust(method string, ps []float64) []float64 {
 	return out
 }
 
+// frequentistCount is how many hypotheses have a p value to judge.
+func frequentistCount(p Plan) int {
+	n := 0
+	for _, h := range p.Hypotheses {
+		if h.Framework != "bayesian" {
+			n++
+		}
+	}
+	return n
+}
+
+// oldestFirst orders runs by time, oldest first.
+func oldestFirst(runs []*AnalysisRecord) []*AnalysisRecord {
+	out := append([]*AnalysisRecord(nil), runs...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Time < out[j].Time })
+	return out
+}
+
+// spendAlpha judges a hypothesis look by look against Lan-DeMets boundaries. The first look past
+// its boundary decides. A look at the same sample size as an earlier one isn't a new look.
+func spendAlpha(hr *HypothesisResult, all []*AnalysisRecord, s Sample, h Hypothesis, alpha float64) {
+	total := float64(s.N)
+	if s.PerGroup {
+		ti, _ := testInfo(h.Test)
+		if ti.Groups <= 0 {
+			hr.Notes = append(hr.Notes, "Alpha spending needs the total planned size, and this test's number of groups isn't fixed. Give the size in total.")
+			return
+		}
+		total *= float64(ti.Groups)
+	}
+	var looks []*AnalysisRecord
+	var ts []float64
+	for _, r := range oldestFirst(all) {
+		if r.N == nil || r.P == nil {
+			continue
+		}
+		t := math.Min(*r.N/total, 1)
+		if len(ts) > 0 && t <= ts[len(ts)-1] {
+			continue
+		}
+		looks, ts = append(looks, r), append(ts, t)
+		if t >= 1 {
+			break
+		}
+	}
+	if len(looks) == 0 {
+		return
+	}
+	b, err := boundaries(s.Spending, alpha, ts, h.Sided == "two-sided" || h.Sided == "")
+	if err != nil {
+		hr.Notes = append(hr.Notes, err.Error())
+		return
+	}
+	hr.PAdjusted = nil
+	var decided *AnalysisRecord
+	for i, r := range looks {
+		crossed := *r.P <= b[i].NominalP
+		hr.Sequential = append(hr.Sequential, SeqLook{RunID: r.RunID, N: *r.N, T: ts[i], P: *r.P, NominalP: b[i].NominalP, Crossed: crossed})
+		if crossed {
+			decided = r
+			break
+		}
+	}
+	last := hr.Sequential[len(hr.Sequential)-1]
+	name := spendingName[s.Spending]
+	switch {
+	case decided != nil && last.T < 1:
+		hr.Verdict = "significant"
+		hr.Run, hr.Look, hr.P = nil, decided, decided.P
+		hr.Notes = append(hr.Notes, fmt.Sprintf("Crossed the %s boundary at look %d (n = %g, %.0f%% of the plan): p %s against p ≤ %s. Collection can stop here.", name, len(hr.Sequential), last.N, 100*last.T, fmtP(last.P), pPlain(last.NominalP)))
+	case decided != nil:
+		hr.Verdict, hr.P = "significant", decided.P
+		hr.Notes = append(hr.Notes, fmt.Sprintf("At the final look, p %s against the %s boundary p ≤ %s.", fmtP(last.P), name, pPlain(last.NominalP)))
+	case last.T >= 1:
+		hr.Verdict = "not significant"
+		hr.Notes = append(hr.Notes, fmt.Sprintf("No look crossed its %s boundary. The final one was p ≤ %s.", name, pPlain(last.NominalP)))
+	default:
+		hr.Verdict = "interim look only"
+		hr.Notes = append(hr.Notes, fmt.Sprintf("No look has crossed its %s boundary yet. The newest, at %.0f%% of the plan, was p ≤ %s.", name, 100*last.T, pPlain(last.NominalP)))
+	}
+}
+
+// bayesStop applies Bayesian sequential stopping: the first look whose Bayes factor passes the
+// plan's threshold, either way, decides. Without one, the confirmatory run (if any) does.
+func bayesStop(hr *HypothesisResult, all []*AnalysisRecord, threshold float64) {
+	for i, r := range oldestFirst(all) {
+		if r.BF10 == nil || r.Status != "interim" {
+			continue
+		}
+		if *r.BF10 >= threshold || *r.BF10 <= 1/threshold {
+			hr.BF10, hr.Look = r.BF10, r
+			if hr.Framework == "bayesian" {
+				hr.Run, hr.Verdict = nil, ""
+			}
+			n := ""
+			if r.N != nil {
+				n = fmt.Sprintf(" (n = %g)", *r.N)
+			}
+			hr.Notes = append(hr.Notes, fmt.Sprintf("Look %d%s passed the threshold of %g, so collection stopped there, as the plan allows.", i+1, n, threshold))
+			return
+		}
+	}
+}
+
 func verdictP(p, alpha float64) string {
 	if p <= alpha {
 		return "significant"
@@ -684,10 +801,14 @@ func (a *App) AnalysisReport(root string) (Report, error) {
 	for _, h := range p.Hypotheses {
 		hr := HypothesisResult{ID: h.ID, Statement: h.Statement, TestName: testName(h.Test), Framework: h.Framework, Alpha: h.Alpha, BFThreshold: h.BFThreshold, Notes: []string{}}
 		var closest *AnalysisRecord
+		var all []*AnalysisRecord // its interim and confirmatory runs, newest first
 		for i := range ledger {
 			r := &ledger[i]
 			if r.Hypothesis != h.ID || r.Deleted || r.Dropped != "" || r.Plan != l.Tag {
 				continue
+			}
+			if r.Status == "confirmatory" || r.Status == "interim" {
+				all = append(all, r)
 			}
 			switch r.Status {
 			case "confirmatory":
@@ -710,6 +831,7 @@ func (a *App) AnalysisReport(root string) (Report, error) {
 		if hr.Repeats > 0 {
 			hr.Notes = append(hr.Notes, fmt.Sprintf("Run %d more times with the same spec. The newest is used.", hr.Repeats))
 		}
+		seq := p.Sample.Spending != "" && h.Framework != "bayesian"
 		looks := pluralOf(hr.Looks, "interim look", "interim looks")
 		if hr.Run != nil {
 			hr.Look = nil
@@ -719,7 +841,9 @@ func (a *App) AnalysisReport(root string) (Report, error) {
 			hr.P, hr.BF10 = hr.Run.P, hr.Run.BF10
 		} else if hr.Look != nil {
 			hr.Verdict = "interim look only"
-			hr.Notes = append(hr.Notes, looks+" so far. The newest is shown. The planned sample isn't reached, so it isn't corrected or judged.")
+			if !seq {
+				hr.Notes = append(hr.Notes, looks+" so far. The newest is shown. The planned sample isn't reached, so it isn't corrected or judged.")
+			}
 		} else {
 			hr.Verdict = "no result yet"
 			if closest != nil {
@@ -729,8 +853,19 @@ func (a *App) AnalysisReport(root string) (Report, error) {
 				hr.Notes = append(hr.Notes, "The closest analysis differs from the plan. See the deviations.")
 			}
 		}
+		if seq {
+			alpha := h.Alpha
+			if m := frequentistCount(p); m > 1 && p.Analysis.Correction != "none" {
+				alpha /= float64(m)
+				hr.Notes = append(hr.Notes, fmt.Sprintf("Alpha %g is split across the %d frequentist hypotheses (Bonferroni), so this one spends %.4g over its looks.", h.Alpha, m, alpha))
+			}
+			spendAlpha(&hr, all, p.Sample, h, alpha)
+		}
+		if h.Framework != "frequentist" && p.Sample.MaxN > 0 && h.BFThreshold > 1 {
+			bayesStop(&hr, all, h.BFThreshold)
+		}
 		rep.Hypotheses = append(rep.Hypotheses, hr)
-		if h.Framework != "bayesian" {
+		if h.Framework != "bayesian" && !seq {
 			fam = append(fam, len(rep.Hypotheses)-1)
 		}
 	}
@@ -847,6 +982,11 @@ func fmtP(p float64) string {
 		return "< .001"
 	}
 	return "= " + strings.TrimPrefix(strconv.FormatFloat(p, 'f', 3, 64), "0")
+}
+
+// pPlain is a small probability with three significant digits and no leading zero: .00153.
+func pPlain(p float64) string {
+	return strings.TrimPrefix(strconv.FormatFloat(p, 'g', 3, 64), "0")
 }
 
 func fmtBF(b float64) string {

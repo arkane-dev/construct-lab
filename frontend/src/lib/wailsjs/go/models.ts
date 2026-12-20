@@ -1082,6 +1082,28 @@ export namespace main {
 	        this.options = source["options"];
 	    }
 	}
+	export class SeqLook {
+	    runId: string;
+	    n: number;
+	    t: number;
+	    p: number;
+	    nominalP: number;
+	    crossed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SeqLook(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.runId = source["runId"];
+	        this.n = source["n"];
+	        this.t = source["t"];
+	        this.p = source["p"];
+	        this.nominalP = source["nominalP"];
+	        this.crossed = source["crossed"];
+	    }
+	}
 	export class HypothesisResult {
 	    id: string;
 	    statement: string;
@@ -1098,6 +1120,7 @@ export namespace main {
 	    bf10?: number;
 	    verdict: string;
 	    notes: string[];
+	    sequential?: SeqLook[];
 	
 	    static createFrom(source: any = {}) {
 	        return new HypothesisResult(source);
@@ -1120,6 +1143,7 @@ export namespace main {
 	        this.bf10 = source["bf10"];
 	        this.verdict = source["verdict"];
 	        this.notes = source["notes"];
+	        this.sequential = this.convertValues(source["sequential"], SeqLook);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1485,6 +1509,7 @@ export namespace main {
 	    rationale: string;
 	    stopping: string;
 	    maxN: number;
+	    spending: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Sample(source);
@@ -1498,6 +1523,7 @@ export namespace main {
 	        this.rationale = source["rationale"];
 	        this.stopping = source["stopping"];
 	        this.maxN = source["maxN"];
+	        this.spending = source["spending"];
 	    }
 	}
 	export class Study {
@@ -1723,6 +1749,7 @@ export namespace main {
 		    return a;
 		}
 	}
+	
 	
 	
 	export class Settings {

@@ -86,6 +86,10 @@ type Sample struct {
 	// Stopping: when collection stops. MaxN caps a sequential design.
 	Stopping string `toml:"stopping" json:"stopping"`
 	MaxN     int    `toml:"max_n" json:"maxN"`
+	// Spending: looks before the planned size, with alpha spent by a Lan-DeMets function:
+	// "obf" or "pocock". "" means one look at the planned size. Left out when empty, so older
+	// plans keep their hash.
+	Spending string `toml:"spending,omitempty" json:"spending"`
 }
 
 type AnalysisPlan struct {
@@ -525,6 +529,12 @@ func checkPlan(p Plan) []string {
 	if strings.TrimSpace(p.Sample.Stopping) == "" {
 		add("Say when data collection stops.")
 	}
+	if _, ok := spendingName[p.Sample.Spending]; p.Sample.Spending != "" && !ok {
+		add("Sample: %q isn't a spending function here. Pick O'Brien-Fleming-type or Pocock-type.", p.Sample.Spending)
+	}
+	if p.Sample.Spending != "" && p.Sample.N <= 0 {
+		add("Sample: alpha spending needs the planned sample size, since each look's share depends on how much of it is in.")
+	}
 	if p.Sample.MaxN != 0 && p.Sample.MaxN < p.Sample.N {
 		add("The maximum sample size is below the planned one.")
 	}
@@ -924,6 +934,7 @@ func planFields(p Plan) [][2]string {
 	return append(f, [][2]string{
 		{"Sample size", n(p.Sample.N)}, {"Unit", p.Sample.Unit}, {"Per group", strconv.FormatBool(p.Sample.PerGroup)},
 		{"Sample size rationale", p.Sample.Rationale}, {"Stopping rule", p.Sample.Stopping}, {"Maximum sample size", n(p.Sample.MaxN)},
+		{"Alpha spending", spendingName[p.Sample.Spending]},
 		{"Exclusions", p.Analysis.Exclusions}, {"Missing data", p.Analysis.Missing}, {"If an assumption check fails", p.Analysis.Assumptions},
 		{"Correction", correctionName(p.Analysis.Correction)}, {"Exploratory analyses", p.Exploratory}, {"Other", p.Other},
 	}...)
@@ -1051,6 +1062,9 @@ func planMarkdown(p Plan, l Lock, prev *Plan) string {
 		per = " per group"
 	}
 	w("**Size.** %d %s%s.", p.Sample.N, unit, per)
+	if name := spendingName[p.Sample.Spending]; name != "" {
+		w(" Interim looks are allowed, with alpha spent by the %s Lan-DeMets function. Each look's boundary depends on the share of the planned sample in at that look.", name)
+	}
 	if p.Sample.MaxN > 0 {
 		w(" At most %d.", p.Sample.MaxN)
 	}

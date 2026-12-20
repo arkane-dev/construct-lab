@@ -108,7 +108,8 @@
 
 		<Panel title="Hypotheses" index="01" meta={rep.plan || 'no plan'}>
 			{#if rep.hypotheses.length}
-				<div class="tablewrap">
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="tablewrap" tabindex="0" role="region" aria-label="Hypotheses table">
 					<table>
 						<caption>Each hypothesis with its confirmatory result, in plan order</caption>
 						<thead><tr><th scope="col">Hypothesis</th><th scope="col">Result</th><th scope="col">p</th><th scope="col">Corrected p</th><th scope="col">BF₁₀</th><th scope="col">Verdict</th></tr></thead>
@@ -119,6 +120,13 @@
 									<td class="text">
 										{h.run ? h.run.text : h.look ? h.look.text : 'Not run as planned yet.'}
 										{#each h.notes as n (n)}<span class="nd-meta sub">{n}</span>{/each}
+										{#if h.sequential?.length}
+											<ol class="looks" aria-label={`Looks at ${h.id} against the alpha spending boundary`}>
+												{#each h.sequential as s (s.runId)}
+													<li>n = {s.n} ({Math.round(100 * s.t)}% of the plan): p {p(s.p).startsWith('<') ? p(s.p) : `= ${p(s.p)}`}, boundary p ≤ {s.nominalP.toPrecision(3).replace(/^0\./, '.')}{s.crossed ? '. Crossed.' : '.'}</li>
+												{/each}
+											</ol>
+										{/if}
 									</td>
 									<td class="num">{p(h.p)}</td>
 									<td class="num">{p(h.pAdjusted)}</td>
@@ -139,7 +147,8 @@
 				<p class="nd-meta">Reasons given when the plan was amended are part of the lock. Say why for the others here: they go in analysis/deviations.toml and the Results draft.</p>
 				{#if whyError}<p class="err" role="alert">{whyError}</p>{/if}
 				<p class="nd-meta" role="status">{whySaved}</p>
-				<div class="tablewrap">
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="tablewrap" tabindex="0" role="region" aria-label="Deviations table">
 					<table>
 						<caption>Amendments between locks, edits not locked yet, and analyses that differ from a hypothesis</caption>
 						<thead><tr><th scope="col">Where</th><th scope="col">What changed</th><th scope="col">Why</th></tr></thead>
@@ -168,7 +177,8 @@
 			</p>
 			<div class="filter"><Select label="Show" bind:value={show} options={filters} /></div>
 			{#if rows.length}
-				<div class="tablewrap">
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="tablewrap" tabindex="0" role="region" aria-label="Ledger table">
 					<table>
 						<caption>Analyses, newest first</caption>
 						<thead><tr><th scope="col">Analysis</th><th scope="col">Status</th><th scope="col">Plan</th><th scope="col">n</th><th scope="col">p</th><th scope="col">BF₁₀</th></tr></thead>
@@ -205,6 +215,7 @@
 	.actions { display: flex; gap: var(--nd-space-3); align-items: center; flex-wrap: wrap; }
 	.note { margin: 0; }
 	.tablewrap { overflow-x: auto; }
+	.tablewrap:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
 	table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 	caption { text-align: left; font-style: italic; padding-bottom: 0.35rem; color: var(--nd-text-dim); }
 	thead th { border-bottom: 1px solid var(--nd-line-strong); font-weight: normal; color: var(--nd-text-dim); text-align: left; }
@@ -216,6 +227,7 @@
 	.stmt { color: var(--nd-text-dim); }
 	.text { min-width: 18rem; }
 	.why { min-width: 22rem; }
+	.looks { margin: var(--nd-space-2) 0 0; padding-left: 1.4rem; font-size: 0.85rem; color: var(--nd-text-dim); }
 	.nowrap { white-space: nowrap; }
 	.num { font-family: var(--nd-font-mono); white-space: nowrap; text-align: right; }
 	.filter { max-width: 16rem; margin: var(--nd-space-3) 0; }

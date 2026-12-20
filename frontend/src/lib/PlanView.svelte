@@ -141,6 +141,18 @@
 						<Input label="Maximum, for a sequential design" type="number" min="0" bind:value={form.sample.maxN} hint="Leave blank for a fixed sample." />
 					</div>
 					<Checkbox label="The size is per group" bind:checked={form.sample.perGroup} />
+					<div class="cols">
+						<Select
+							label="Looks before the planned size"
+							bind:value={form.sample.spending}
+							options={[
+								{ value: '', label: 'None: one look, at the planned size' },
+								{ value: 'obf', label: "O'Brien-Fleming-type alpha spending" },
+								{ value: 'pocock', label: 'Pocock-type alpha spending' }
+							]}
+							hint="With alpha spending you may look early. Each look's boundary depends on how much of the sample is in. O'Brien-Fleming keeps early looks strict, Pocock spreads alpha evenly. Bayesian hypotheses stop early when a look passes the threshold, if a maximum is set."
+						/>
+					</div>
 					<div class="stack">
 						<Textarea label="How the size was chosen" bind:value={form.sample.rationale} rows={2} placeholder="A power analysis, or a limit such as budget or time." />
 						<Textarea label="Stopping rule" bind:value={form.sample.stopping} rows={2} placeholder="Collection stops at the planned size. No analysis before then." />
