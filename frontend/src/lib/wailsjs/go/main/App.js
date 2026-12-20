@@ -346,6 +346,10 @@ export function SetUnsaved(arg1) {
   return window['go']['main']['App']['SetUnsaved'](arg1);
 }
 
+export function SetUpBiber() {
+  return window['go']['main']['App']['SetUpBiber']();
+}
+
 export function SetUpTectonic() {
   return window['go']['main']['App']['SetUpTectonic']();
 }

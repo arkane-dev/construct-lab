@@ -176,6 +176,8 @@ export function SetProjectUpstream(arg1:string,arg2:string):Promise<main.GitInfo
 
 export function SetUnsaved(arg1:Array<string>):Promise<void>;
 
+export function SetUpBiber():Promise<main.BiberStatus>;
+
 export function SetUpTectonic():Promise<main.TectonicStatus>;
 
 export function SettingsPath():Promise<string>;

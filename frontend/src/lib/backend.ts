@@ -45,7 +45,7 @@ export type SyncBox = main.SyncBox;
 export type SyncSpot = main.SyncSpot;
 export type TectonicStatus = main.TectonicStatus;
 /** Sent as "paper:setup" while Tectonic is fetched and its cache warmed. */
-export type SetupProgress = { stage: 'download' | 'warm'; done: number; total: number; note: string };
+export type SetupProgress = { stage: 'download' | 'warm' | 'biber'; done: number; total: number; note: string };
 export type HypothesisResult = main.HypothesisResult;
 export type Deviation = main.Deviation;
 export type AnalysisSpec = Omit<main.AnalysisSpec, 'convertValues'>;
@@ -194,6 +194,8 @@ const needsApp = () => Promise.reject(new Error('This needs the desktop app.'));
 const stubPaper = () =>
 	({
 		tectonic: { ready: false, path: '', source: '', version: '', canFetch: true, warmed: false },
+		biber: { ready: false, path: '', source: '', version: '2.17', canFetch: true },
+		usesBiber: false,
 		mains: [],
 		templates: [
 			{ id: 'article', name: 'Article', note: "LaTeX's own article class, one column, numbered citations. Good for preprints and drafts." },
@@ -273,6 +275,7 @@ export const backend = {
 	restoreLockData: (root: string, tag: string, overwrite: boolean): Promise<DataCheck> => (inWails ? Go.RestoreLockData(root, tag, overwrite) : needsApp()),
 	paperState: (root: string): Promise<PaperState> => (inWails ? Go.PaperState(root) : Promise.resolve(stubPaper())),
 	setUpTectonic: (): Promise<TectonicStatus> => (inWails ? Go.SetUpTectonic() : needsApp()),
+	setUpBiber: (): Promise<main.BiberStatus> => (inWails ? Go.SetUpBiber() : needsApp()),
 	newPaper: (root: string, template: string, title: string, author: string): Promise<PaperState> =>
 		inWails ? Go.NewPaper(root, template, title, author) : needsApp(),
 	importPaperTemplate: (root: string, src: string): Promise<PaperImport> => (inWails ? Go.ImportPaperTemplate(root, src) : needsApp()),

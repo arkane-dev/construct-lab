@@ -349,7 +349,7 @@ func dropCovered(ps []TexProblem, unknown []CiteUse) []TexProblem {
 	}
 	var marks []string
 	for _, u := range unknown {
-		marks = append(marks, "`"+u.Key+"'", `"`+u.Key+`"`)
+		marks = append(marks, "`"+u.Key+"'", `"`+u.Key+`"`, "'"+u.Key+"'") // LaTeX, BibTeX, biblatex
 	}
 	out := []TexProblem{}
 	for _, p := range ps {

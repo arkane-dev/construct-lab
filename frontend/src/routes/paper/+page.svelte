@@ -103,6 +103,22 @@
 		}
 	}
 	const mb = (n: number) => (n / 1048576).toFixed(1);
+	let settingUpBiber = $state(false);
+	async function setUpBiber() {
+		settingUpBiber = true;
+		error = '';
+		setup = null;
+		try {
+			await backend.setUpBiber();
+			status = `biber is ready.${paper.main ? ' Build again to use it.' : ''}`;
+		} catch (e) {
+			error = msg(e);
+		} finally {
+			settingUpBiber = false;
+			setup = null;
+			await load();
+		}
+	}
 
 	// --- A new paper, or a journal's template ---
 	let form = $state({ template: 'article', title: '', author: '' });
@@ -201,6 +217,8 @@
 			if (added.length) status += ` Added ${list(added)} to ${name(res.cites.bib)} from the library.`;
 			if (res.ok && st) st.mains = st.mains.map((m) => (m.path === res.main ? { ...m, pdf: res.pdf, mod: res.mod } : m));
 			backend.paperSources(root).then((ss) => paper.root === root && (sources = ss)).catch(() => {});
+			// The files may now load biblatex: the biber panel follows them.
+			backend.paperState(root).then((s) => paper.root === root && st && ((st.usesBiber = s.usesBiber), (st.biber = s.biber))).catch(() => {});
 		} catch (e) {
 			error = msg(e);
 		} finally {
@@ -216,6 +234,8 @@
 	const mainInfo = $derived(st?.mains.find((m) => m.path === paper.main));
 	const pdfUrl = $derived(mainInfo?.pdf ? backend.paperPdfUrl(mainInfo.pdf, mainInfo.mod) : '');
 	const problems = $derived(paper.build?.main === paper.main ? paper.build.problems : []);
+	const errors = $derived(problems.filter((p) => p.level === 'error'));
+	const others = $derived(problems.filter((p) => p.level !== 'error'));
 	const unknown = $derived(paper.build?.main === paper.main ? (paper.build.cites?.unknown ?? []) : []);
 	const counts = $derived({
 		error: problems.filter((p) => p.level === 'error').length,
@@ -454,6 +474,23 @@
 			</Panel>
 		{/if}
 
+		{#if st.usesBiber && !st.biber.ready && st.tectonic.ready}
+			<Panel title="Set up biber" index="02" glow>
+				<div class="setup">
+					<p>This paper uses biblatex, which sorts its references with biber. Tectonic's biblatex needs biber {st.biber.version} exactly. {st.biber.canFetch ? `The app fetches it from SourceForge (about 25 MB, or 90 MB on macOS) and checks it against a pinned SHA-256.` : `There's no biber ${st.biber.version} build for this computer. Install it yourself, or switch the paper to natbib and BibTeX.`}</p>
+					{#if settingUpBiber}
+						{#if setup?.stage === 'biber' && setup.total > 0}
+							<Meter value={(setup.done / setup.total) * 100} label="Downloading biber" meta={`${mb(setup.done)} / ${mb(setup.total)} MB`} />
+						{:else}
+							<p class="nd-meta" role="status">Starting…</p>
+						{/if}
+					{:else if st.biber.canFetch}
+						<div><Button onclick={setUpBiber} disabled={!inWails}>Set up biber</Button></div>
+					{/if}
+				</div>
+			</Panel>
+		{/if}
+
 		{#if !st.mains.length}
 			<div class="start">
 				<Panel title="New paper" index="02">
@@ -571,6 +608,15 @@
 							<p class="nd-meta">None.</p>
 						{:else}
 							<ul class="plist">
+								{#each errors as p, i (i)}
+									<li>
+										<Tag tone={tone(p.level)}>{p.level}</Tag>
+										{#if p.file}
+											<button class="link" onclick={() => jump(p)}><span class="vh">Go to </span>{where(p)}</button>
+										{/if}
+										<span class="pmsg">{p.message}</span>
+									</li>
+								{/each}
 								{#each unknown as u, i (i)}
 									<li>
 										<Tag tone="warning">warning</Tag>
@@ -587,7 +633,7 @@
 										{/if}
 									</li>
 								{/each}
-								{#each problems as p, i (i)}
+								{#each others as p, i (i)}
 									<li>
 										<Tag tone={tone(p.level)}>{p.level}</Tag>
 										{#if p.file}

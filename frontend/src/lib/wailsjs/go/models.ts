@@ -274,6 +274,26 @@ export namespace main {
 	        this.size = source["size"];
 	    }
 	}
+	export class BiberStatus {
+	    ready: boolean;
+	    path: string;
+	    source: string;
+	    version: string;
+	    canFetch: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new BiberStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ready = source["ready"];
+	        this.path = source["path"];
+	        this.source = source["source"];
+	        this.version = source["version"];
+	        this.canFetch = source["canFetch"];
+	    }
+	}
 	export class CiteSuggestion {
 	    key: string;
 	    title: string;
@@ -1355,6 +1375,8 @@ export namespace main {
 	}
 	export class PaperState {
 	    tectonic: TectonicStatus;
+	    biber: BiberStatus;
+	    usesBiber: boolean;
 	    mains: PaperMain[];
 	    templates: PaperTemplate[];
 	
@@ -1365,6 +1387,8 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.tectonic = this.convertValues(source["tectonic"], TectonicStatus);
+	        this.biber = this.convertValues(source["biber"], BiberStatus);
+	        this.usesBiber = source["usesBiber"];
 	        this.mains = this.convertValues(source["mains"], PaperMain);
 	        this.templates = this.convertValues(source["templates"], PaperTemplate);
 	    }

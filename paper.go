@@ -100,8 +100,11 @@ type SetupProgress struct {
 	Note  string `json:"note"`
 }
 
-// tectonicFetch downloads one release archive, checks it and unpacks the program.
+// tectonicFetch downloads one release archive, checks it and unpacks the program. It fetches
+// biber too: what and exe name the program, and default to Tectonic.
 type tectonicFetch struct {
+	what     string // "Tectonic"
+	exe      string // the program's file name in the archive and once installed
 	url      string
 	sum      string
 	dir      string
@@ -128,34 +131,40 @@ func (c *countingReader) Read(p []byte) (int, error) {
 }
 
 func (f tectonicFetch) run(ctx context.Context) (string, error) {
+	if f.what == "" {
+		f.what = "Tectonic"
+	}
+	if f.exe == "" {
+		f.exe = tectonicExe()
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.url, nil)
 	if err != nil {
 		return "", err
 	}
 	res, err := f.client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("couldn't download Tectonic: %w", err)
+		return "", fmt.Errorf("couldn't download %s: %w", f.what, err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("couldn't download Tectonic: the server said %s", res.Status)
+		return "", fmt.Errorf("couldn't download %s: the server said %s", f.what, res.Status)
 	}
 	body, err := io.ReadAll(io.LimitReader(&countingReader{r: res.Body, total: res.ContentLength, tick: f.progress}, 200<<20))
 	if err != nil {
-		return "", fmt.Errorf("couldn't download Tectonic: %w", err)
+		return "", fmt.Errorf("couldn't download %s: %w", f.what, err)
 	}
 	sum := sha256.Sum256(body)
 	if hex.EncodeToString(sum[:]) != f.sum {
-		return "", errors.New("the downloaded Tectonic doesn't match its published SHA-256, so it wasn't used")
+		return "", fmt.Errorf("the downloaded %s doesn't match its published SHA-256, so it wasn't used", f.what)
 	}
-	prog, err := exeFromArchive(body, strings.HasSuffix(f.url, ".zip"), tectonicExe())
+	prog, err := exeFromArchive(body, strings.Contains(f.url, ".zip"), f.exe)
 	if err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(f.dir, 0o755); err != nil {
 		return "", err
 	}
-	tmp, err := os.CreateTemp(f.dir, ".tectonic-*")
+	tmp, err := os.CreateTemp(f.dir, ".download-*")
 	if err != nil {
 		return "", err
 	}
@@ -170,7 +179,7 @@ func (f tectonicFetch) run(ctx context.Context) (string, error) {
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		return "", err
 	}
-	exe := filepath.Join(f.dir, tectonicExe())
+	exe := filepath.Join(f.dir, f.exe)
 	return exe, os.Rename(tmp.Name(), exe)
 }
 
@@ -335,6 +344,8 @@ type PaperMain struct {
 // PaperState is what the Paper view needs.
 type PaperState struct {
 	Tectonic  TectonicStatus  `json:"tectonic"`
+	Biber     BiberStatus     `json:"biber"`
+	UsesBiber bool            `json:"usesBiber"` // a .tex file in paper/ loads biblatex with biber
 	Mains     []PaperMain     `json:"mains"`
 	Templates []PaperTemplate `json:"templates"`
 }
@@ -392,7 +403,7 @@ func (a *App) PaperState(root string) (PaperState, error) {
 	paperRoot.Lock()
 	paperRoot.root = filepath.Clean(root)
 	paperRoot.Unlock()
-	return PaperState{Tectonic: findTectonic(), Mains: paperMains(root), Templates: paperTemplates}, nil
+	return PaperState{Tectonic: findTectonic(), Biber: findBiber(), UsesBiber: paperUsesBiber(root), Mains: paperMains(root), Templates: paperTemplates}, nil
 }
 
 // NewPaper writes paper/main.tex from a template, and paper/refs.bib if there's none.
@@ -662,7 +673,7 @@ func buildPaper(exe, root, name string, note func(string, int)) (BuildResult, er
 		res.OK, res.PDF, res.Mod = true, relOf(root, pdf), info.ModTime().UnixMilli()
 	}
 	resolve := projectFileIn(root, dir)
-	probs := stderrProblems(out, resolve)
+	probs := append(biberProblems(out, findBiber()), stderrProblems(out, resolve)...)
 	logText, _ := os.ReadFile(filepath.Join(dir, "build", stem+".log"))
 	probs = append(probs, logProblems(string(logText), resolve)...)
 	blg, _ := os.ReadFile(filepath.Join(dir, "build", stem+".blg"))
@@ -703,6 +714,7 @@ func runTectonic(ctx context.Context, exe, dir, name string, cached bool, note f
 	}
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = dir
+	cmd.Env = biberEnv(os.Environ())
 	hideWindow(cmd)
 	pipe, err := cmd.StderrPipe()
 	if err != nil {
@@ -910,6 +922,9 @@ var missingChar = regexp.MustCompile(`^Missing character: There is no (.+) \(U\+
 var (
 	blgEntry = regexp.MustCompile(`^Warning--I didn't find a database entry for "([^"]*)"`)
 	blgLine  = regexp.MustCompile(`-+line (\d+) of file (.+)$`)
+	// biber's log: "[93] Biber.pm:131> WARN - I didn't find a database entry for 'x' (section 0)"
+	biberEntry = regexp.MustCompile(`> WARN - I didn't find a database entry for '([^']*)'`)
+	biberLog   = regexp.MustCompile(`> (WARN|ERROR) - (.*)$`)
 )
 
 // blgProblems reads BibTeX's log: missing entries and errors in .bib files.
@@ -922,6 +937,15 @@ func blgProblems(blg string, resolve func(string) string) []TexProblem {
 			ps = append(ps, TexProblem{Level: "note", Message: "Nothing is cited yet, so the bibliography is empty."})
 		case strings.HasPrefix(l, "I couldn't open database file"):
 			ps = append(ps, TexProblem{Level: "error", Message: "BibTeX: " + strings.TrimSpace(strings.TrimPrefix(l, "I"))})
+		case biberEntry.MatchString(l):
+			ps = append(ps, TexProblem{Level: "warning", Message: fmt.Sprintf("No entry for %q in the .bib file.", biberEntry.FindStringSubmatch(l)[1])})
+		case biberLog.MatchString(l):
+			m := biberLog.FindStringSubmatch(l)
+			lvl := "warning"
+			if m[1] == "ERROR" {
+				lvl = "error"
+			}
+			ps = append(ps, TexProblem{Level: lvl, Message: "biber: " + strings.TrimSpace(m[2])})
 		case blgEntry.MatchString(l):
 			ps = append(ps, TexProblem{Level: "warning", Message: fmt.Sprintf("No entry for %q in the .bib file.", blgEntry.FindStringSubmatch(l)[1])})
 		case blgLine.MatchString(l):

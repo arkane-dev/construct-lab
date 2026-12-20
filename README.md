@@ -22,6 +22,11 @@ keeps it in the app's data folder. Its first build fetches the LaTeX packages mo
 into Tectonic's cache, so later builds work offline. A `tectonic` on PATH is used when there's
 no release for the system.
 
+Papers that use biblatex need [biber](https://github.com/plk/biber) (Artistic 2.0). Tectonic's
+biblatex is 3.17, which only works with biber 2.17. When a paper loads biblatex, the Paper view
+offers to fetch biber 2.17 from SourceForge, checks it against a pinned SHA-256, and puts it
+first on Tectonic's PATH. There's no 2.17 build for Linux on ARM.
+
 git is optional. Each new project is a git repo from the start, made by the app (go-git). The
 Project page commits, pushes and pulls, and sets the upstream. An upstream set with the git CLI
 shows there too.

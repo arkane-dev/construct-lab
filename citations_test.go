@@ -156,6 +156,7 @@ func TestDropCovered(t *testing.T) {
 		{Level: "warning", Message: `No entry for "smith202" in the .bib file.`},
 		{Level: "warning", Message: "LaTeX: Citation `other' on page 1 undefined."},
 		{Level: "error", Message: "Undefined control sequence `smith202'"},
+		{Level: "warning", Message: "Citation 'smith202' on page 1 undefined"},
 	}
 	got := dropCovered(ps, []CiteUse{{Key: "smith202"}})
 	if len(got) != 2 || got[0].Message != ps[2].Message || got[1].Level != "error" {
