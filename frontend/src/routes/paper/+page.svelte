@@ -324,14 +324,30 @@
 	let sources = $state<SourceStatus[]>([]);
 	const stale = $derived(sources.filter((s) => s.state === 'redone' || s.state === 'changed' || s.state === 'missing').length);
 	// Put a snippet on the line after the cursor in the open .tex file, or on the clipboard.
+	// Where inserted text goes: after the cursor's line, unless the cursor is outside the
+	// document body (in the preamble, or after \end{document}). Then it goes at the body's end,
+	// before the bibliography.
+	function insertPoint(doc: string, head: number): { pos: number; moved: string } {
+		const begin = doc.search(/\\begin\{document\}/);
+		const end = doc.search(/\\end\{document\}/);
+		if (begin < 0 || end < 0 || (head > begin && head < end)) return { pos: head, moved: '' };
+		const body = doc.slice(begin, end);
+		const bib = body.search(/^[ \t]*\\(printbibliography|bibliography\{|bibliographystyle\{|begin\{thebibliography\})/m);
+		const stop = bib >= 0 ? begin + bib : end;
+		// The end of the line before the stop, so the text lands on lines of its own.
+		const pos = Math.max(begin, doc.lastIndexOf('\n', stop - 1) - 1);
+		return { pos, moved: `at the end of the document${bib >= 0 ? ', before the bibliography' : ''}, since the cursor was outside its body` };
+	}
+
 	async function insertSnippet(snippet: string, what: string) {
 		const v = editorView;
 		if (active && /\.tex$/i.test(active.path) && v) {
-			const line = v.state.doc.lineAt(v.state.selection.main.head);
+			const at = insertPoint(v.state.doc.toString(), v.state.selection.main.head);
+			const line = v.state.doc.lineAt(at.pos);
 			const text = (line.text.trim() ? '\n' : '') + snippet.replace(/\n$/, '');
 			v.dispatch({ changes: { from: line.to, insert: text }, selection: { anchor: line.to + text.length }, scrollIntoView: true });
 			v.focus();
-			status = `Inserted ${what.replace(/^paper\//, '')} in ${name(active.path)}. Save to build.`;
+			status = `Inserted ${what.replace(/^paper\//, '')} in ${name(active.path)}${at.moved ? `, ${at.moved}` : ''}. Save to build.`;
 		} else {
 			await navigator.clipboard.writeText(snippet).catch(() => {});
 			status = `Copied the LaTeX for ${what.replace(/^paper\//, '')}. Open a .tex file and paste it.`;

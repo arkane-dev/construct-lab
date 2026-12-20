@@ -638,7 +638,7 @@ func (a *App) BuildPaper(root, main string) (BuildResult, error) {
 		}
 	}
 	// Entries for newly cited keys go into the .bib file before BibTeX reads it.
-	cites := a.checkCitations(root)
+	cites := a.checkCitations(root, relOf(root, full))
 	res, err := buildPaper(st.Path, root, filepath.Base(full), emit)
 	res.Cites = cites
 	res.Problems = dropCovered(res.Problems, cites.Unknown)

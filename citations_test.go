@@ -107,7 +107,7 @@ func TestCheckCitations(t *testing.T) {
 		"mine":      "@article{mine,\n  title = {Library copy}\n}\n",
 	}, false)
 
-	c := a.checkCitations(root)
+	c := a.checkCitations(root, "")
 	if !c.Library || c.Bib != "paper/refs.bib" || !reflect.DeepEqual(c.Added, []string{"smith2020"}) {
 		t.Fatalf("got %+v", c)
 	}
@@ -129,7 +129,7 @@ func TestCheckCitations(t *testing.T) {
 
 	// A second check adds nothing: the entry is there now.
 	*calls = nil
-	c = a.checkCitations(root)
+	c = a.checkCitations(root, "")
 	if len(c.Added) != 0 || strings.Contains(strings.Join(*calls, "\n"), "export") {
 		t.Fatalf("second check: %+v %v", c, *calls)
 	}
@@ -141,7 +141,7 @@ func TestCheckCitationsWithoutLibrary(t *testing.T) {
 	os.MkdirAll(paper, 0o755)
 	os.WriteFile(filepath.Join(paper, "main.tex"), []byte("\\addbibresource{lit/refs.bib}\n\\cite{x}\n"), 0o644)
 	fakeLibrary(t, nil, true)
-	c := a.checkCitations(root)
+	c := a.checkCitations(root, "")
 	if c.Library || c.Bib != "paper/lit/refs.bib" || len(c.Unknown) != 1 || len(c.Added) != 0 {
 		t.Fatalf("got %+v", c)
 	}
@@ -195,5 +195,23 @@ func TestTexUnicode(t *testing.T) {
 	}
 	if len(miss) != 2 || !strings.Contains(miss[0], "η (U+03B7)") || !strings.Contains(miss[1], "₀ (U+2080)") {
 		t.Fatalf("missing: %v", miss)
+	}
+}
+
+func TestTexClosure(t *testing.T) {
+	root := t.TempDir()
+	w := func(rel, text string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(text), 0o644)
+	}
+	w("paper/main.tex", "\\input{intro}\n\\include{sections/method}\n% \\input{old}\n\\input{../../outside}\n")
+	w("paper/intro.tex", "\\input{main}") // a loop ends
+	w("paper/sections/method.tex", "\\cite{a}")
+	w("paper/old.tex", "")
+	w("paper/other-paper.tex", "\\cite{b}")
+	got := strings.Join(texClosure(root, "paper/main.tex"), " ")
+	if got != "paper/intro.tex paper/main.tex paper/sections/method.tex" {
+		t.Fatal(got)
 	}
 }

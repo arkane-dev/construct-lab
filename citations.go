@@ -168,14 +168,62 @@ func paperTexFiles(root string) []string {
 	return out
 }
 
-// checkCitations reads the paper's citations and brings missing entries in from the library.
-// It writes to the .bib file and the project's collection, and changes nothing else.
-func (a *App) checkCitations(root string) Citations {
+var texInput = regexp.MustCompile(`\\(?:input|include|subfile)\s*\{([^}]+)\}`)
+
+// texClosure is main and every .tex file it pulls in through \input, \include or \subfile,
+// in turn: the files one build reads. Paths are project-relative with forward slashes.
+// Another paper in the same folder isn't part of it.
+func texClosure(root, main string) []string {
+	seen := map[string]bool{}
+	var out []string
+	var walk func(rel string)
+	walk = func(rel string) {
+		if seen[rel] || len(out) > 500 {
+			return
+		}
+		seen[rel] = true
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			return
+		}
+		out = append(out, rel)
+		dir := filepath.Dir(filepath.Join(root, filepath.FromSlash(rel)))
+		for _, m := range texInput.FindAllStringSubmatch(stripComments(string(b)), -1) {
+			name := strings.TrimSpace(m[1])
+			if filepath.Ext(name) == "" {
+				name += ".tex"
+			}
+			// Relative to the main file's folder, which is where TeX looks.
+			paper := filepath.Join(root, "paper")
+			r, err := filepath.Rel(paper, filepath.Join(dir, filepath.FromSlash(name)))
+			if err != nil {
+				continue
+			}
+			full, err := within(paper, r)
+			if err != nil || !strings.EqualFold(filepath.Ext(full), ".tex") {
+				continue
+			}
+			walk(relOf(root, full))
+		}
+	}
+	walk(filepath.ToSlash(main))
+	sort.Strings(out)
+	return out
+}
+
+// checkCitations reads the citations of the paper built from main, and brings missing entries
+// in from the library. With main "", it reads every .tex file in paper/. It writes to the .bib
+// file and the project's collection, and changes nothing else.
+func (a *App) checkCitations(root, main string) Citations {
 	root = filepath.Clean(root)
 	dir := filepath.Join(root, "paper")
 	var uses []CiteUse
 	var bibs []string
-	for _, rel := range paperTexFiles(root) {
+	files := paperTexFiles(root)
+	if main != "" {
+		files = texClosure(root, main)
+	}
+	for _, rel := range files {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
 			continue
