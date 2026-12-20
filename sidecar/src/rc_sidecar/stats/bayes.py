@@ -197,6 +197,45 @@ def regression_bf(n: int, p: int, r2: float, rscale: float = math.sqrt(2) / 4) -
     return math.exp(math.log(val) + peak) if val > 0 else 0.0
 
 
+def _reg_log_g(g, n, p, r2, rscale):
+    """log of g's marginal posterior, up to a constant (Liang et al. 2008, eq. 9)."""
+    shape, scale = 0.5, rscale ** 2 * n / 2
+    return 0.5 * ((n - p - 1) * np.log1p(g) - (n - 1) * np.log1p(g * (1 - r2))) + stats.invgamma.logpdf(g, shape, scale=scale)
+
+
+def regression_posterior(X: np.ndarray, y: np.ndarray, rscale: float = math.sqrt(2) / 4, draws: int = 40000, seed: int = 1) -> dict:
+    """The slopes' posterior under the Zellner-Siow prior, as BayesFactor's lmBF has it.
+
+    Given g, the slopes are the least-squares slopes shrunk by g/(1+g), with variance
+    g/(1+g) σ² (X'X)⁻¹ on centred X, and σ² is inverse gamma. g is drawn from its marginal
+    posterior on a fine log grid. Returns each slope's median and 95% credible interval.
+    """
+    n, p = X.shape
+    Xc = X - X.mean(axis=0)
+    yc = y - y.mean()
+    xtx = Xc.T @ Xc
+    bhat = np.linalg.solve(xtx, Xc.T @ yc)
+    sst = float(yc @ yc)
+    r2 = 1 - float(((yc - Xc @ bhat) ** 2).sum()) / sst
+    rng = np.random.default_rng(seed)
+    lg = np.linspace(-20, 30, 20001)
+    g = np.exp(lg)
+    w = _reg_log_g(g, n, p, r2, rscale) + lg  # + log g: the grid is even in log g
+    w = np.exp(w - w.max())
+    cdf = np.cumsum(w) / w.sum()
+    gs = np.exp(np.interp(rng.random(draws), cdf, lg))
+    shrink = gs / (1 + gs)
+    sig2 = stats.invgamma.rvs((n - 1) / 2, scale=sst * (1 - shrink * r2) / 2, random_state=rng)
+    chol = np.linalg.cholesky(np.linalg.inv(xtx))
+    z = rng.standard_normal((draws, p))
+    beta = shrink[:, None] * bhat + np.sqrt(shrink * sig2)[:, None] * (z @ chol.T)
+    return {
+        'median': np.median(beta, axis=0).tolist(),
+        'ci': [[float(a), float(b)] for a, b in zip(np.quantile(beta, 0.025, axis=0), np.quantile(beta, 0.975, axis=0))],
+        'shrink': float(np.median(shrink)),
+    }
+
+
 def regression(n, p, r2) -> dict:
     return {
         'bf10': regression_bf(n, p, r2),

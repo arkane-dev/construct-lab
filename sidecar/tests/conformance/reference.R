@@ -73,6 +73,9 @@ put("linreg", r2 = s$r.squared, adj = s$adj.r.squared, F = num(fs[1]), p = num(p
     b_wt = s$coefficients["wt", 1], se_wt = s$coefficients["wt", 2], p_wt = s$coefficients["wt", 4], b_hp = s$coefficients["hp", 1],
     bf10 = num(exp(linearReg.R2stat(32, 2, s$r.squared, rscale = sqrt(2) / 4)[["bf"]])),
     bf10_lm = bf(lmBF(mpg ~ wt + hp, mtcars)))
+set.seed(1); ps <- as.matrix(posterior(lmBF(mpg ~ wt + hp, mtcars), iterations = 200000, progress = FALSE))
+q <- function(v) num(quantile(ps[, v], c(0.5, 0.025, 0.975)))
+out$linreg$post_wt <- q("wt"); out$linreg$post_hp <- q("hp")
 # A tight tolerance: at the default, glm reports SEs from its second-to-last iteration (off by about 1e-4).
 g <- glm(am ~ wt, binomial, mtcars, control = glm.control(epsilon = 1e-14, maxit = 100)); cg <- summary(g)$coefficients
 put("logreg", b_wt = cg["wt", 1], se_wt = cg["wt", 2], p_wt = cg["wt", 4], lr = g$null.deviance - g$deviance,
@@ -83,11 +86,28 @@ put("logreg", b_wt = cg["wt", 1], se_wt = cg["wt", 2], p_wt = cg["wt", 4], lr = 
 put("tost_ind", p_lower = t.test(sleep1, sleep2, mu = -0.9, alternative = "greater")$p.value, p_upper = t.test(sleep1, sleep2, mu = 0.9, alternative = "less")$p.value)
 put("tost_paired", p_lower = t.test(sleep1, sleep2, paired = TRUE, mu = -2, alternative = "greater")$p.value, p_upper = t.test(sleep1, sleep2, paired = TRUE, mu = 2, alternative = "less")$p.value)
 
+# bootstrap: BCa interval of a difference in means, resampling within each group
+suppressPackageStartupMessages(library(boot))
+# on mtcars' weights, which barely tie: on data with many ties (sleep), implementations count
+# replicates equal to the estimate differently and the ends move by a step or two.
+set.seed(1); bt <- boot(mtcars, function(d, i) { d <- d[i, ]; mean(d$wt[d$am == 0]) - mean(d$wt[d$am == 1]) }, R = 200000, strata = mtcars$am)
+# The acceleration as Efron and Tibshirani (1993, eq. 14.39) give it for several samples, which
+# scipy uses: jackknife within each group, weighted by 1/n of the group. boot's default pools the
+# influence values and ignores the strata.
+Lw <- numeric(nrow(mtcars))
+for (g in unique(mtcars$am)) {
+  i <- which(mtcars$am == g); n <- length(i)
+  th <- sapply(i, function(k) bt$statistic(mtcars, setdiff(seq_len(nrow(mtcars)), k)))
+  Lw[i] <- (n - 1) * (mean(th) - th) / n
+}
+bc <- boot.ci(bt, type = "bca", L = Lw)$bca
+put("bootstrap", diff = bt$t0, lo = bc[4], hi = bc[5])
+
 # reliability
 a <- psych::alpha(attitude[, c("rating", "complaints", "privileges", "learning")], warnings = FALSE)
 put("cronbach", alpha = a$total$raw_alpha)
 k <- psych::cohen.kappa(cbind(mtcars$am, mtcars$vs)); put("kappa", kappa = k$kappa, lo = k$confid[1, 1], hi = k$confid[1, 3])
 
 out[["_versions"]] <- list(R = R.version.string, BayesFactor = format(packageVersion("BayesFactor")), effectsize = format(packageVersion("effectsize")),
-                         car = format(packageVersion("car")), psych = format(packageVersion("psych")))
+                         car = format(packageVersion("car")), boot = format(packageVersion("boot")), psych = format(packageVersion("psych")))
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "/out/reference.json")

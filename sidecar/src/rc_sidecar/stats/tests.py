@@ -772,6 +772,13 @@ def linreg(df, spec):
     if spec['sided'] != 'two-sided':
         warn.append('Coefficient p values are two-sided.')
     b = bayes.regression(n, k, r2) if _wants_bayes(spec) else None
+    tables = [coef]
+    post = None
+    if b:
+        post = bayes.regression_posterior(X.to_numpy(dtype=float), y.astype(float))
+        rows = [[c, apa.num(md), apa.ci(lo_, hi_)] for c, md, (lo_, hi_) in zip(X.columns, post['median'], post['ci'])]
+        tables.append(apa.table(f'Posterior of the slopes of {o}', ['Predictor', 'Median', '95% credible interval'], rows,
+                                note=f'Zellner-Siow prior, scale {math.sqrt(2) / 4:.3f}, as BayesFactor\'s lmBF. The slopes shrink toward 0 by g/(1 + g), median {apa.num(post["shrink"])}. 40,000 draws, seed 1.'))
     # Diagnostics.
     from statsmodels.stats.diagnostic import het_breuschpagan
     from statsmodels.stats.outliers_influence import variance_inflation_factor
@@ -795,7 +802,10 @@ def linreg(df, spec):
         m[f'coef.{key}'] = fit.params[name]
         m[f'p.{key}'] = fit.pvalues[name]
     _bf_metrics(m, b)
-    return _result(spec, 'Linear regression', n, dropped, [coef], asm,
+    if post:
+        for c, md, (lo_, hi_) in zip(X.columns, post['median'], post['ci']):
+            m[f'post.{c}'], m[f'post_low.{c}'], m[f'post_high.{c}'] = md, lo_, hi_
+    return _result(spec, 'Linear regression', n, dropped, tables, asm,
                    {'stat': 'F', 'value': fit.fvalue, 'df': [k, n - k - 1], 'p': fit.f_pvalue, 'effect': 'R²', 'effect_value': r2, 'ci': [lo, hi]}, text, m, warn, b)
 
 
@@ -959,7 +969,7 @@ def bootstrap(df, spec):
     diff = x.mean() - y.mean()
     lo, hi = res.confidence_interval.low, res.confidence_interval.high
     main = apa.table(f'Bootstrap CI of the difference in mean {o}, {a} minus {b_}', ['M diff', '95% CI (BCa)', 'Bootstrap SE', 'Resamples'],
-                     [[apa.num(diff, 4), apa.ci(lo, hi, 4), apa.num(res.standard_error, 4), str(n_boot)]], note=f'Seed {seed}. No p value: read the interval.')
+                     [[apa.num(diff, 4), apa.ci(lo, hi, 4), apa.num(res.standard_error, 4), str(n_boot)]], note=f'Each group resampled on its own. BCa acceleration by the jackknife within groups (Efron and Tibshirani, 1993, eq. 14.39). Seed {seed}. No p value: read the interval.')
     text = f'{o}, {a} minus {b_}: M diff = {apa.num(diff, 4)}, 95% BCa bootstrap CI {apa.ci(lo, hi, 4)} ({n_boot} resamples).'
     m = {'mean_diff': diff, 'ci_low': lo, 'ci_high': hi, 'se': res.standard_error, 'n': len(x) + len(y)}
     return _result(spec, 'Bootstrap CI of a difference', len(x) + len(y), dropped, [_desc_table([_desc_row(str(a), x), _desc_row(str(b_), y)]), main], [],

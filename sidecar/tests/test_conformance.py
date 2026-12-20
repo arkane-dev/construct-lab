@@ -5,7 +5,14 @@ conformance/data). Statistics, p values and analytic CIs must agree to 1e-6 rela
 R finds a CI with optim). Bayes factors agree to 5e-4: BayesFactor integrates with R's integrate,
 whose default tolerance is about 1e-4, and ours match pingouin and a fine grid to 1e-12
 (test_bayes_against_pingouin). BayesFactor's one-sided correlation differs by 0.14%, and ours
-matches pingouin and a grid, so that one is held to 2e-3. Bootstrap CIs aren't compared.
+matches pingouin and a grid, so that one is held to 2e-3.
+
+Two results come from random draws, so they agree to within Monte Carlo error. The regression
+slopes' posterior (lmBF's posterior, 200,000 draws in R and 40,000 here) agrees to 1.5% of the
+interval's width. The BCa bootstrap interval (boot with strata, 200,000 resamples in R and as many
+here) agrees to 1% of its width. R is given the acceleration the app uses (Efron and Tibshirani,
+eq. 14.39: jackknife within groups), since boot's default pools the groups. On data with many ties
+the ends also depend on how replicates equal to the estimate count, so the check uses mtcars' weights.
 """
 import json
 import math
@@ -135,6 +142,11 @@ def test_regression():
     for a, b in [('R2', 'r2'), ('R2_adj', 'adj'), ('F', 'F'), ('p', 'p'), ('coef.wt', 'b_wt'), ('p.wt', 'p_wt'), ('coef.hp', 'b_hp')]:
         close(m[a], r[b])
     close(m['bf10'], r['bf10'], 5e-4)
+    for v in ('wt', 'hp'):
+        med, lo, hi = r[f'post_{v}']
+        tol = 0.015 * (hi - lo)
+        for a, b in ((m[f'post.{v}'], med), (m[f'post_low.{v}'], lo), (m[f'post_high.{v}'], hi)):
+            assert abs(a - b) < tol, (v, a, b)
     r, m = REF['logreg'], run('logreg', D['mtcars'], outcome='am', predictors=['wt'], options={'success': '1'})['metrics']
     close(m['coef.wt'], r['b_wt']); close(m['p.wt'], r['p_wt']); close(m['chi2'], r['lr']); close(m['p'], r['p_lr'])
 
@@ -178,12 +190,20 @@ def test_cv_ttest_by_hand():
     assert m['t_uncorrected'] > m['t']
 
 
+def test_bootstrap():
+    r = REF['bootstrap']
+    m = run('bootstrap', D['mtcars'], outcome='wt', predictors=['am'], options={'n_boot': 200000})['metrics']
+    close(m['mean_diff'], r['diff'])
+    tol = 0.01 * (r['hi'] - r['lo'])
+    assert abs(m['ci_low'] - r['lo']) < tol and abs(m['ci_high'] - r['hi']) < tol, (m, r)
+
+
 def test_every_test_has_a_case():
     names = {n.removeprefix('test_') for n in globals() if n.startswith('test_')}
     covered = {'ttest_one', 'ttest_paired', 'ttest_ind', 'anova_oneway', 'anova_factorial', 'rm_anova', 'ancova', 'mwu', 'wilcoxon', 'kruskal',
                'friedman', 'chi2_indep', 'chi2_gof', 'fisher', 'mcnemar', 'binom', 'pearson', 'spearman', 'kendall', 'partial_corr', 'linreg',
-               'logreg', 'tost_ind', 'tost_paired', 'cv_ttest', 'cronbach', 'kappa'}
-    assert set(T.TESTS) - covered == {'bootstrap'}, 'every test but the bootstrap is checked against R or by hand'
+               'logreg', 'tost_ind', 'tost_paired', 'cv_ttest', 'cronbach', 'kappa', 'bootstrap'}
+    assert set(T.TESTS) == covered, 'every test is checked against R or by hand'
     assert names
 
 
