@@ -129,6 +129,21 @@ a <- psych::alpha(attitude[, c("rating", "complaints", "privileges", "learning")
 put("cronbach", alpha = a$total$raw_alpha)
 k <- psych::cohen.kappa(cbind(mtcars$am, mtcars$vs)); put("kappa", kappa = k$kappa, lo = k$confid[1, 1], hi = k$confid[1, 3])
 
+# Bayesian repeated measures, ANCOVA and three factors. Here, so the seeds above don't move. The
+# subject is a random effect (rscaleRandom 1) and covariates are continuous (rscaleCont √2/4), in
+# the null model too. More than one g means sampling, so many iterations.
+set.seed(2)
+q <- subset(as.data.frame(CO2), Type == "Quebec"); q$conc <- factor(q$conc); q$Plant <- factor(as.character(q$Plant))
+out$rm_anova$bf10 <- bf(lmBF(uptake ~ conc + Plant, q, whichRandom = "Plant", iterations = 1e6)) / bf(lmBF(uptake ~ Plant, q, whichRandom = "Plant"))
+mt <- mtcars; mt$am <- factor(mt$am)
+fa <- lmBF(mpg ~ am + wt, mt, iterations = 1e6)
+out$ancova$bf10 <- bf(fa) / bf(lmBF(mpg ~ wt, mt))
+out$ancova$bf_wt <- bf(fa) / bf(lmBF(mpg ~ am, mt))
+f3 <- lmBF(yield ~ N * P * K, npk, iterations = 1e6)
+top3 <- function(f) bf(f3) / bf(lmBF(f, npk, iterations = 1e6))
+out$anova3 <- list(bf10 = bf(f3), bf10_err = f3@bayesFactor$error[1],
+    bf_N = top3(yield ~ P * K + N:P + N:K + N:P:K), bf_NPK = top3(yield ~ N * P * K - N:P:K), bf_NP = top3(yield ~ N * P * K - N:P))
+
 out[["_versions"]] <- list(R = R.version.string, BayesFactor = format(packageVersion("BayesFactor")), effectsize = format(packageVersion("effectsize")),
                          car = format(packageVersion("car")), boot = format(packageVersion("boot")), psych = format(packageVersion("psych")), lme4 = format(packageVersion("lme4")))
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "/out/reference.json")

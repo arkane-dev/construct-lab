@@ -228,3 +228,21 @@ func TestBlindSpec(t *testing.T) {
 		t.Error("still blinded after the lock")
 	}
 }
+
+func TestPriorText(t *testing.T) {
+	for _, c := range []struct {
+		test  string
+		scale float64
+		want  string
+	}{
+		{"ttest_ind", 0.707, "Cauchy prior on δ of scale 0.707"},
+		{"rm_anova", 0.707, "of scale 0.5, as anovaBF, with subjects a random effect"},
+		{"ancova", 0.3, "of scale 0.3, as anovaBF, with the covariates in both models"},
+		{"pearson", 0.707, "stretched beta prior on ρ of width 1"},
+		{"linreg", 0.707, "Zellner-Siow"},
+	} {
+		if got := priorText(c.test, c.scale); !strings.Contains(got, c.want) {
+			t.Errorf("%s %g: %q", c.test, c.scale, got)
+		}
+	}
+}

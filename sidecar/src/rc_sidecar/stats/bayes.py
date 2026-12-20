@@ -8,6 +8,7 @@
 - Binomial: a beta(a, b) prior on the proportion. Everything is closed form.
 - Contingency tables: Gunel and Dickey's Dirichlet priors, joint multinomial sampling.
 - Linear regression: Zellner-Siow's g prior, as BayesFactor's linearReg.R2stat.
+- ANOVA, repeated measures and ANCOVA: g priors per effect, as anovaBF and lmBF.
 """
 import math
 
@@ -247,15 +248,25 @@ def regression(n, p, r2) -> dict:
 
 # ---- ANOVA ----
 #
-# As BayesFactor's anovaBF (Rouder et al., 2012): each fixed effect's columns are the factor's
-# indicators times orthonormal sum-to-zero contrasts (an interaction takes the row-wise product of
-# its factors' columns), with slopes ~ N(0, g σ²) and g ~ inverse gamma(1/2, r²/2), r = 0.5 by
-# default. The intercept and σ² have the usual flat priors. Given the g's the Bayes factor against
-# the intercept-only model has a closed form, so it is integrated over log g on a grid: one
-# dimension per effect, up to three.
+# As BayesFactor's anovaBF and lmBF (Rouder et al., 2012). A model is a set of blocks of columns,
+# each with its own g: slopes ~ N(0, g σ²) and g ~ inverse gamma(1/2, r²/2). The intercept and σ²
+# have the usual flat priors.
+# - A fixed effect's columns are the factor's indicators times orthonormal sum-to-zero contrasts. An
+#   interaction takes the row-wise product of its factors' columns. r = 0.5 by default.
+# - A random effect (the subject in repeated measures) keeps every indicator, with r = 1, as
+#   BayesFactor's whichRandom does.
+# - Continuous covariates share one g, with Zellner-Siow's prior g σ² (X'X/N)⁻¹. Whitening the
+#   centred columns to X'X = N I turns that into the same form. r = √2/4 by default.
+# Given the g's, the Bayes factor against the intercept-only model has a closed form. It is
+# integrated over log g: on a grid for up to three g's, else by importance sampling from a
+# multivariate t around the mode, as BayesFactor does, with its relative error reported. Designs
+# with four factors (15 effects) get to 2 to 4%.
 
 ANOVA_SCALES = [('medium', 0.5), ('wide', math.sqrt(2) / 2), ('ultrawide', 1.0)]
-ANOVA_MAX_EFFECTS = 3
+ANOVA_MAX_EFFECTS = 15  # four factors with every interaction
+GRID_MAX = 3
+RANDOM_SCALE = 1.0
+CONT_SCALE = math.sqrt(2) / 4
 
 
 def _contrasts(j: int) -> np.ndarray:
@@ -266,7 +277,7 @@ def _contrasts(j: int) -> np.ndarray:
 
 
 def anova_columns(levels: dict[str, np.ndarray], term: tuple[str, ...]) -> np.ndarray:
-    """The design columns of one effect, from each factor's codes (0 .. J−1)."""
+    """The design columns of one fixed effect, from each factor's codes (0 .. J−1)."""
     cols = None
     for f in term:
         codes = levels[f]
@@ -275,57 +286,153 @@ def anova_columns(levels: dict[str, np.ndarray], term: tuple[str, ...]) -> np.nd
     return cols
 
 
-def _anova_log_bf(X: list[np.ndarray], y: np.ndarray, r: float) -> float:
-    """log BF of the model with these effects against the intercept-only model."""
-    n = len(y)
-    if not X:
-        return 0.0
-    Xc = np.hstack(X)
-    Xc = Xc - Xc.mean(axis=0)
-    yc = y - y.mean()
-    sst = float(yc @ yc)
-    xtx, b = Xc.T @ Xc, Xc.T @ yc
-    sizes = [x.shape[1] for x in X]
-    d = len(X)
+def random_columns(codes: np.ndarray) -> np.ndarray:
+    """A random effect's columns: one indicator per level."""
+    return np.eye(int(codes.max()) + 1)[codes]
+
+
+def covariate_columns(x: np.ndarray) -> np.ndarray:
+    """Centred covariates whitened to X'X = N I, so a g σ² I prior is Zellner-Siow's."""
+    x = np.asarray(x, dtype=float).reshape(len(x), -1)
+    xc = x - x.mean(axis=0)
+    w, v = np.linalg.eigh(xc.T @ xc / len(x))
+    return xc @ v @ np.diag(w ** -0.5) @ v.T
+
+
+def _log_prior(tau, r):
+    """The prior of log g: inverse gamma(1/2, r²/2) on g, with the Jacobian."""
+    return stats.invgamma.logpdf(np.exp(tau), 0.5, scale=r * r / 2) + tau
+
+
+class _Model:
+    """log of the Bayes factor given the g's, against the intercept-only model."""
+
+    def __init__(self, blocks, y):
+        X = np.hstack([b for b, _ in blocks])
+        Xc = X - X.mean(axis=0)
+        yc = y - y.mean()
+        self.n, self.sst = len(y), float(yc @ yc)
+        self.xtx, self.b = Xc.T @ Xc, Xc.T @ yc
+        self.expand = np.repeat(np.arange(len(blocks)), [b.shape[1] for b, _ in blocks])
+        self.r = [r for _, r in blocks]
+
+    def loglik(self, T):
+        out = np.empty(len(T))
+        eye = np.eye(len(self.expand))
+        for s in range(0, len(T), 20000):
+            t = T[s:s + 20000][:, self.expand]  # log g per column
+            M = self.xtx[None] + np.einsum('bi,ij->bij', np.exp(-t), eye)
+            L = np.linalg.cholesky(M)
+            logdet = 2 * np.log(np.diagonal(L, axis1=1, axis2=2)).sum(axis=1) + t.sum(axis=1)
+            z = np.linalg.solve(L, np.broadcast_to(self.b, (len(t), len(self.b)))[..., None])[..., 0]
+            frac = 1 - (z * z).sum(axis=1) / self.sst
+            out[s:s + 20000] = -0.5 * logdet - (self.n - 1) / 2 * np.log(frac)
+        return out
+
+    def logpost(self, T):
+        return self.loglik(T) + sum(_log_prior(T[:, i], r) for i, r in enumerate(self.r))
+
+
+def _grid(m: _Model) -> float:
+    d = len(m.r)
     k = {1: 400, 2: 120, 3: 60}[d]
     tau = np.linspace(-15, 20, k)
     h = tau[1] - tau[0]
-    # Prior of log g, with trapezoid weights.
-    lp = stats.invgamma.logpdf(np.exp(tau), 0.5, scale=r * r / 2) + tau + math.log(h)
-    lp[[0, -1]] += math.log(0.5)
-    grids = np.meshgrid(*([tau] * d), indexing='ij')
-    T = np.stack([g.ravel() for g in grids], axis=1)  # points × effects
-    LP = sum(lp[np.searchsorted(tau, T[:, i])] for i in range(d))
-    out = np.empty(len(T))
-    expand = np.repeat(np.arange(d), sizes)
-    for s in range(0, len(T), 20000):
-        t = T[s:s + 20000][:, expand]  # log g per column
-        M = xtx[None] + np.einsum('bi,ij->bij', np.exp(-t), np.eye(len(expand)))
-        L = np.linalg.cholesky(M)
-        logdet = 2 * np.log(np.diagonal(L, axis1=1, axis2=2)).sum(axis=1) + t.sum(axis=1)
-        z = np.linalg.solve(L, np.broadcast_to(b, (len(t), len(b)))[..., None])[..., 0]
-        frac = 1 - (z * z).sum(axis=1) / sst
-        out[s:s + 20000] = -0.5 * logdet - (n - 1) / 2 * np.log(frac)
-    v = out + LP
+    lw = np.full(k, math.log(h))
+    lw[[0, -1]] += math.log(0.5)  # trapezoid
+    grids = np.meshgrid(*([np.arange(k)] * d), indexing='ij')
+    idx = np.stack([g.ravel() for g in grids], axis=1)
+    T = tau[idx]
+    v = m.logpost(T) + lw[idx].sum(axis=1)
     top = v.max()
     return float(top + math.log(np.exp(v - top).sum()))
 
 
-def anova(y: np.ndarray, levels: dict[str, np.ndarray], terms: list[tuple[str, ...]], r: float = 0.5) -> dict | None:
+def _sampled(m: _Model, batch: int = 40000, most: int = 160000, target: float = 0.01, seed: int = 1) -> tuple[float, float]:
+    """Importance sampling from a multivariate t(4) around the mode, in batches until the
+    relative error (the standard error over the mean of the weights) is below target, or most
+    draws are spent. Returns log BF and that error."""
+    from scipy import optimize
+    d = len(m.r)
+    f = lambda t: -float(m.logpost(np.atleast_2d(t))[0])
+    res = optimize.minimize(f, np.zeros(d), method='BFGS')
+    mode = res.x
+    h = 1e-2
+    H = np.empty((d, d))
+    for i in range(d):
+        for j in range(i, d):
+            ei, ej = np.eye(d)[i] * h, np.eye(d)[j] * h
+            H[i, j] = H[j, i] = (f(mode + ei + ej) - f(mode + ei - ej) - f(mode - ei + ej) + f(mode - ei - ej)) / (4 * h * h)
+    try:
+        cov = np.linalg.inv(H)
+        np.linalg.cholesky(cov)
+    except np.linalg.LinAlgError:
+        cov = np.asarray(res.hess_inv)
+    q = stats.multivariate_t(loc=mode, shape=cov * 1.5, df=4, seed=seed)
+    w = np.empty(0)
+    while True:
+        T = np.atleast_2d(q.rvs(size=batch)).reshape(batch, d)
+        w = np.concatenate([w, m.logpost(T) - q.logpdf(T)])
+        top = w.max()
+        e = np.exp(w - top)
+        err = float(e.std() / e.mean() / math.sqrt(len(w)))
+        if err < target or len(w) >= most:
+            return float(top + math.log(e.mean())), err
+
+
+def _log_bf(blocks, y) -> tuple[float, float]:
+    """log BF of a model with these blocks (columns, r) against the intercept-only model, and the
+    relative error of the integral (0 on the grid)."""
+    if not blocks:
+        return 0.0, 0.0
+    m = _Model(blocks, y)
+    if len(blocks) <= GRID_MAX:
+        return _grid(m), 0.0
+    return _sampled(m)
+
+
+def _anova_log_bf(X: list[np.ndarray], y: np.ndarray, r: float) -> float:
+    """log BF of the model with these fixed effects against the intercept-only model."""
+    return _log_bf([(x, r) for x in X], y)[0]
+
+
+def anova(y: np.ndarray, levels: dict[str, np.ndarray], terms: list[tuple[str, ...]], r: float = 0.5,
+          nuisance: list[tuple[str, np.ndarray, float]] | None = None) -> dict | None:
     """BF10 of the full model against the null, each effect's BF (the full model against the
-    full model without it, as anovaBF's whichModels = "top"), and robustness over r."""
+    full model without it, as anovaBF's whichModels = "top"), and robustness over r.
+
+    nuisance blocks (name, columns, r) are in every model, the null included: the subject's random
+    effect in repeated measures, or the covariates in ANCOVA."""
     if len(terms) > ANOVA_MAX_EFFECTS:
         return None
+    nuisance = nuisance or []
     X = {t: anova_columns(levels, t) for t in terms}
-    full = _anova_log_bf([X[t] for t in terms], y, r)
-    effects = []
-    for t in terms:
-        rest = _anova_log_bf([X[u] for u in terms if u != t], y, r) if len(terms) > 1 else 0.0
-        effects.append({'effect': ' × '.join(t), 'bf10': math.exp(full - rest)})
+    base = [(c, rn) for _, c, rn in nuisance]
+    errs = []
+
+    def lbf(ts, scale):
+        v, e = _log_bf([(X[t], scale) for t in ts] + base, y)
+        errs.append(e)
+        return v
+
+    null = lbf([], r) if base else 0.0
+    full = lbf(terms, r)
+    effects = [{'effect': ' × '.join(t), 'bf10': math.exp(full - lbf([u for u in terms if u != t], r))} for t in terms]
+    for name, _, _ in nuisance:
+        rest = [(c, rn) for n2, c, rn in nuisance if n2 != name]
+        v, e = _log_bf([(X[t], r) for t in terms] + rest, y)
+        errs.append(e)
+        effects.append({'effect': name, 'bf10': math.exp(full - v), 'nuisance': True})
+    robust = [{'prior': f'{name} ({v:.3f})', 'bf10': math.exp(lbf(terms, v) - null)} for name, v in ANOVA_SCALES]
+    err = max(errs)
+    prior = f'g prior on the effects, scale {r:g} (anovaBF\'s default "medium" is 0.5)'
+    for name, _, rn in nuisance:
+        prior += f'. {name} is in every model, the null included, with scale {rn:.3g}'
     return {
-        'bf10': math.exp(full),
-        'prior': f'g prior on the effects, scale {r:g} (anovaBF\'s default "medium" is 0.5)',
+        'bf10': math.exp(full - null),
+        'prior': prior,
         'posterior': None,
         'effects': effects,
-        'robustness': [{'prior': f'{name} ({v:.3f})', 'bf10': math.exp(_anova_log_bf([X[t] for t in terms], y, v))} for name, v in ANOVA_SCALES],
+        'robustness': robust,
+        'error': err,
     }

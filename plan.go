@@ -229,8 +229,8 @@ var testCatalog = []TestInfo{
 	{"ttest_ind", "Independent t-test (Welch)", "Compare means", "d", "ttest_ind", true, 2, nil, nil},
 	{"anova_oneway", "One-way ANOVA (Welch)", "Compare means", "eta2", "anova", true, 0, nil, nil},
 	{"anova_factorial", "Factorial ANOVA", "Compare means", "eta2", "", true, 0, nil, nil},
-	{"rm_anova", "Repeated-measures ANOVA", "Compare means", "eta2", "rm_anova", false, 0, nil, nil},
-	{"ancova", "ANCOVA", "Compare means", "eta2", "", false, 0, nil, nil},
+	{"rm_anova", "Repeated-measures ANOVA", "Compare means", "eta2", "rm_anova", true, 0, nil, nil},
+	{"ancova", "ANCOVA", "Compare means", "eta2", "", true, 0, nil, nil},
 	{"mwu", "Mann-Whitney U", "Non-parametric", "d", "mwu", false, 2, nil, nil},
 	{"wilcoxon", "Wilcoxon signed-rank", "Non-parametric", "d", "wilcoxon", false, 0, nil, nil},
 	{"kruskal", "Kruskal-Wallis", "Non-parametric", "eta2", "kruskal", false, 0, nil, nil},
@@ -1072,8 +1072,8 @@ func planMarkdown(p Plan, l Lock, prev *Plan) string {
 			w("- Alpha: %s\n", strconv.FormatFloat(h.Alpha, 'g', -1, 64))
 		}
 		if h.Framework != "frequentist" {
-			w("- Bayes factor: Cauchy prior, scale %s. Evidence for H1 above BF₁₀ = %s, for H0 below 1/%s.\n",
-				strconv.FormatFloat(h.PriorScale, 'g', -1, 64), strconv.FormatFloat(h.BFThreshold, 'g', -1, 64), strconv.FormatFloat(h.BFThreshold, 'g', -1, 64))
+			w("- Bayes factor: %s. Evidence for H1 above BF₁₀ = %s, for H0 below 1/%s.\n",
+				upperFirst(priorText(h.Test, h.PriorScale)), strconv.FormatFloat(h.BFThreshold, 'g', -1, 64), strconv.FormatFloat(h.BFThreshold, 'g', -1, 64))
 		}
 		w("\n")
 	}
@@ -1132,7 +1132,7 @@ func (a *App) PlanAsPredicted(root string) (string, error) {
 			fmt.Fprintf(&an, ", alpha = %g", h.Alpha)
 		}
 		if h.Framework != "frequentist" {
-			fmt.Fprintf(&an, ", Bayes factor with a Cauchy prior of scale %g, evidence at BF10 > %g or < 1/%g", h.PriorScale, h.BFThreshold, h.BFThreshold)
+			fmt.Fprintf(&an, ", Bayes factor with %s, evidence at BF10 > %g or < 1/%g", priorText(h.Test, h.PriorScale), h.BFThreshold, h.BFThreshold)
 		}
 		fmt.Fprintf(&an, ". Smallest effect of interest: %s = %g.\n", effectNames[t.Effect], h.SESOI)
 	}
@@ -1185,4 +1185,46 @@ func (a *App) PlanMarkdown(root, tag string) (string, error) {
 	}
 	v := strings.TrimPrefix(tag, tagPrefix)
 	return fileAt(repo, tag, "analysis/prereg-v"+v+".md")
+}
+
+// priorText says which prior a test's Bayes factor uses, at the scale it uses. A scale of 0.707
+// means each test's default, as the Python service reads it.
+func priorText(test string, scale float64) string {
+	def := scale == 0.707 || scale == 0
+	switch test {
+	case "ttest_one", "ttest_paired", "ttest_ind":
+		return fmt.Sprintf("a Cauchy prior on δ of scale %g", scale)
+	case "anova_oneway", "anova_factorial", "rm_anova", "ancova":
+		if def {
+			scale = 0.5
+		}
+		t := fmt.Sprintf("a multivariate Cauchy (g) prior on the effects of scale %g, as anovaBF", scale)
+		switch test {
+		case "rm_anova":
+			t += ", with subjects a random effect in both models"
+		case "ancova":
+			t += ", with the covariates in both models"
+		}
+		return t
+	case "pearson":
+		if def {
+			scale = 1
+		}
+		return fmt.Sprintf("a stretched beta prior on ρ of width %g", scale)
+	case "linreg":
+		return "Zellner-Siow's g prior of scale √2/4"
+	case "binom":
+		return "a uniform beta(1, 1) prior on the proportion"
+	case "chi2_indep":
+		return "Gunel and Dickey's Dirichlet prior (joint multinomial)"
+	}
+	return fmt.Sprintf("a prior of scale %g", scale)
+}
+
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	r := []rune(s)
+	return strings.ToUpper(string(r[0])) + string(r[1:])
 }

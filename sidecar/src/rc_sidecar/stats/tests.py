@@ -126,21 +126,27 @@ def _bf_metrics(m, b):
             m['posterior_ci_low'], m['posterior_ci_high'] = b['posterior']['ci']
 
 
-def _anova_bayes(spec, sub, o, factors, tables, m, warn):
-    """The Bayes factors of a between-subjects ANOVA, as anovaBF, with a table of the effects."""
+def _anova_bayes(spec, sub, o, factors, tables, m, warn, nuisance=None, null='the null'):
+    """The Bayes factors of an ANOVA, as anovaBF, with a table of the effects. nuisance blocks
+    (name, columns, r) are in every model: the subject in repeated measures, covariates in ANCOVA."""
     from itertools import combinations
     terms = [t for k in range(1, len(factors) + 1) for t in combinations(factors, k)]
     if len(terms) > bayes.ANOVA_MAX_EFFECTS:
-        warn.append('The Bayes factors cover designs with up to two factors. This one has more, so there are none.')
+        warn.append('The Bayes factors cover designs with up to four factors. This one has more, so there are none.')
         return None
     r = spec['prior_scale'] if spec['prior_scale'] not in (0, 0.707) else 0.5
     codes = {f: pd.factorize(sub[f], sort=True)[0] for f in factors}
-    b = bayes.anova(sub[o].to_numpy(dtype=float), codes, terms, r)
-    if len(terms) > 1:
-        tables.append(apa.table(f'Bayes factors of the effects on {o}', ['Effect', 'BF₁₀'], [[e['effect'], apa.bf(e['bf10'])] for e in b['effects']],
-                                note=f'Each compares the full model with the full model without that effect. The full model against the null: BF₁₀ = {apa.bf(b["bf10"])}. Prior scale {r:g}.'))
+    b = bayes.anova(sub[o].to_numpy(dtype=float), codes, terms, r, nuisance)
+    shown = [e for e in b['effects'] if not e.get('nuisance')] if len(terms) > 1 or nuisance else []
+    shown += [e for e in b['effects'] if e.get('nuisance')]
+    if shown:
+        err = f' Sampled, with a relative error up to {apa.num(100 * b["error"], 1)}%.' if b['error'] else ''
+        tables.append(apa.table(f'Bayes factors of the effects on {o}', ['Effect', 'BF₁₀'], [[e['effect'], apa.bf(e['bf10'])] for e in shown],
+                                note=f'Each compares the full model with the full model without that effect. The full model against {null}: BF₁₀ = {apa.bf(b["bf10"])}. Prior scale {r:g}.{err}'))
     for e in b['effects']:
         m[f'bf10.{e["effect"].replace(" × ", ":")}'] = e['bf10']
+    if b['error']:
+        m['bf10_error'] = b['error']
     return b
 
 
@@ -388,9 +394,19 @@ def ancova(df, spec):
               'note': '' if sp >= 0.05 else 'The covariate relates to the outcome differently in each group. ANCOVA assumes it does not.'}
     metrics['n'] = len(sub)
     text = f'{o} by {g}, adjusting for {", ".join(cov)}: F({apa.df(r["DF"])}, {apa.df(df_err)}) = {apa.num(r["F"])}, {apa.p_eq(r["p_unc"])}, partial η² = {apa.bounded(r["np2"])}, 95% CI {apa.ci(lo, hi, bound=True)}.'
-    return _result(spec, 'ANCOVA', len(sub), dropped, [_desc_table([_desc_row(str(lv), s[o]) for lv, s in sub.groupby(g)]), main],
+    tables = [_desc_table([_desc_row(str(lv), s[o]) for lv, s in sub.groupby(g)]), main]
+    b = None
+    if _wants_bayes(spec):
+        name = ', '.join(cov)
+        covs = (name, bayes.covariate_columns(sub[cov].to_numpy()), bayes.CONT_SCALE)
+        b = _anova_bayes(spec, sub, o, [g], tables, metrics, warn, [covs], f'the model with {name} alone')
+        metrics['bf10.covariates'] = metrics.pop(f'bf10.{name}')
+        b['prior'] = b['prior'].replace(f'. {name} is in every model, the null included, with scale', f'. The covariates share a Zellner-Siow g prior, scale') + ', and are in the null model too'
+        text = text[:-1] + _bf_text(b) + '.'
+    _bf_metrics(metrics, b)
+    return _result(spec, 'ANCOVA', len(sub), dropped, tables,
                    [_shapiro('of the residuals', base.resid.to_numpy()), _levene([s[o].to_numpy() for _, s in sub.groupby(g)]), slopes],
-                   {'stat': 'F', 'value': float(r['F']), 'df': [float(r['DF']), df_err], 'p': float(r['p_unc']), 'effect': 'partial η²', 'effect_value': float(r['np2']), 'ci': [lo, hi]}, text, metrics, warn)
+                   {'stat': 'F', 'value': float(r['F']), 'df': [float(r['DF']), df_err], 'p': float(r['p_unc']), 'effect': 'partial η²', 'effect_value': float(r['np2']), 'ci': [lo, hi]}, text, metrics, warn, b)
 
 
 def _long(df, spec, need_numeric=True):
@@ -440,8 +456,19 @@ def rm_anova(df, spec):
     text = f'{o} across {w} ({k} conditions, {len(wide)} subjects): F({apa.df(d1)}, {apa.df(d2)}) = {apa.num(f)}, {apa.p_eq(p_gg if k > 2 else r["p_unc"])}' + \
         (f' (Greenhouse-Geisser, ε = {apa.num(eps, 2)})' if k > 2 else '') + f', partial η² = {apa.bounded(np2)}, 95% CI {apa.ci(lo, hi, bound=True)}.'
     m = {'F': f, 'df1': d1, 'df2': d2, 'p': float(r['p_unc']), 'p_gg': p_gg, 'epsilon_gg': eps, 'np2': np2, 'np2_ci_low': lo, 'np2_ci_high': hi, 'n': len(wide)}
-    return _result(spec, 'Repeated-measures ANOVA', len(wide), dropped, [_desc_table([_desc_row(str(c), wide[c]) for c in wide.columns], 'Means by condition'), main], asm,
-                   {'stat': 'F', 'value': f, 'df': [d1, d2], 'p': p_gg if k > 2 else float(r['p_unc']), 'effect': 'partial η²', 'effect_value': np2, 'ci': [lo, hi]}, text, m, warn)
+    tables = [_desc_table([_desc_row(str(c), wide[c]) for c in wide.columns], 'Means by condition'), main]
+    b = None
+    if _wants_bayes(spec):
+        subj = ('subject', bayes.random_columns(pd.factorize(sub[s], sort=True)[0]), bayes.RANDOM_SCALE)
+        b = _anova_bayes(spec, sub, o, [w], [], m, warn, [subj])
+        m.pop('bf10.subject', None)
+        b['effects'] = [e for e in b['effects'] if not e.get('nuisance')]
+        b['prior'] = b['prior'].replace('subject is in every model', 'Subjects are a random effect in every model')
+        warn.append('The Bayes factor assumes sphericity, like the uncorrected F.')
+        text = text[:-1] + _bf_text(b) + '.'
+    _bf_metrics(m, b)
+    return _result(spec, 'Repeated-measures ANOVA', len(wide), dropped, tables, asm,
+                   {'stat': 'F', 'value': f, 'df': [d1, d2], 'p': p_gg if k > 2 else float(r['p_unc']), 'effect': 'partial η²', 'effect_value': np2, 'ci': [lo, hi]}, text, m, warn, b)
 
 
 # ---- non-parametric ----

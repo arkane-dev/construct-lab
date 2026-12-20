@@ -94,11 +94,28 @@ def test_rm_anova():
     for a, b in [('F', 'F'), ('df1', 'df1'), ('df2', 'df2'), ('p', 'p'), ('np2', 'np2')]:
         close(m[a], r[b])
     close(m['np2_ci_low'], r['np2_lo'], 1e-5); close(m['np2_ci_high'], r['np2_hi'], 1e-5)
+    # The plant is a random effect in both models. BayesFactor samples the full one (two g's).
+    m = run('rm_anova', QUEBEC, outcome='uptake', predictors=['conc'], subject='Plant', framework='both')['metrics']
+    close(math.log(m['bf10']), math.log(r['bf10']), 0.002)
 
 
 def test_ancova():
     r, m = REF['ancova'], run('ancova', D['mtcars'], outcome='mpg', predictors=['am'], covariates=['wt'])['metrics']
     close(m['am.F'], r['F'], 1e-5); close(m['am.p'], r['p'], 1e-5)
+    m = run('ancova', D['mtcars'], outcome='mpg', predictors=['am'], covariates=['wt'], framework='both')['metrics']
+    close(m['bf10'], r['bf10'], 0.02); close(m['bf10.covariates'], r['bf_wt'], 0.02)
+
+
+def test_anova_three_factors():
+    # Seven effects, so both sample: ours by importance sampling (error about 1%), BayesFactor's
+    # full model with an error of about 2.4%.
+    r = REF['anova3']
+    npk = D['npk'].astype({f: str for f in 'NPK'})
+    m = run('anova_factorial', npk, outcome='yield', predictors=['N', 'P', 'K'], framework='both')['metrics']
+    assert 0 < m['bf10_error'] < 0.02
+    close(m['bf10'], r['bf10'], 0.06)
+    for a, b in [('bf10.N', 'bf_N'), ('bf10.N:P:K', 'bf_NPK'), ('bf10.N:P', 'bf_NP')]:
+        close(m[a], r[b], 0.04)
 
 
 def test_nonparametric():

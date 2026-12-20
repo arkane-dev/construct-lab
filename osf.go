@@ -161,7 +161,7 @@ func osfAnswers(p Plan, l Lock) map[string]string {
 			c = append(c, fmt.Sprintf("p below %g", h.Alpha))
 		}
 		if h.Framework != "frequentist" {
-			c = append(c, fmt.Sprintf("a Bayes factor with a Cauchy prior of scale %g: evidence for the hypothesis at BF10 above %g, against it at BF10 below 1/%g", h.PriorScale, h.BFThreshold, h.BFThreshold))
+			c = append(c, fmt.Sprintf("a Bayes factor with %s: evidence for the hypothesis at BF10 above %g, against it at BF10 below 1/%g", priorText(h.Test, h.PriorScale), h.BFThreshold, h.BFThreshold))
 		}
 		criteria = append(criteria, fmt.Sprintf("%s: %s. Smallest effect size of interest: %s = %g.", h.ID, strings.Join(c, "; "), effectNames[t.Effect], h.SESOI))
 		if !seenVar["o:"+h.Outcome] {
