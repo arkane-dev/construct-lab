@@ -114,3 +114,13 @@ func TestBiberProblems(t *testing.T) {
 		t.Fatalf("got %+v", ps)
 	}
 }
+
+func TestDropBiberRerun(t *testing.T) {
+	ps := []TexProblem{{Level: "warning", Message: "biblatex: Please (re)run Biber on the file: bl and rerun LaTeX afterwards."}, {Level: "warning", Message: "Empty bibliography"}}
+	if got := dropBiberRerun(append([]TexProblem(nil), ps...), false); len(got) != 2 {
+		t.Fatal("dropped without a biber run")
+	}
+	if got := dropBiberRerun(append([]TexProblem(nil), ps...), true); len(got) != 1 || got[0].Message != "Empty bibliography" {
+		t.Fatal(got)
+	}
+}

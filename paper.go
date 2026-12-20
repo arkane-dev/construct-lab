@@ -675,14 +675,31 @@ func buildPaper(exe, root, name string, note func(string, int)) (BuildResult, er
 	resolve := projectFileIn(root, dir)
 	probs := append(biberProblems(out, findBiber()), stderrProblems(out, resolve)...)
 	logText, _ := os.ReadFile(filepath.Join(dir, "build", stem+".log"))
-	probs = append(probs, logProblems(string(logText), resolve)...)
-	blg, _ := os.ReadFile(filepath.Join(dir, "build", stem+".blg"))
+	blgPath := filepath.Join(dir, "build", stem+".blg")
+	probs = append(probs, dropBiberRerun(logProblems(string(logText), resolve), wrotePDF(blgPath, before))...)
+	blg, _ := os.ReadFile(blgPath)
 	probs = append(probs, blgProblems(string(blg), resolve)...)
 	res.Problems = tidyProblems(probs)
 	if !res.OK && code != 0 && !hasLevel(res.Problems, "error") {
 		res.Problems = append([]TexProblem{{Level: "error", Message: "The build stopped: " + lastLines(out, 3)}}, res.Problems...)
 	}
 	return res, nil
+}
+
+// dropBiberRerun drops biblatex's "Please (re)run Biber" when biber ran in this build.
+// biblatex asks for it whenever an entry is missing, and the missing entry is reported
+// on its own.
+func dropBiberRerun(ps []TexProblem, ran bool) []TexProblem {
+	if !ran {
+		return ps
+	}
+	out := ps[:0]
+	for _, p := range ps {
+		if !strings.Contains(p.Message, "(re)run Biber") {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func wrotePDF(pdf string, before time.Time) bool {

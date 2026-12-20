@@ -21,7 +21,7 @@ const appName = "construct-lab"
 const updateRepo = "arkane-dev/construct-lab"
 
 func main() {
-	migrateAppDirs() // here, not in NewApp: tests make apps too
+	startMigration() // here, not in NewApp: tests make apps too
 	app := NewApp()
 
 	err := wails.Run(&options.App{

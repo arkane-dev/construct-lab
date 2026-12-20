@@ -5,17 +5,18 @@
 	import { onDestroy } from 'svelte';
 	import { Button, Tag } from '@cyberpunk-apps/neondeck';
 	import { complete } from '#lib';
-	import { editRequest, cleanReply, editChecks, diffWords, type EditMode } from './paper-ai.js';
+	import { editRequest, cleanReply, editChecks, diffWords, texSymbols, type EditMode } from './paper-ai.js';
 
 	interface Props {
 		passage: string;
 		mode: EditMode;
 		ask: string;
 		where: string; // "main.tex, lines 30–34"
+		tex?: boolean; // a LaTeX file: symbols Latin Modern lacks become commands
 		onaccept: (text: string) => void;
 		onclose: () => void;
 	}
-	let { passage, mode, ask, where, onaccept, onclose }: Props = $props();
+	let { passage, mode, ask, where, tex = false, onaccept, onclose }: Props = $props();
 
 	let text = $state('');
 	let model = $state('');
@@ -33,6 +34,7 @@
 		try {
 			const r = await c.done;
 			text = cleanReply(r.text, passage);
+			if (tex) text = texSymbols(text);
 			model = r.model;
 		} catch (e) {
 			error = String((e as Error)?.message ?? e);
@@ -50,7 +52,8 @@
 
 	const done = $derived(!running && !error && text.trim() !== '');
 	const parts = $derived(done ? diffWords(passage, text) : []);
-	const checks = $derived(done ? editChecks(passage, text) : { dropped: [], added: [] });
+	// Checked against the passage with the same symbols, so BF₁₀ and BF\textsubscript{10} match.
+	const checks = $derived(done ? editChecks(tex ? texSymbols(passage) : passage, text) : { dropped: [], added: [] });
 	const same = $derived(done && text === passage);
 	const title: Record<EditMode, string> = { rewrite: 'Rewrite', shorten: 'Shorten', expand: 'Expand', ask: 'Edit' };
 	const words = (s: string) => s.split(/\s+/).filter(Boolean).length;

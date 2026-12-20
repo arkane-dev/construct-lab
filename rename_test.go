@@ -15,11 +15,18 @@ func TestMoveOld(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(new, "settings.json")); err != nil {
 		t.Fatal("not moved")
 	}
-	// The new folder wins once it exists.
-	os.MkdirAll(old, 0o755)
+	// Items move one by one. One the new folder has already stays, in both places.
+	os.MkdirAll(filepath.Join(old, "tectonic"), 0o755)
+	os.WriteFile(filepath.Join(old, "settings.json"), []byte("old"), 0o644)
 	moveOld(old, new)
-	if _, err := os.Stat(old); err != nil {
-		t.Fatal("an old folder was moved over a new one")
+	if _, err := os.Stat(filepath.Join(new, "tectonic")); err != nil {
+		t.Fatal("a missing item wasn't moved")
+	}
+	if b, _ := os.ReadFile(filepath.Join(new, "settings.json")); string(b) != "{}" {
+		t.Fatal("an old item replaced a new one")
+	}
+	if _, err := os.Stat(filepath.Join(old, "settings.json")); err != nil {
+		t.Fatal("the old copy of a kept item was lost")
 	}
 }
 

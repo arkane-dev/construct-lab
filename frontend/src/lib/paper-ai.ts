@@ -134,3 +134,24 @@ export function diffWords(a: string, b: string): DiffPart[] {
 	flush();
 	return out;
 }
+
+// --- Symbols Latin Modern lacks ---
+// The same mapping as texUnicode in report.go: Greek letters and maths signs become
+// \ensuremath commands, and sub- and superscript digits \textsubscript and \textsuperscript,
+// so a model's "BF₁₀" or "η²" shows in the PDF instead of going missing.
+
+const digit: Record<string, string> = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₛ': 's', '²': '2', '³': '3' };
+const mathSym: Record<string, string> = {
+	'η': '\\eta', 'ω': '\\omega', 'χ': '\\chi', 'ε': '\\varepsilon', 'κ': '\\kappa', 'α': '\\alpha', 'β': '\\beta', 'δ': '\\delta',
+	'ρ': '\\rho', 'τ': '\\tau', 'θ': '\\theta', 'μ': '\\mu', 'σ': '\\sigma', '−': '-', '×': '\\times', '±': '\\pm', '≤': '\\leq',
+	'≥': '\\geq', '∞': '\\infty', '→': '\\rightarrow'
+};
+
+/** Writes the symbols Latin Modern lacks as LaTeX commands. Safe on LaTeX source. */
+export function texSymbols(s: string): string {
+	const conv = (m: string) => [...m].map((c) => digit[c]).join('');
+	return s
+		.replace(/[₀₁₂₃₄₅₆₇₈₉ₛ]+/g, (m) => `\\textsubscript{${conv(m)}}`)
+		.replace(/[²³]+/g, (m) => `\\textsuperscript{${conv(m)}}`)
+		.replace(/[ηωχεκαβδρτθμσ−×±≤≥∞→]/g, (c) => `\\ensuremath{${mathSym[c]}}`);
+}

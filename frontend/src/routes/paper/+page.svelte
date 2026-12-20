@@ -585,7 +585,7 @@
 							</form>
 						{/if}
 						{#if edit}
-							<PaperEdit passage={edit.passage} mode={edit.mode} ask={edit.ask} where={edit.where} onaccept={acceptEdit} onclose={() => (edit = null)} />
+							<PaperEdit passage={edit.passage} mode={edit.mode} ask={edit.ask} where={edit.where} tex={/\.tex$/i.test(edit.path)} onaccept={acceptEdit} onclose={() => (edit = null)} />
 						{/if}
 					{:else}
 						<p class="nd-meta pad empty">Pick a file on the left. Ctrl+S saves{onSave ? ' and builds' : ''}.</p>
