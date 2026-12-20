@@ -1778,6 +1778,8 @@ export namespace main {
 	    runName: string;
 	    experiment: string;
 	    artifact: string;
+	    metric?: string;
+	    dataSha?: string;
 	    sha256: string;
 	    copied: string;
 	    state: string;
@@ -1798,6 +1800,8 @@ export namespace main {
 	        this.runName = source["runName"];
 	        this.experiment = source["experiment"];
 	        this.artifact = source["artifact"];
+	        this.metric = source["metric"];
+	        this.dataSha = source["dataSha"];
 	        this.sha256 = source["sha256"];
 	        this.copied = source["copied"];
 	        this.state = source["state"];

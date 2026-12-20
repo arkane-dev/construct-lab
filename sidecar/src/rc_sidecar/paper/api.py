@@ -2,7 +2,9 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import draft
+from pathlib import Path
+
+from . import draft, plot
 
 router = APIRouter(prefix='/paper')
 
@@ -34,3 +36,19 @@ class Latex(BaseModel):
 @router.post('/latex')
 def latex(body: Latex):
     return draft.latex(body.heading, body.result, body.sources, body.level)
+
+
+class Plot(BaseModel):
+    path: str  # absolute, where the PDF goes
+    series: list[dict]
+    xlabel: str = 'Step'
+    ylabel: str = ''
+
+
+@router.post('/plot')
+def metric_plot(body: Plot):
+    try:
+        plot.metric_pdf(Path(body.path), body.series, body.xlabel, body.ylabel)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {'ok': True}

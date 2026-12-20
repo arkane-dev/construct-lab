@@ -6,6 +6,10 @@ export function AddFromRun(arg1, arg2, arg3) {
   return window['go']['main']['App']['AddFromRun'](arg1, arg2, arg3);
 }
 
+export function AddMetricPlot(arg1, arg2, arg3) {
+  return window['go']['main']['App']['AddMetricPlot'](arg1, arg2, arg3);
+}
+
 export function Analyses(arg1) {
   return window['go']['main']['App']['Analyses'](arg1);
 }

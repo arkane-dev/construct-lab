@@ -31,10 +31,12 @@ type PaperSource struct {
 	Kind       string `json:"kind"` // figure or table
 	RunID      string `json:"runId"`
 	RunName    string `json:"runName"`
-	Experiment string `json:"experiment"` // its name
-	Artifact   string `json:"artifact"`   // relative to the run's artifact folder
-	SHA256     string `json:"sha256"`     // of the copy, as written
-	Copied     string `json:"copied"`     // RFC 3339, UTC
+	Experiment string `json:"experiment"`        // its name
+	Artifact   string `json:"artifact"`          // relative to the run's artifact folder; "" for a metric plot
+	Metric     string `json:"metric,omitempty"`  // a plot the app drew of this metric's history
+	DataSHA    string `json:"dataSha,omitempty"` // of the plotted values, for a metric plot
+	SHA256     string `json:"sha256"`            // of the copy, as written
+	Copied     string `json:"copied"`            // RFC 3339, UTC
 }
 
 // SourceStatus is a source with how it stands now.
@@ -115,8 +117,12 @@ func snippet(s PaperSource) string {
 	if s.Kind == "table" {
 		return fmt.Sprintf("%% From run %s (%s), %s.\n\\input{%s}\n", shortID(s.RunID), texSpecial.Replace(s.RunName), s.Artifact, strings.TrimSuffix(rel, ".tex"))
 	}
+	what, from := strings.TrimSuffix(s.RunName+": "+path.Base(s.Artifact), path.Ext(s.Artifact)), s.Artifact
+	if s.Metric != "" {
+		what, from = s.RunName+": "+s.Metric+" by step", "metric "+s.Metric
+	}
 	return fmt.Sprintf("\\begin{figure}[t]\n  \\centering\n  \\includegraphics[width=\\linewidth]{%s}\n  \\caption{%s.}%% from run %s, %s\n  \\label{fig:%s}\n\\end{figure}\n",
-		rel, texSpecial.Replace(strings.TrimSuffix(s.RunName+": "+path.Base(s.Artifact), path.Ext(s.Artifact))), shortID(s.RunID), s.Artifact, stem)
+		rel, texSpecial.Replace(what), shortID(s.RunID), from, stem)
 }
 
 // runFile finds a run and one file in its artifacts.
@@ -259,8 +265,13 @@ func (a *App) sourceStatus(root string, s PaperSource, texts []string) SourceSta
 		st.State = "edited"
 		return st
 	}
-	_, src, _, err := a.runFile(root, s.RunID, s.Artifact)
-	if err != nil {
+	if s.Metric != "" {
+		if _, _, _, _, sum, err := a.metricSeries(root, s.RunID, s.Metric); err != nil {
+			st.State = "gone"
+		} else if sum != s.DataSHA {
+			st.State = "changed"
+		}
+	} else if _, src, _, err := a.runFile(root, s.RunID, s.Artifact); err != nil {
 		st.State = "gone"
 	} else if sum, err := fileSHA(src); err != nil || sum != s.SHA256 {
 		st.State = "changed"
@@ -301,7 +312,11 @@ func (a *App) newerRun(root string, s PaperSource) *tracking.Run {
 		if dropped {
 			continue
 		}
-		if _, _, _, err := a.runFile(root, r.Info.RunID, s.Artifact); err == nil {
+		if s.Metric != "" {
+			if _, _, _, _, _, err := a.metricSeries(root, r.Info.RunID, s.Metric); err == nil {
+				return r
+			}
+		} else if _, _, _, err := a.runFile(root, r.Info.RunID, s.Artifact); err == nil {
 			return r
 		}
 	}
@@ -355,13 +370,24 @@ func (a *App) UpdatePaperSource(root, p string, force bool) (SourceStatus, error
 		if cur.Newer != "" {
 			runID = cur.Newer
 		}
-		run, src, exp, err := a.runFile(root, runID, s.Artifact)
-		if err != nil {
-			return cur, err
-		}
-		s.RunID, s.RunName, s.Experiment = runID, run.Info.RunName, exp
-		if s.SHA256, err = copyIn(src, filepath.Join(root, filepath.FromSlash(p))); err != nil {
-			return cur, err
+		if s.Metric != "" {
+			run, exp, xs, ys, dataSHA, err := a.metricSeries(root, runID, s.Metric)
+			if err != nil {
+				return cur, err
+			}
+			s.RunID, s.RunName, s.Experiment, s.DataSHA = runID, run.Info.RunName, exp, dataSHA
+			if s.SHA256, err = a.drawMetric(filepath.Join(root, filepath.FromSlash(p)), s.Metric, xs, ys); err != nil {
+				return cur, err
+			}
+		} else {
+			run, src, exp, err := a.runFile(root, runID, s.Artifact)
+			if err != nil {
+				return cur, err
+			}
+			s.RunID, s.RunName, s.Experiment = runID, run.Info.RunName, exp
+			if s.SHA256, err = copyIn(src, filepath.Join(root, filepath.FromSlash(p))); err != nil {
+				return cur, err
+			}
 		}
 		s.Copied = time.Now().UTC().Format(time.RFC3339)
 		ss[i] = s

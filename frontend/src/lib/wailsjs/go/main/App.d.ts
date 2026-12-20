@@ -6,6 +6,8 @@ import {tracking} from '../models';
 
 export function AddFromRun(arg1:string,arg2:string,arg3:string):Promise<main.SourceStatus>;
 
+export function AddMetricPlot(arg1:string,arg2:string,arg3:string):Promise<main.SourceStatus>;
+
 export function Analyses(arg1:string):Promise<Array<main.AnalysisRecord>>;
 
 export function AnalysisReport(arg1:string):Promise<main.Report>;

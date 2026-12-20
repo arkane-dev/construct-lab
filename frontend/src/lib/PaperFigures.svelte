@@ -44,10 +44,12 @@
 	});
 
 	// --- Inserting ---
-	async function add(runId: string, artifact: string) {
+	async function add(runId: string, artifact: string, metric = '') {
 		error = '';
 		try {
-			const s = await backend.addFromRun(root, runId, artifact);
+			if (metric) note = `Drawing ${metric}…`;
+			const s = metric ? await backend.addMetricPlot(root, runId, metric) : await backend.addFromRun(root, runId, artifact);
+			note = '';
 			await refresh();
 			oninsert(s.snippet, s.path);
 			open = false;
@@ -69,7 +71,7 @@
 	// --- Runs: pick an experiment and a run, then one of its figures or .tex files ---
 	let experiments = $state<{ value: string; label: string }[]>([]);
 	let experiment = $state('');
-	let runs = $state<{ id: string; name: string; time: number }[]>([]);
+	let runs = $state<{ id: string; name: string; time: number; metrics: string[] }[]>([]);
 	let run = $state('');
 	let files = $state<ArtifactEntry[] | null>(null);
 	async function loadExperiments() {
@@ -88,7 +90,12 @@
 		files = null;
 		try {
 			const rs = await backend.searchRuns(root, [id], '', ['attributes.start_time DESC']);
-			runs = rs.slice(0, 100).map((r) => ({ id: r.info.run_id, name: r.info.run_name || r.info.run_id.slice(0, 8), time: r.info.start_time }));
+			runs = rs.slice(0, 100).map((r) => ({
+				id: r.info.run_id,
+				name: r.info.run_name || r.info.run_id.slice(0, 8),
+				time: r.info.start_time,
+				metrics: [...new Set((r.data?.metrics ?? []).map((m) => m.key))].sort()
+			}));
 		} catch (e) {
 			error = msg(e);
 		}
@@ -115,6 +122,7 @@
 			error = msg(e);
 		}
 	}
+	const metricsOf = $derived(runs.find((r) => r.id === run)?.metrics ?? []);
 	const artURL = (id: string, p: string) => `/run-artifacts/${id}/${p.split('/').map(encodeURIComponent).join('/')}`;
 
 	// --- In the paper ---
@@ -162,9 +170,9 @@
 			ok: '',
 			edited: 'The copy differs from what was copied. Updating replaces your edits.',
 			missing: 'The copy is gone from paper/. Updating copies it again.',
-			changed: "The run's file changed after it was copied.",
+			changed: s.metric ? `The run logged more values of ${s.metric} after it was drawn.` : "The run's file changed after it was copied.",
 			redone: `Run ${s.runName} ran again on ${s.newerAt ? when(s.newerAt) : 'a later date'}.`,
-			gone: 'The run or its file is gone. The copy in paper/ stays.'
+			gone: s.metric ? `The run or its ${s.metric} values are gone. The plot in paper/ stays.` : 'The run or its file is gone. The copy in paper/ stays.'
 		})[s.state] ?? '';
 </script>
 
@@ -192,11 +200,11 @@
 										<Tag tone={stateTone(s.state)}>{stateText[s.state] ?? s.state}</Tag>
 										{#if !s.inserted}<Tag tone="info">not in the text</Tag>{/if}
 									</div>
-									<p class="nd-meta">From {s.experiment ? `${s.experiment} / ` : ''}{s.runName || s.runId.slice(0, 8)}, <code>{s.artifact}</code>. Copied {when(s.copied)}. {explain(s)}</p>
+									<p class="nd-meta">From {s.experiment ? `${s.experiment} / ` : ''}{s.runName || s.runId.slice(0, 8)}, {#if s.metric}a plot of <code>{s.metric}</code>. Drawn{:else}<code>{s.artifact}</code>. Copied{/if} {when(s.copied)}. {explain(s)}</p>
 									<div class="row">
 										{#if s.state !== 'ok' && s.state !== 'gone'}
 											<Button size="sm" variant={s.state === 'edited' ? 'danger' : 'primary'} onclick={() => update(s)} disabled={!inWails}>
-												{s.state === 'edited' ? (confirm === s.path ? 'Replace my edits?' : 'Replace with the run’s copy') : s.state === 'redone' ? 'Use the newer run' : 'Copy again'}<span class="vh"> for {name(s.path)}</span>
+												{s.state === 'edited' ? (confirm === s.path ? 'Replace my edits?' : 'Replace with the run’s copy') : s.state === 'redone' ? 'Use the newer run' : s.metric ? 'Draw again' : 'Copy again'}<span class="vh"> for {name(s.path)}</span>
 											</Button>
 										{/if}
 										{#if !s.inserted}
@@ -239,6 +247,19 @@
 								onchange={(e) => pickRun((e.currentTarget as HTMLSelectElement).value)}
 							/>
 						</div>
+						{#if run && metricsOf.length}
+							<h3 class="nd-label sub">Plots of its metrics</h3>
+							<ul class="metrics">
+								{#each metricsOf as m (m)}
+									<li>
+										<code>{m}</code>
+										<Button size="sm" variant="outline" onclick={() => add(run, '', m)} disabled={!inWails}>Insert plot<span class="vh"> of {m}</span></Button>
+									</li>
+								{/each}
+							</ul>
+							<p class="nd-meta">The app draws each as a PDF from the run's history, by step. Later values in the run show it as changed.</p>
+							<h3 class="nd-label sub">Its files</h3>
+						{/if}
 						{#if run && files === null}
 							<p class="nd-meta">Looking through its files…</p>
 						{:else if files && !files.length}
@@ -278,6 +299,9 @@
 	.grid code { font-size: var(--nd-text-xs); overflow-wrap: anywhere; }
 	code { font-family: var(--nd-font-mono); }
 	.msg { min-height: 1.5em; margin: 0; }
+	.sub { margin: var(--nd-space-2) 0 0; }
+	.metrics { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--nd-space-2) var(--nd-space-4); }
+	.metrics li { display: flex; gap: var(--nd-space-2); align-items: center; }
 	.err { color: var(--nd-danger); }
 	.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

@@ -55,3 +55,15 @@ def test_latex_writes_symbols_as_commands():
     out = draft.latex('Results', result, sources)['text']
     assert r'BF\textsubscript{10} = 11.02' in out and r'\ensuremath{\eta}\textsuperscript{2}' in out
     assert all(ord(c) < 128 for c in out), out
+
+
+def test_metric_plot_is_stable(tmp_path):
+    from rc_sidecar.paper.plot import metric_pdf
+    s = [{'label': 'loss', 'x': list(range(50)), 'y': [1 / (i + 1) for i in range(50)]}]
+    a, b = tmp_path / 'a.pdf', tmp_path / 'b.pdf'
+    metric_pdf(a, s, 'Step', 'loss')
+    metric_pdf(b, s, 'Step', 'loss')
+    assert a.read_bytes().startswith(b'%PDF') and a.read_bytes() == b.read_bytes()
+    import pytest
+    with pytest.raises(ValueError):
+        metric_pdf(a, [], 'Step', 'loss')

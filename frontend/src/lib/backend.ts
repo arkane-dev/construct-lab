@@ -283,6 +283,7 @@ export const backend = {
 	bibKeys: (root: string): Promise<string[]> => (inWails ? Go.BibKeys(root) : Promise.resolve([])),
 	paperSources: (root: string): Promise<SourceStatus[]> => (inWails ? Go.PaperSources(root) : Promise.resolve([])),
 	addFromRun: (root: string, runId: string, artifact: string): Promise<SourceStatus> => (inWails ? Go.AddFromRun(root, runId, artifact) : needsApp()),
+	addMetricPlot: (root: string, runId: string, key: string): Promise<SourceStatus> => (inWails ? Go.AddMetricPlot(root, runId, key) : needsApp()),
 	updatePaperSource: (root: string, path: string, force: boolean): Promise<SourceStatus> => (inWails ? Go.UpdatePaperSource(root, path, force) : needsApp()),
 	forgetPaperSource: (root: string, path: string): Promise<void> => (inWails ? Go.ForgetPaperSource(root, path) : needsApp()),
 	syncToPDF: (root: string, main: string, file: string, line: number): Promise<SyncBox[]> => (inWails ? Go.SyncToPDF(root, main, file, line) : needsApp()),
