@@ -12,7 +12,7 @@ import (
 )
 
 // Version is set by `make dist VERSION=x.y.z` (or by hand). Shown in the status bar.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // App holds backend state. Every exported method is callable from the frontend
 // through the generated bindings in frontend/src/lib/wailsjs/go/main/App.
