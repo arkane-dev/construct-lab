@@ -3,7 +3,7 @@
      their line. -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { SectionHeader, Panel, Button, Input, Select, Checkbox, Tag, Meter } from '@cyberpunk-apps/neondeck';
+	import { SectionHeader, Panel, Button, Input, Select, Checkbox, Tag, Meter, Dialog } from '@cyberpunk-apps/neondeck';
 	import { Editor } from '@cyberpunk-apps/editor';
 	import { EditorView } from '@codemirror/view';
 	import FileTree from '#lib/FileTree.svelte';
@@ -11,6 +11,7 @@
 	import PaperFigures from '#lib/PaperFigures.svelte';
 	import PaperEdit from '#lib/PaperEdit.svelte';
 	import PaperDraft from '#lib/PaperDraft.svelte';
+	import PaperTemplates, { type BuildOutcome } from '#lib/PaperTemplates.svelte';
 	import type { EditMode } from '#lib/paper-ai.js';
 	import { backend, workspace, inWails, type FileEntry } from '#lib';
 	import type { PaperState, TexProblem, SetupProgress, SyncBox, CiteUse, SourceStatus } from '#lib/backend.js';
@@ -130,7 +131,7 @@
 		if (!project) return;
 		error = '';
 		try {
-			st = await backend.newPaper(project.path, form.template, form.title, form.author);
+			st = await backend.newPaper(project.path, form.template, form.title, form.author, '');
 			paper.main = 'paper/main.tex';
 			await show(paper.main);
 			version++;
@@ -140,23 +141,92 @@
 			error = msg(e);
 		}
 	}
-	async function importFrom(kind: 'zip' | 'folder') {
-		if (!project) return;
+	// --- Templates: several side by side, each with its own main file ---
+	let templatesOpen = $state(false);
+	let outcomes = $state<Record<string, BuildOutcome>>({});
+	const label = (p: string) => p.replace(/^paper\//, '');
+	async function added(main: string) {
+		version++;
+		pickMain(main);
+		error = '';
+		status = `Added ${label(main)}.`;
+		await show(main).catch((e) => (error = msg(e)));
+		if (st?.tectonic.ready) build();
+	}
+	async function showMain(main: string) {
+		pickMain(main);
+		templatesOpen = false;
+		await show(main).catch((e) => (error = msg(e)));
+	}
+	// Save the paper's open files before something else rewrites them on disk.
+	async function saveAll(): Promise<boolean> {
+		for (const f of files) if (isDirty(f) && !(await save(f.path))) return false;
+		return true;
+	}
+	async function shared(main: string) {
+		for (const p of [main, 'paper/body.tex']) if (find(p)) await reload(p);
+		version++;
+		await load();
+		if (paper.main !== main) pickMain(main);
+		await show(main).catch(() => {});
+		if (st?.tectonic.ready) build();
+	}
+	// Build every main file in turn, and say how each went.
+	let buildingAll = $state(false);
+	async function buildAll() {
+		if (!project || !st || paper.building) return;
+		const root = project.path;
+		buildingAll = true;
+		paper.building = true;
 		error = '';
 		try {
-			const src = kind === 'zip' ? (await backend.pickFiles('Import a journal template', 'Zip files', '*.zip'))[0] : await backend.pickFolder('Import a journal template');
-			if (!src) return;
-			const imp = await backend.importPaperTemplate(project.path, src);
-			st = imp.state;
-			version++;
-			status = imp.files.length ? `Imported ${imp.files.length} ${imp.files.length === 1 ? 'file' : 'files'} into paper/.` : 'Those files are already in paper/.';
-			if (!imp.state.mains.length) error = "The template has no .tex file with \\documentclass in paper/'s top folder. Open its files to see how it's meant to start.";
-			else {
-				paper.main = imp.state.mains[0].path;
-				await show(paper.main);
+			if (!(await saveAll())) throw new Error('A paper file changed on disk since you opened it. Load theirs or keep yours first.');
+			const lines: string[] = [];
+			for (const m of st.mains) {
+				paper.note = `Building ${label(m.path)}…`;
+				try {
+					const res = await backend.buildPaper(root, m.path);
+					if (paper.root !== root) return;
+					record(res);
+					if (res.main === paper.main) paper.build = res;
+					const e = outcomes[m.path].errors;
+					lines.push(`${label(m.path)}: ${res.ok ? (e ? `${e} ${e === 1 ? 'error' : 'errors'}` : 'built') : 'no PDF'}`);
+				} catch (err) {
+					outcomes[m.path] = { ok: false, errors: 1, warnings: 0, message: msg(err) };
+					lines.push(`${label(m.path)}: ${msg(err)}`);
+				}
 			}
+			status = `Built all ${st.mains.length}. ${lines.join('. ')}.`;
 		} catch (e) {
 			error = msg(e);
+		} finally {
+			paper.building = false;
+			buildingAll = false;
+			paper.note = '';
+		}
+	}
+	function record(res: import('#lib/backend.js').BuildResult) {
+		outcomes[res.main] = { ok: res.ok, errors: res.problems.filter((p) => p.level === 'error').length, warnings: res.problems.filter((p) => p.level === 'warning').length };
+		if (res.ok && st) st.mains = st.mains.map((m) => (m.path === res.main ? { ...m, pdf: res.pdf, mod: res.mod } : m));
+	}
+
+	// --- EPS figures: Tectonic can't read them, Ghostscript converts them ---
+	let converting = $state(false);
+	async function convertEPS() {
+		if (!project || !paper.main) return;
+		converting = true;
+		error = '';
+		try {
+			if (!(await saveAll())) throw new Error('Save or discard your changes first.');
+			const r = await backend.convertEPS(project.path, paper.main);
+			for (const p of r.edited) if (find(p)) await reload(p);
+			version++;
+			status = `Converted ${r.converted.length ? r.converted.map(label).join(', ') : 'nothing new (the PDFs were there)'}, and ${r.edited.map(label).join(', ')} now ${r.edited.length === 1 ? 'includes' : 'include'} the PDF. Building again.`;
+			build();
+		} catch (e) {
+			error = msg(e);
+		} finally {
+			converting = false;
 		}
 	}
 
@@ -209,13 +279,13 @@
 			const res = await backend.buildPaper(root, paper.main);
 			if (paper.root !== root) return;
 			paper.build = res;
+			record(res);
 			const e = res.problems.filter((p) => p.level === 'error').length;
 			status = res.ok
 				? `Built in ${res.seconds.toFixed(1)} s${res.offline ? ', offline from the cache' : ''}${e ? `, with ${e} ${e === 1 ? 'error' : 'errors'}` : ''}.`
 				: 'The build made no PDF. The problems below say why.';
 			const added = res.cites?.added ?? [];
 			if (added.length) status += ` Added ${list(added)} to ${name(res.cites.bib)} from the library.`;
-			if (res.ok && st) st.mains = st.mains.map((m) => (m.path === res.main ? { ...m, pdf: res.pdf, mod: res.mod } : m));
 			backend.paperSources(root).then((ss) => paper.root === root && (sources = ss)).catch(() => {});
 			// The files may now load biblatex: the biber panel follows them.
 			backend.paperState(root).then((s) => paper.root === root && st && ((st.usesBiber = s.usesBiber), (st.biber = s.biber))).catch(() => {});
@@ -462,6 +532,25 @@
 
 <svelte:window onkeydown={keys} />
 
+{#snippet templates()}
+	{#if project && st}
+		<PaperTemplates
+			root={project.path}
+			title={form.title || project.meta.name}
+			{st}
+			current={paper.main}
+			building={paper.building}
+			{outcomes}
+			onstate={(s) => (st = s)}
+			onadded={added}
+			onpick={showMain}
+			onbuildall={buildAll}
+			onshared={shared}
+			beforeshare={saveAll}
+		/>
+	{/if}
+{/snippet}
+
 <div class="content">
 	<SectionHeader index="01" zh="论文" title="Paper" meta={project ? (paper.main || 'no paper yet') : 'no project open'} />
 	{#if !project}
@@ -519,21 +608,19 @@
 					</form>
 				</Panel>
 				<Panel title="A journal's template" index="03">
-					<div class="form">
-						<p>Most journals offer a LaTeX template as a zip. Import it as it comes: its files go into <code>paper/</code>, and nothing there is overwritten.</p>
-						<div class="row">
-							<Button variant="outline" onclick={() => importFrom('zip')} disabled={!inWails}>Import a zip…</Button>
-							<Button variant="outline" onclick={() => importFrom('folder')} disabled={!inWails}>Import a folder…</Button>
-						</div>
-					</div>
+					{@render templates()}
 				</Panel>
 			</div>
 		{:else}
 			<div class="toolbar">
 				{#if st.mains.length > 1}
-					<div class="main-pick"><Select label="Build" value={paper.main} options={st.mains.map((m) => ({ value: m.path, label: name(m.path) }))} onchange={(e) => pickMain((e.currentTarget as HTMLSelectElement).value)} /></div>
+					<div class="main-pick"><Select label="Build" value={paper.main} options={st.mains.map((m) => ({ value: m.path, label: label(m.path) }))} onchange={(e) => showMain((e.currentTarget as HTMLSelectElement).value)} /></div>
 				{/if}
-				<Button onclick={build} disabled={!st.tectonic.ready || paper.building || !inWails}>{paper.building ? 'Building…' : 'Build'}</Button>
+				<Button onclick={build} disabled={!st.tectonic.ready || paper.building || !inWails}>{paper.building && !buildingAll ? 'Building…' : 'Build'}</Button>
+				{#if st.mains.length > 1}
+					<Button variant="outline" onclick={buildAll} disabled={!st.tectonic.ready || paper.building || !inWails}>{buildingAll ? 'Building all…' : `Build all ${st.mains.length}`}</Button>
+				{/if}
+				<Button variant="outline" onclick={() => (templatesOpen = true)}>Templates{st.mains.length > 1 ? ` (${st.mains.length})` : ''}</Button>
 				<Checkbox label="Build on save" bind:checked={onSave} onchange={() => buildOnSave.set(onSave)} />
 				<Button variant="outline" onclick={() => (figuresOpen = true)}>Figures and tables{stale ? ` (${stale} out of date)` : ''}</Button>
 				<Button variant="outline" onclick={() => (draftOpen = true)}>Draft a section</Button>
@@ -631,6 +718,9 @@
 											<button class="link" onclick={() => jump(p)}><span class="vh">Go to </span>{where(p)}</button>
 										{/if}
 										<span class="pmsg">{p.message}</span>
+										{#if p.fix === 'eps'}
+											<Button size="sm" variant="outline" onclick={convertEPS} disabled={converting || paper.building || !inWails}>{converting ? 'Converting…' : 'Convert to PDF'}</Button>
+										{/if}
 									</li>
 								{/each}
 								{#each unknown as u, i (i)}
@@ -656,6 +746,9 @@
 											<button class="link" onclick={() => jump(p)}><span class="vh">Go to </span>{where(p)}</button>
 										{/if}
 										<span class="pmsg">{p.message}</span>
+										{#if p.fix === 'eps'}
+											<Button size="sm" variant="outline" onclick={convertEPS} disabled={converting || paper.building || !inWails}>{converting ? 'Converting…' : 'Convert to PDF'}</Button>
+										{/if}
 									</li>
 								{/each}
 							</ul>
@@ -672,6 +765,11 @@
 				</section>
 			</div>
 		{/if}
+		{#if project && st.mains.length}
+			<Dialog bind:open={templatesOpen} title="Templates" size="lg">
+				{@render templates()}
+			</Dialog>
+		{/if}
 		{#if project}
 			<PaperFigures root={project.path} bind:open={figuresOpen} bind:sources oninsert={insertSnippet} />
 			<PaperDraft root={project.path} collection={project.meta.id} bind:open={draftOpen} oninsert={insertSnippet} />
@@ -685,7 +783,6 @@
 	.setup, .form { display: grid; gap: var(--nd-space-3); }
 	.setup p, .form p { margin: 0; }
 	.start { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--nd-space-4); align-items: start; }
-	.row { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); }
 	.toolbar { display: flex; flex-wrap: wrap; gap: var(--nd-space-4); align-items: end; }
 	.main-pick { min-width: 12rem; }
 	.note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28rem; }

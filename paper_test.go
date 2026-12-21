@@ -67,7 +67,7 @@ func TestTectonicAssets(t *testing.T) {
 
 func TestNewPaper(t *testing.T) {
 	a, root := project(t)
-	st, err := a.NewPaper(root, "ieeetran", "Trust & agents: 100% of $5_x", "A. Author")
+	st, err := a.NewPaper(root, "ieeetran", "Trust & agents: 100% of $5_x", "A. Author", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,10 +81,10 @@ func TestNewPaper(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "paper", "refs.bib")); err != nil {
 		t.Fatal("no refs.bib")
 	}
-	if _, err := a.NewPaper(root, "article", "Again", ""); err == nil {
+	if _, err := a.NewPaper(root, "article", "Again", "", ""); err == nil {
 		t.Fatal("a second paper overwrote main.tex")
 	}
-	if _, err := a.NewPaper(root, "nope", "", ""); err == nil {
+	if _, err := a.NewPaper(root, "nope", "", "", ""); err == nil {
 		t.Fatal("an unknown template was accepted")
 	}
 	// A .tex file without \documentclass isn't a main file.
@@ -119,7 +119,7 @@ func TestImportPaperTemplate(t *testing.T) {
 		"__MACOSX/jmlr/._main.tex": "junk",
 		"jmlr/.DS_Store":           "junk",
 	})
-	imp, err := a.ImportPaperTemplate(root, src)
+	imp, err := a.ImportPaperTemplate(root, src, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,13 +131,13 @@ func TestImportPaperTemplate(t *testing.T) {
 		t.Fatalf("mains: %+v", imp.State.Mains)
 	}
 	// The same again: identical files are skipped, nothing to say.
-	if imp, err := a.ImportPaperTemplate(root, src); err != nil || len(imp.Files) != 0 {
+	if imp, err := a.ImportPaperTemplate(root, src, ""); err != nil || len(imp.Files) != 0 {
 		t.Fatalf("again: %v %v", imp.Files, err)
 	}
 	// A clash: nothing is copied, not even the new file.
 	os.WriteFile(filepath.Join(root, "paper", "main.tex"), []byte("mine"), 0o644)
 	src2 := zipFiles(t, map[string]string{"main.tex": "theirs", "new.sty": "x"})
-	if _, err := a.ImportPaperTemplate(root, src2); err == nil || !strings.Contains(err.Error(), "paper/main.tex") {
+	if _, err := a.ImportPaperTemplate(root, src2, ""); err == nil || !strings.Contains(err.Error(), "paper/main.tex") {
 		t.Fatalf("clash not refused: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "paper", "new.sty")); err == nil {
@@ -148,7 +148,7 @@ func TestImportPaperTemplate(t *testing.T) {
 	}
 	// A name that climbs out is cleaned to stay inside paper/.
 	src3 := zipFiles(t, map[string]string{"../../evil.tex": "x", "ok.tex": "y"})
-	if _, err := a.ImportPaperTemplate(root, src3); err != nil {
+	if _, err := a.ImportPaperTemplate(root, src3, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "evil.tex")); err == nil {
@@ -157,7 +157,7 @@ func TestImportPaperTemplate(t *testing.T) {
 	// A folder works too.
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "elsarticle-template.tex"), []byte("\\documentclass{elsarticle}\n"), 0o644)
-	if imp, err := a.ImportPaperTemplate(root, dir); err != nil || len(imp.Files) != 1 {
+	if imp, err := a.ImportPaperTemplate(root, dir, ""); err != nil || len(imp.Files) != 1 {
 		t.Fatalf("folder: %v %v", imp.Files, err)
 	}
 }
@@ -248,7 +248,7 @@ func TestBuildPaperReal(t *testing.T) {
 		t.Skip("no tectonic")
 	}
 	a, root := project(t)
-	if _, err := a.NewPaper(root, "article", "A test", "Me"); err != nil {
+	if _, err := a.NewPaper(root, "article", "A test", "Me", ""); err != nil {
 		t.Fatal(err)
 	}
 	main := filepath.Join(root, "paper", "main.tex")
@@ -256,7 +256,7 @@ func TestBuildPaperReal(t *testing.T) {
 	tex = bytes.Replace(tex, []byte(`\section{Method}\label{sec:method}`), []byte("\\section{Method}\\label{sec:method}\nSee~\\cite{nokey} and \\badmacro.\n"), 1)
 	os.WriteFile(main, tex, 0o644)
 	var notes int
-	res, err := buildPaper(exe, root, "main.tex", func(string, int) { notes++ })
+	res, err := buildPaper(exe, root, "paper/main.tex", func(string, int) { notes++ })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,11 +280,13 @@ func TestBuildPaperReal(t *testing.T) {
 	if st.Mains[0].PDF != "paper/build/main.pdf" {
 		t.Fatalf("state: %+v", st.Mains)
 	}
-	if p, ok := a.paperFile("main.pdf"); !ok || !strings.HasSuffix(p, "main.pdf") {
+	if p, ok := a.paperFile("build/main.pdf"); !ok || !strings.HasSuffix(p, "main.pdf") {
 		t.Fatal("the PDF isn't served")
 	}
-	if _, ok := a.paperFile("../main.tex"); ok {
-		t.Fatal("served a file outside paper/build")
+	for _, bad := range []string{"../main.tex", "main.pdf", "../paper/build/main.pdf/../../x.pdf", "a/b/build/main.pdf"} {
+		if _, ok := a.paperFile(bad); ok {
+			t.Fatalf("served %s", bad)
+		}
 	}
 }
 
@@ -313,3 +315,196 @@ func testTectonic(t *testing.T) string {
 	exe, _ = filepath.Abs(exe)
 	return exe
 }
+
+// Templates side by side: each in its own folder of paper/, each its own main file.
+func TestTemplateFolders(t *testing.T) {
+	a, root := project(t)
+	if _, err := a.NewPaper(root, "article", "Mine", "Me", ""); err != nil {
+		t.Fatal(err)
+	}
+	src := zipFiles(t, map[string]string{
+		"sn-article-template/sn-article.tex":    "\\documentclass[sn-mathphys-num]{sn-jnl}\n",
+		"sn-article-template/sn-jnl.cls":        "% class\n",
+		"sn-article-template/bst/sn-nature.bst": "% bst\n",
+		"sn-article-template/main.tex":          "\\documentclass{article}\n", // the same name as the paper's own
+	})
+	imp, err := a.ImportPaperTemplate(root, src, "springer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(imp.Files, " ") != "paper/springer/bst/sn-nature.bst paper/springer/main.tex paper/springer/sn-article.tex paper/springer/sn-jnl.cls" {
+		t.Fatalf("files: %v", imp.Files)
+	}
+	var got []string
+	for _, m := range imp.State.Mains {
+		got = append(got, m.Folder+":"+m.Path)
+	}
+	if strings.Join(got, " ") != ":paper/main.tex springer:paper/springer/main.tex springer:paper/springer/sn-article.tex" {
+		t.Fatalf("mains: %v", got)
+	}
+	// A clash names the folder.
+	os.WriteFile(filepath.Join(root, "paper", "springer", "sn-jnl.cls"), []byte("mine"), 0o644)
+	if _, err := a.ImportPaperTemplate(root, src, "springer"); err == nil || !strings.Contains(err.Error(), "paper/springer/sn-jnl.cls") {
+		t.Fatalf("clash: %v", err)
+	}
+	for _, bad := range []string{"a/b", "build", ".x", "..", " x"} {
+		if _, err := a.ImportPaperTemplate(root, src, bad); err == nil {
+			t.Fatalf("folder %q allowed", bad)
+		}
+	}
+	// A built-in template in a folder of its own.
+	if _, err := a.NewPaper(root, "ieeetran", "Mine", "Me", "ieee"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "paper", "ieee", "main.tex")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.NewPaper(root, "ieeetran", "Mine", "Me", "ieee"); err == nil || !strings.Contains(err.Error(), "paper/ieee/main.tex") {
+		t.Fatalf("again: %v", err)
+	}
+	// Mains in a folder build; a build folder or a deeper one doesn't.
+	if _, err := mainDir(root, "paper/springer/sn-article.tex"); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"paper/springer/bst/x.tex", "paper/build/x.tex", "code/x.tex", "paper/springer/sn-jnl.cls"} {
+		if _, err := mainDir(root, bad); err == nil {
+			t.Fatalf("%s allowed", bad)
+		}
+	}
+}
+
+func TestTexSearchPaths(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "paper")
+	for f, body := range map[string]string{
+		"main.tex":                   "\\documentclass{article}\n",
+		"bst/a.bst":                  "",
+		"figures/a.pdf":              "",
+		"build/x.sty":                "",
+		"springer/sn-article.tex":    "\\documentclass{sn-jnl}\n",
+		"springer/bst/sn.bst":        "",
+		"springer/styles/deep/x.sty": "",
+	} {
+		os.MkdirAll(filepath.Dir(filepath.Join(p, f)), 0o755)
+		os.WriteFile(filepath.Join(p, f), []byte(body), 0o644)
+	}
+	rel := func(ps []string) string {
+		var out []string
+		for _, x := range ps {
+			out = append(out, relOf(root, x))
+		}
+		return strings.Join(out, " ")
+	}
+	// The top: its style folders, not a template's.
+	if got := rel(texSearchPaths(root, p)); got != "paper/bst" {
+		t.Fatalf("top: %s", got)
+	}
+	// A template: its own style folders, then paper/ and the shared style folders.
+	if got := rel(texSearchPaths(root, filepath.Join(p, "springer"))); got != "paper/springer/bst paper/springer/styles/deep paper paper/bst" {
+		t.Fatalf("springer: %s", got)
+	}
+}
+
+// tinyPDF builds a one-page PDF to include as a figure.
+func tinyPDF(t *testing.T, exe string) []byte {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a.tex"), []byte("\\documentclass{article}\\pagestyle{empty}\\begin{document}x\\end{document}\n"), 0o644)
+	os.MkdirAll(filepath.Join(d, "build"), 0o755)
+	if _, _, err := runTectonic(context.Background(), exe, d, "a.tex", nil, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(d, "build", "a.pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// Tectonic leaves EPS figures out and says so only on its output: each is pointed at.
+func TestEPSProblems(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "paper")
+	os.MkdirAll(filepath.Join(p, "venue"), 0o755)
+	os.WriteFile(filepath.Join(p, "venue", "main.tex"), []byte("\\documentclass{article}\n\\begin{document}\n\\input{body}\n%\\includegraphics{no.eps}\n\\end{document}\n"), 0o644)
+	os.WriteFile(filepath.Join(p, "body.tex"), []byte("Text.\n\\includegraphics[width=1cm]{figures/old.eps}\n"), 0o644)
+	ps := epsProblems(root, "paper/venue/main.tex", true)
+	if len(ps) != 1 || ps[0].File != "paper/body.tex" || ps[0].Line != 2 || ps[0].Level != "error" || !strings.Contains(ps[0].Message, "figures/old.eps stopped the PDF") {
+		t.Fatalf("%+v", ps)
+	}
+	if ghostscript() == "" {
+		t.Skip("no Ghostscript")
+	}
+	os.MkdirAll(filepath.Join(p, "figures"), 0o755)
+	os.WriteFile(filepath.Join(p, "figures", "old.eps"), []byte("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 20 20\n0 0 moveto 20 20 lineto stroke\nshowpage\n"), 0o644)
+	res, err := (&App{}).convertEPSAt(root, "paper/venue/main.tex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(res.Converted, " ") != "paper/figures/old.pdf" || strings.Join(res.Edited, " ") != "paper/body.tex" {
+		t.Fatalf("%+v", res)
+	}
+	b, _ := os.ReadFile(filepath.Join(p, "body.tex"))
+	if string(b) != "Text.\n\\includegraphics[width=1cm]{figures/old.pdf}\n" {
+		t.Fatalf("body: %q", b)
+	}
+	if m, _ := os.ReadFile(filepath.Join(p, "venue", "main.tex")); !strings.Contains(string(m), "%\\includegraphics{no.eps}") {
+		t.Fatal("a commented include was changed")
+	}
+	if pdf, _ := os.ReadFile(filepath.Join(p, "figures", "old.pdf")); !bytes.HasPrefix(pdf, []byte("%PDF")) {
+		t.Fatal("not a PDF")
+	}
+}
+
+// A template in its own folder builds with text, figures and references shared at the top
+// of paper/, and a BibTeX style kept in a subfolder, as Springer Nature's template does.
+func TestBuildTemplateFolderReal(t *testing.T) {
+	exe := testTectonic(t)
+	if exe == "" {
+		t.Skip("no tectonic")
+	}
+	_, root := project(t)
+	p := filepath.Join(root, "paper")
+	files := map[string]string{
+		"body.tex":       "\\section{Intro}\nShared text~\\cite{k1}.\n\\includegraphics[width=1cm]{figures/a}\n",
+		"refs.bib":       "@article{k1, author={A. Author}, title={T}, journal={J}, year={2020}}\n",
+		"venue/main.tex": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\input{body}\n\\bibliographystyle{mystyle}\n\\bibliography{refs}\n\\end{document}\n",
+	}
+	for f, body := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(p, f)), 0o755)
+		os.WriteFile(filepath.Join(p, f), []byte(body), 0o644)
+	}
+	// A style only the subfolder has, so BibTeX finds it there or not at all.
+	os.MkdirAll(filepath.Join(p, "venue", "bst"), 0o755)
+	os.WriteFile(filepath.Join(p, "venue", "bst", "mystyle.bst"), []byte(minimalBst), 0o644)
+	os.MkdirAll(filepath.Join(p, "figures"), 0o755)
+	os.WriteFile(filepath.Join(p, "figures", "a.pdf"), tinyPDF(t, exe), 0o644)
+	res, err := buildPaper(exe, root, "paper/venue/main.tex", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.OK || res.PDF != "paper/venue/build/main.pdf" {
+		t.Fatalf("no PDF: %+v\n%s", res, res.Output)
+	}
+	bbl, _ := os.ReadFile(filepath.Join(p, "venue", "build", "main.bbl"))
+	if !strings.Contains(string(bbl), "k1") {
+		t.Fatalf("BibTeX didn't use the style in bst/ or refs.bib at the top:\n%s\n%+v", bbl, res.Problems)
+	}
+	for _, pr := range res.Problems {
+		if pr.Level == "error" {
+			t.Fatalf("error: %+v", pr)
+		}
+	}
+	if f, ok := (&App{}).paperFileAt(root, "venue/build/main.pdf"); !ok || f == "" {
+		t.Fatal("the PDF isn't served")
+	}
+}
+
+const minimalBst = `ENTRY { } { } { }
+FUNCTION {article} { "\bibitem{" cite$ * "}" * write$ newline$ }
+READ
+FUNCTION {begin.bib} { "\begin{thebibliography}{1}" write$ newline$ }
+EXECUTE {begin.bib}
+ITERATE {call.type$}
+FUNCTION {end.bib} { "\end{thebibliography}" write$ newline$ }
+EXECUTE {end.bib}
+`

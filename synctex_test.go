@@ -95,7 +95,7 @@ func TestSynctexAgainstCLI(t *testing.T) {
 		t.Skip("no synctex program")
 	}
 	a, root := project(t)
-	if _, err := a.NewPaper(root, "article", "Sync", "Me"); err != nil {
+	if _, err := a.NewPaper(root, "article", "Sync", "Me", ""); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(root, "paper")
@@ -114,7 +114,7 @@ func TestSynctexAgainstCLI(t *testing.T) {
 	tex = bytes.Replace(tex, []byte("\\section{Introduction}\\label{sec:intro}\n"), []byte("\\section{Introduction}\\label{sec:intro}\n"+intro), 1)
 	tex = bytes.Replace(tex, []byte("\\section{Method}\\label{sec:method}\n"), []byte("\\section{Method}\\label{sec:method}\n\\input{sections/method}\n"), 1)
 	os.WriteFile(filepath.Join(dir, "main.tex"), tex, 0o644)
-	res, err := buildPaper(exe, root, "main.tex", nil)
+	res, err := buildPaper(exe, root, "paper/main.tex", nil)
 	if err != nil || !res.OK {
 		t.Fatalf("build: %v %+v", err, res.Problems)
 	}

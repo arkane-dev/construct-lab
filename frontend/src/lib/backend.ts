@@ -37,6 +37,8 @@ export type DataCheck = main.DataCheck;
 export type PaperState = main.PaperState;
 export type PaperMain = main.PaperMain;
 export type PaperImport = main.PaperImport;
+export type EPSResult = main.EPSResult;
+export type ShareResult = main.ShareResult;
 export type BuildResult = Omit<main.BuildResult, 'convertValues'>;
 export type Citations = Omit<main.Citations, 'convertValues'>;
 export type CiteUse = Omit<main.CiteUse, 'convertValues'>;
@@ -280,9 +282,12 @@ export const backend = {
 	paperState: (root: string): Promise<PaperState> => (inWails ? Go.PaperState(root) : Promise.resolve(stubPaper())),
 	setUpTectonic: (): Promise<TectonicStatus> => (inWails ? Go.SetUpTectonic() : needsApp()),
 	setUpBiber: (): Promise<main.BiberStatus> => (inWails ? Go.SetUpBiber() : needsApp()),
-	newPaper: (root: string, template: string, title: string, author: string): Promise<PaperState> =>
-		inWails ? Go.NewPaper(root, template, title, author) : needsApp(),
-	importPaperTemplate: (root: string, src: string): Promise<PaperImport> => (inWails ? Go.ImportPaperTemplate(root, src) : needsApp()),
+	/** folder: "" for the top of paper/, or a folder in it, one per template. */
+	newPaper: (root: string, template: string, title: string, author: string, folder: string): Promise<PaperState> =>
+		inWails ? Go.NewPaper(root, template, title, author, folder) : needsApp(),
+	importPaperTemplate: (root: string, src: string, folder: string): Promise<PaperImport> => (inWails ? Go.ImportPaperTemplate(root, src, folder) : needsApp()),
+	convertEPS: (root: string, main: string): Promise<EPSResult> => (inWails ? Go.ConvertEPS(root, main) : needsApp()),
+	shareBody: (root: string, main: string): Promise<ShareResult> => (inWails ? Go.ShareBody(root, main) : needsApp()),
 	buildPaper: (root: string, main: string): Promise<BuildResult> => (inWails ? Go.BuildPaper(root, main) : needsApp()),
 	bibKeys: (root: string): Promise<string[]> => (inWails ? Go.BibKeys(root) : Promise.resolve([])),
 	paperSources: (root: string): Promise<SourceStatus[]> => (inWails ? Go.PaperSources(root) : Promise.resolve([])),
@@ -296,7 +301,7 @@ export const backend = {
 	onPaperSetup: (fn: (p: SetupProgress) => void): (() => void) => (inWails ? Rt.EventsOn('paper:setup', fn) : () => {}),
 	onPaperBuild: (fn: (p: { root: string; note: string; n: number }) => void): (() => void) => (inWails ? Rt.EventsOn('paper:build', fn) : () => {}),
 	/** The URL of a built PDF, for pdf.js. mod makes a new build load fresh. */
-	paperPdfUrl: (pdf: string, mod: number) => `/paper-files/${pdf.replace(/^paper\/build\//, '').split('/').map(encodeURIComponent).join('/')}?v=${mod}`,
+	paperPdfUrl: (pdf: string, mod: number) => `/paper-files/${pdf.replace(/^paper\//, '').split('/').map(encodeURIComponent).join('/')}?v=${mod}`,
 	planAsPredicted: (root: string): Promise<string> => (inWails ? Go.PlanAsPredicted(root) : planStub.asPredicted()),
 	makeProjectRepo: (root: string): Promise<Project> => (inWails ? Go.MakeProjectRepo(root) : Promise.resolve(stubProject)),
 	recentProjects: (): Promise<Project[]> => (inWails ? Go.RecentProjects() : Promise.resolve([stubProject])),

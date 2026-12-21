@@ -182,7 +182,7 @@ func TestTexUnicode(t *testing.T) {
 	_, root := project(t)
 	os.MkdirAll(filepath.Join(root, "paper"), 0o755)
 	os.WriteFile(filepath.Join(root, "paper", "main.tex"), []byte("\\documentclass{article}\n\\begin{document}\n"+out+"\n\nRaw: η₀\n\\end{document}\n"), 0o644)
-	res, err := buildPaper(exe, root, "main.tex", func(string, int) {})
+	res, err := buildPaper(exe, root, "paper/main.tex", func(string, int) {})
 	if err != nil || !res.OK {
 		t.Fatalf("%v %+v", err, res)
 	}
@@ -213,5 +213,17 @@ func TestTexClosure(t *testing.T) {
 	got := strings.Join(texClosure(root, "paper/main.tex"), " ")
 	if got != "paper/intro.tex paper/main.tex paper/sections/method.tex" {
 		t.Fatal(got)
+	}
+}
+
+// Citations shown as examples, in \verb or a verbatim environment, aren't read.
+func TestCitesInVerbatim(t *testing.T) {
+	text := "An example of \\verb+\\cite{...}+: \\cite{bib1}. And \\verb*|\\citep{x}| then \\citep{bib2}.\n\\begin{verbatim}\n\\cite{inside}\n\\end{verbatim}\n\\cite{bib3}\n"
+	var keys []string
+	for _, u := range citesIn(text, "paper/main.tex") {
+		keys = append(keys, fmt.Sprintf("%s@%d:%d", u.Key, u.Line, u.Col))
+	}
+	if got := strings.Join(keys, " "); got != "bib1@1:39 bib2@1:80 bib3@5:6" {
+		t.Fatalf("%s", got)
 	}
 }

@@ -82,9 +82,62 @@ func stripComments(s string) string {
 }
 
 // citesIn finds every cited key in one file's text, in order.
+var verbatimEnv = regexp.MustCompile(`\\begin\{(verbatim\*?|lstlisting|minted|Verbatim)\}`)
+
+// blankVerbatim turns the text of \verb and verbatim environments into spaces, keeping every
+// offset and line break, so a \cite shown as an example isn't read as one. Templates do this.
+func blankVerbatim(s string) string {
+	b := []byte(s)
+	blank := func(from, to int) {
+		for i := from; i < to && i < len(b); i++ {
+			if b[i] != '\n' {
+				b[i] = ' '
+			}
+		}
+	}
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\\' {
+			continue
+		}
+		if strings.HasPrefix(s[i:], `\verb`) && i+5 < len(b) && !isLetter(b[i+5]) {
+			j := i + 5
+			if b[j] == '*' {
+				j++
+			}
+			if j >= len(b) || b[j] == '\n' {
+				continue
+			}
+			d := b[j]
+			end := strings.IndexByte(s[j+1:], d)
+			nl := strings.IndexByte(s[j+1:], '\n')
+			if end < 0 || (nl >= 0 && nl < end) {
+				continue
+			}
+			blank(j+1, j+1+end)
+			i = j + 1 + end
+			continue
+		}
+		if m := verbatimEnv.FindStringSubmatchIndex(s[i:]); m != nil && m[0] == 0 {
+			closing := `\end{` + s[i+m[2]:i+m[3]] + `}`
+			start := i + m[1]
+			end := strings.Index(s[start:], closing)
+			if end < 0 {
+				end = len(s) - start
+			}
+			blank(start, start+end)
+			i = start + end
+		} else {
+			i++ // the escaped character
+		}
+	}
+	return string(b)
+}
+
+func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
 func citesIn(text, file string) []CiteUse {
 	var out []CiteUse
-	clean := stripComments(text)
+	clean := blankVerbatim(stripComments(text))
 	if i := strings.Index(clean, `\end{document}`); i >= 0 {
 		clean = clean[:i] // TeX reads nothing after it
 	}
@@ -148,6 +201,32 @@ func bibFilesIn(text string) []string {
 	return out
 }
 
+// findInPaper looks for name in dirs in turn, as TeX does with the main file's folder and the
+// search path. The first that exists wins. It returns "" if there's none, or if the name leads
+// out of paper/.
+func findInPaper(root, name string, dirs ...string) string {
+	paper := filepath.Join(filepath.Clean(root), "paper")
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		if seen[d] {
+			continue
+		}
+		seen[d] = true
+		r, err := filepath.Rel(paper, filepath.Join(d, filepath.FromSlash(name)))
+		if err != nil {
+			continue
+		}
+		full, err := within(paper, r)
+		if err != nil {
+			continue
+		}
+		if info, err := os.Stat(full); err == nil && !info.IsDir() {
+			return full
+		}
+	}
+	return ""
+}
+
 // paperTexFiles lists the .tex files under paper/, build/ aside, as project-relative paths.
 func paperTexFiles(root string) []string {
 	var out []string
@@ -174,6 +253,8 @@ var texInput = regexp.MustCompile(`\\(?:input|include|subfile)\s*\{([^}]+)\}`)
 // in turn: the files one build reads. Paths are project-relative with forward slashes.
 // Another paper in the same folder isn't part of it.
 func texClosure(root, main string) []string {
+	paper := filepath.Join(root, "paper")
+	mainAt := filepath.Dir(filepath.Join(root, filepath.FromSlash(main)))
 	seen := map[string]bool{}
 	var out []string
 	var walk func(rel string)
@@ -193,17 +274,9 @@ func texClosure(root, main string) []string {
 			if filepath.Ext(name) == "" {
 				name += ".tex"
 			}
-			// Relative to the main file's folder, which is where TeX looks.
-			paper := filepath.Join(root, "paper")
-			r, err := filepath.Rel(paper, filepath.Join(dir, filepath.FromSlash(name)))
-			if err != nil {
-				continue
+			if full := findInPaper(root, name, dir, mainAt, paper); full != "" && strings.EqualFold(filepath.Ext(full), ".tex") {
+				walk(relOf(root, full))
 			}
-			full, err := within(paper, r)
-			if err != nil || !strings.EqualFold(filepath.Ext(full), ".tex") {
-				continue
-			}
-			walk(relOf(root, full))
 		}
 	}
 	walk(filepath.ToSlash(main))
@@ -237,10 +310,19 @@ func (a *App) checkCitations(root, main string) Citations {
 	res := Citations{Added: []string{}, Unknown: []CiteUse{}}
 	have := map[string]bool{}
 	target := ""
+	// A .bib file is found next to the main file first, then at the top of paper/. One that
+	// isn't there yet goes at the top, where every template can use it.
+	at := dir
+	if main != "" {
+		at = filepath.Dir(filepath.Join(root, filepath.FromSlash(main)))
+	}
 	for _, b := range bibs {
-		full, err := within(dir, b)
-		if err != nil {
-			continue
+		full := findInPaper(root, b, at, dir)
+		if full == "" {
+			var err error
+			if full, err = within(dir, b); err != nil {
+				continue
+			}
 		}
 		if target == "" {
 			target = full
@@ -424,22 +506,26 @@ func (a *App) BibKeys(root string) ([]string, error) {
 		return nil, err
 	}
 	dir := filepath.Join(filepath.Clean(root), "paper")
+	// Each .bib file is looked for next to the file that names it, then at the top of paper/.
 	var bibs []string
 	for _, rel := range paperTexFiles(root) {
-		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))); err == nil {
-			bibs = append(bibs, bibFilesIn(string(b))...)
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if b, err := os.ReadFile(full); err == nil {
+			for _, n := range bibFilesIn(string(b)) {
+				if p := findInPaper(root, n, filepath.Dir(full), dir); p != "" {
+					bibs = append(bibs, p)
+				}
+			}
 		}
 	}
 	if len(bibs) == 0 {
-		bibs = []string{"refs.bib"}
+		bibs = []string{filepath.Join(dir, "refs.bib")}
 	}
 	keys := map[string]bool{}
-	for _, b := range bibs {
-		if full, err := within(dir, b); err == nil {
-			if text, err := os.ReadFile(full); err == nil {
-				for k := range bibKeys(string(text)) {
-					keys[k] = true
-				}
+	for _, full := range bibs {
+		if text, err := os.ReadFile(full); err == nil {
+			for k := range bibKeys(string(text)) {
+				keys[k] = true
 			}
 		}
 	}

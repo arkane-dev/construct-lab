@@ -22,7 +22,8 @@ export function usePaperProject(root: string) {
 	paper.note = '';
 }
 
-export const isPaperFile = (p: string) => p.startsWith('paper/') && !p.startsWith('paper/build/');
+// Builds go to paper/build/, or a template folder's paper/<folder>/build/.
+export const isPaperFile = (p: string) => p.startsWith('paper/') && !/^paper\/(?:[^/]+\/)?build\//.test(p);
 
 const buildOnSaveKey = 'rc.paperBuildOnSave';
 export const buildOnSave = {

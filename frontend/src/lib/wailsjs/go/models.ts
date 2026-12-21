@@ -391,6 +391,7 @@ export namespace main {
 	    file: string;
 	    line: number;
 	    message: string;
+	    fix?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new TexProblem(source);
@@ -402,6 +403,7 @@ export namespace main {
 	        this.file = source["file"];
 	        this.line = source["line"];
 	        this.message = source["message"];
+	        this.fix = source["fix"];
 	    }
 	}
 	export class BuildResult {
@@ -928,6 +930,20 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class EPSResult {
+	    converted: string[];
+	    edited: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new EPSResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.converted = source["converted"];
+	        this.edited = source["edited"];
+	    }
+	}
 	export class ExperimentSummary {
 	    experiment_id: string;
 	    name: string;
@@ -1399,6 +1415,8 @@ export namespace main {
 	}
 	export class PaperMain {
 	    path: string;
+	    folder: string;
+	    shared: boolean;
 	    pdf: string;
 	    mod: number;
 	
@@ -1409,6 +1427,8 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
+	        this.folder = source["folder"];
+	        this.shared = source["shared"];
 	        this.pdf = source["pdf"];
 	        this.mod = source["mod"];
 	    }
@@ -1817,6 +1837,22 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class ShareResult {
+	    moved: boolean;
+	    lines: number;
+	    otherBib: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ShareResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.moved = source["moved"];
+	        this.lines = source["lines"];
+	        this.otherBib = source["otherBib"];
+	    }
 	}
 	export class SidecarStatus {
 	    state: string;

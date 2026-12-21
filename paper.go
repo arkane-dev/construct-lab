@@ -281,7 +281,7 @@ Warming up~\cite{warm}.`, 1)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
-	out, code, err := runTectonic(ctx, exe, tmp, "main.tex", false, note)
+	out, code, err := runTectonic(ctx, exe, tmp, "main.tex", nil, false, note)
 	if err != nil {
 		return err
 	}
@@ -334,11 +334,14 @@ func fillTemplate(tex, title, author string) string {
 
 // --- The paper folder ---
 
-// PaperMain is a .tex file in paper/ that starts a document, and its last build.
+// PaperMain is a .tex file that starts a document, and its last build. It sits at the top of
+// paper/ or at the top of a folder in it, one per journal template: paper/springer/sn-article.tex.
 type PaperMain struct {
-	Path string `json:"path"` // project-relative: paper/main.tex
-	PDF  string `json:"pdf"`  // paper/build/main.pdf, or "" before the first build
-	Mod  int64  `json:"mod"`  // the PDF's mod time, to reload the preview
+	Path   string `json:"path"`   // project-relative: paper/main.tex
+	Folder string `json:"folder"` // the template's folder in paper/, or "" at the top
+	Shared bool   `json:"shared"` // it pulls in the shared text, paper/body.tex
+	PDF    string `json:"pdf"`    // paper/build/main.pdf, or "" before the first build
+	Mod    int64  `json:"mod"`    // the PDF's mod time, to reload the preview
 }
 
 // PaperState is what the Paper view needs.
@@ -352,32 +355,116 @@ type PaperState struct {
 
 var docClass = regexp.MustCompile(`(?m)^[^%\n]*\\documentclass`)
 
-func paperMains(root string) []PaperMain {
-	dir := filepath.Join(root, "paper")
+// mainsIn lists the .tex files at the top of dir that start a document.
+func mainsIn(dir string) []string {
 	items, _ := os.ReadDir(dir)
-	out := []PaperMain{}
+	var out []string
 	for _, it := range items {
 		if it.IsDir() || !strings.EqualFold(filepath.Ext(it.Name()), ".tex") {
 			continue
 		}
-		b, err := readHead(filepath.Join(dir, it.Name()), 64<<10)
-		if err != nil || !docClass.Match(b) {
-			continue
+		if b, err := readHead(filepath.Join(dir, it.Name()), 64<<10); err == nil && docClass.Match(b) {
+			out = append(out, it.Name())
 		}
-		m := PaperMain{Path: "paper/" + it.Name()}
-		pdf := filepath.Join(dir, "build", strings.TrimSuffix(it.Name(), filepath.Ext(it.Name()))+".pdf")
-		if info, err := os.Stat(pdf); err == nil {
-			m.PDF, m.Mod = relOf(root, pdf), info.ModTime().UnixMilli()
-		}
-		out = append(out, m)
 	}
-	// main.tex first, then by name.
+	return out
+}
+
+// skipPaperDir is a folder in paper/ that holds no template: builds, and hidden folders.
+func skipPaperDir(name string) bool {
+	return name == "build" || strings.HasPrefix(name, ".")
+}
+
+func paperMains(root string) []PaperMain {
+	dir := filepath.Join(root, "paper")
+	out := []PaperMain{}
+	add := func(folder string) {
+		d := filepath.Join(dir, folder)
+		for _, name := range mainsIn(d) {
+			m := PaperMain{Path: relOf(root, filepath.Join(d, name)), Folder: folder}
+			if b, err := os.ReadFile(filepath.Join(d, name)); err == nil {
+				m.Shared = inputBody.MatchString(stripComments(string(b)))
+			}
+			pdf := filepath.Join(d, "build", strings.TrimSuffix(name, filepath.Ext(name))+".pdf")
+			if info, err := os.Stat(pdf); err == nil {
+				m.PDF, m.Mod = relOf(root, pdf), info.ModTime().UnixMilli()
+			}
+			out = append(out, m)
+		}
+	}
+	add("")
+	items, _ := os.ReadDir(dir)
+	for _, it := range items {
+		if it.IsDir() && !skipPaperDir(it.Name()) {
+			add(it.Name())
+		}
+	}
+	// main.tex first, then the top of paper/, then the folders, each by name.
 	sort.SliceStable(out, func(i, j int) bool {
 		if (out[i].Path == "paper/main.tex") != (out[j].Path == "paper/main.tex") {
 			return out[i].Path == "paper/main.tex"
 		}
+		if (out[i].Folder == "") != (out[j].Folder == "") {
+			return out[i].Folder == ""
+		}
 		return out[i].Path < out[j].Path
 	})
+	return out
+}
+
+// mainDir checks that main is a .tex file at the top of paper/ or of a folder in it, and
+// returns that folder.
+func mainDir(root, main string) (string, error) {
+	full, err := resolveIn(root, main)
+	if err != nil {
+		return "", err
+	}
+	paper := filepath.Join(filepath.Clean(root), "paper")
+	d := filepath.Dir(full)
+	ok := d == paper || (filepath.Dir(d) == paper && !skipPaperDir(filepath.Base(d)))
+	if !ok || !strings.EqualFold(filepath.Ext(full), ".tex") {
+		return "", errors.New("the main file must be a .tex file in paper/ or in a folder in it")
+	}
+	return d, nil
+}
+
+// Files TeX finds by name: classes, packages, and BibTeX and biblatex styles.
+var texSupportExt = map[string]bool{".cls": true, ".sty": true, ".clo": true, ".bst": true, ".bbx": true, ".cbx": true, ".lbx": true, ".dbx": true, ".def": true, ".fd": true, ".cfg": true}
+
+// texSearchPaths is where Tectonic looks after the main file's folder. First the folders in
+// it that hold classes or styles, as templates often keep their .bst files in bst/. Then, for
+// a template in its own folder, paper/ itself: text, figures and references kept there are
+// shared by every template. Another template's folder is never searched.
+func texSearchPaths(root, dir string) []string {
+	paper := filepath.Join(filepath.Clean(root), "paper")
+	var out []string
+	styles := func(base string) {
+		filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !d.IsDir() || p == base {
+				return nil
+			}
+			rel, _ := filepath.Rel(base, p)
+			if skipPaperDir(d.Name()) || strings.Count(filepath.ToSlash(rel), "/") >= 3 {
+				return filepath.SkipDir
+			}
+			if base == paper && filepath.Dir(p) == paper && len(mainsIn(p)) > 0 {
+				return filepath.SkipDir // another template
+			}
+			items, _ := os.ReadDir(p)
+			for _, it := range items {
+				if !it.IsDir() && texSupportExt[strings.ToLower(filepath.Ext(it.Name()))] {
+					out = append(out, p)
+					break
+				}
+			}
+			return nil
+		})
+	}
+	styles(dir)
+	if dir != paper {
+		out = append(out, paper)
+		styles(paper)
+	}
 	return out
 }
 
@@ -406,8 +493,9 @@ func (a *App) PaperState(root string) (PaperState, error) {
 	return PaperState{Tectonic: findTectonic(), Biber: findBiber(), UsesBiber: paperUsesBiber(root), Mains: paperMains(root), Templates: paperTemplates}, nil
 }
 
-// NewPaper writes paper/main.tex from a template, and paper/refs.bib if there's none.
-func (a *App) NewPaper(root, template, title, author string) (PaperState, error) {
+// NewPaper writes main.tex from a template, at the top of paper/ or in a folder in it, and
+// paper/refs.bib if there's none. Every template's folder shares paper/refs.bib.
+func (a *App) NewPaper(root, template, title, author, folder string) (PaperState, error) {
 	if _, err := readProject(root); err != nil {
 		return PaperState{}, err
 	}
@@ -418,13 +506,16 @@ func (a *App) NewPaper(root, template, title, author string) (PaperState, error)
 	if !known {
 		return PaperState{}, fmt.Errorf("there's no template called %q", template)
 	}
-	dir := filepath.Join(root, "paper")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := checkFolder(folder); err != nil {
 		return PaperState{}, err
 	}
-	main := filepath.Join(dir, "main.tex")
+	dir := filepath.Join(root, "paper")
+	if err := os.MkdirAll(filepath.Join(dir, folder), 0o755); err != nil {
+		return PaperState{}, err
+	}
+	main := filepath.Join(dir, folder, "main.tex")
 	if _, err := os.Stat(main); err == nil {
-		return PaperState{}, errors.New("paper/main.tex is already there. Rename or delete it first")
+		return PaperState{}, fmt.Errorf("%s is already there. Pick another folder, or rename or delete it first", relOf(root, main))
 	}
 	if err := os.WriteFile(main, []byte(fillTemplate(mustTemplate(template), title, author)), 0o644); err != nil {
 		return PaperState{}, err
@@ -461,11 +552,26 @@ func junkPath(rel string) bool {
 	return false
 }
 
-// ImportPaperTemplate copies a journal's template, a .zip or a folder, into paper/. A zip
-// with everything in one top folder is unpacked without that folder. Nothing is overwritten:
-// if a file of the same name with other content is in paper/, nothing is copied.
-func (a *App) ImportPaperTemplate(root, src string) (PaperImport, error) {
+// checkFolder allows "" (the top of paper/) or one plain folder name.
+func checkFolder(folder string) error {
+	if folder == "" {
+		return nil
+	}
+	if strings.ContainsAny(folder, `/\:*?"<>|`) || strings.TrimSpace(folder) != folder || skipPaperDir(folder) || folder == ".." {
+		return fmt.Errorf("%q can't be a folder name here. Use letters, digits, - or _", folder)
+	}
+	return nil
+}
+
+// ImportPaperTemplate copies a journal's template, a .zip or a folder, into paper/ or into a
+// folder in it, so several templates can sit side by side. A zip with everything in one top
+// folder is unpacked without that folder. Nothing is overwritten: if a file of the same name
+// with other content is there, nothing is copied.
+func (a *App) ImportPaperTemplate(root, src, folder string) (PaperImport, error) {
 	if _, err := readProject(root); err != nil {
+		return PaperImport{}, err
+	}
+	if err := checkFolder(folder); err != nil {
 		return PaperImport{}, err
 	}
 	var items []importItem
@@ -529,7 +635,8 @@ func (a *App) ImportPaperTemplate(root, src string) (PaperImport, error) {
 			}
 		}
 	}
-	dir := filepath.Join(root, "paper")
+	dir := filepath.Join(root, "paper", folder)
+	pre := relOf(root, dir) + "/"
 	type plan struct {
 		it   importItem
 		full string
@@ -556,7 +663,7 @@ func (a *App) ImportPaperTemplate(root, src string) (PaperImport, error) {
 		}
 		if old, err := os.ReadFile(full); err == nil {
 			if !bytes.Equal(old, data) {
-				clash = append(clash, "paper/"+it.rel)
+				clash = append(clash, pre+it.rel)
 			}
 			continue
 		}
@@ -567,7 +674,7 @@ func (a *App) ImportPaperTemplate(root, src string) (PaperImport, error) {
 		if len(clash) > 5 {
 			clash = append(clash[:5], fmt.Sprintf("and %d more", len(clash)-5))
 		}
-		return PaperImport{}, fmt.Errorf("these files are already in paper/ with other content: %s. Move or delete them first, so nothing is overwritten", strings.Join(clash, ", "))
+		return PaperImport{}, fmt.Errorf("these files are already in %s with other content: %s. Import into another folder, or move or delete them first, so nothing is overwritten", pre, strings.Join(clash, ", "))
 	}
 	var files []string
 	for _, p := range todo {
@@ -577,7 +684,7 @@ func (a *App) ImportPaperTemplate(root, src string) (PaperImport, error) {
 		if err := os.WriteFile(p.full, p.data, 0o644); err != nil {
 			return PaperImport{}, err
 		}
-		files = append(files, "paper/"+p.it.rel)
+		files = append(files, pre+p.it.rel)
 	}
 	sort.Strings(files)
 	st, err := a.PaperState(root)
@@ -592,6 +699,7 @@ type TexProblem struct {
 	File    string `json:"file"`  // project-relative, or "" when it's not in the project
 	Line    int    `json:"line"`  // 0 when unknown
 	Message string `json:"message"`
+	Fix     string `json:"fix,omitempty"` // "eps": the app can convert the figure to PDF
 }
 
 // BuildResult is one build of a paper.
@@ -612,14 +720,11 @@ var buildLocks sync.Map // root → *sync.Mutex
 // BuildPaper builds one main file. TeX errors don't stop the build, so the preview shows as
 // much as it can. Progress notes ("downloading natbib.sty") go out as "paper:build".
 func (a *App) BuildPaper(root, main string) (BuildResult, error) {
-	full, err := resolveIn(root, main)
+	dir, err := mainDir(root, main)
 	if err != nil {
 		return BuildResult{}, err
 	}
-	dir := filepath.Join(filepath.Clean(root), "paper")
-	if filepath.Dir(full) != dir || !strings.EqualFold(filepath.Ext(full), ".tex") {
-		return BuildResult{}, errors.New("the main file must be a .tex file in paper/")
-	}
+	full, _ := resolveIn(root, main)
 	if _, err := os.Stat(full); err != nil {
 		return BuildResult{}, fmt.Errorf("%s isn't there", main)
 	}
@@ -639,14 +744,17 @@ func (a *App) BuildPaper(root, main string) (BuildResult, error) {
 	}
 	// Entries for newly cited keys go into the .bib file before BibTeX reads it.
 	cites := a.checkCitations(root, relOf(root, full))
-	res, err := buildPaper(st.Path, root, filepath.Base(full), emit)
+	res, err := buildPaper(st.Path, root, relOf(root, filepath.Join(dir, filepath.Base(full))), emit)
 	res.Cites = cites
 	res.Problems = dropCovered(res.Problems, cites.Unknown)
 	return res, err
 }
 
-func buildPaper(exe, root, name string, note func(string, int)) (BuildResult, error) {
-	dir := filepath.Join(filepath.Clean(root), "paper")
+// buildPaper builds main, a project-relative path, in its own folder.
+func buildPaper(exe, root, main string, note func(string, int)) (BuildResult, error) {
+	full := filepath.Join(filepath.Clean(root), filepath.FromSlash(main))
+	dir, name := filepath.Dir(full), filepath.Base(full)
+	search := texSearchPaths(root, dir)
 	stem := strings.TrimSuffix(name, filepath.Ext(name))
 	pdf := filepath.Join(dir, "build", stem+".pdf")
 	var before time.Time
@@ -656,14 +764,14 @@ func buildPaper(exe, root, name string, note func(string, int)) (BuildResult, er
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
-	res := BuildResult{Main: "paper/" + name}
-	out, code, err := runTectonic(ctx, exe, dir, name, false, note)
+	res := BuildResult{Main: filepath.ToSlash(main)}
+	out, code, err := runTectonic(ctx, exe, dir, name, search, false, note)
 	if err != nil {
 		return res, err
 	}
 	if code != 0 && !wrotePDF(pdf, before) {
 		// Tectonic checks its package index online. Without a network, the cache may do.
-		if out2, code2, err := runTectonic(ctx, exe, dir, name, true, note); err == nil && code2 == 0 {
+		if out2, code2, err := runTectonic(ctx, exe, dir, name, search, true, note); err == nil && code2 == 0 {
 			out, code, res.Offline = out2, code2, true
 		}
 	}
@@ -672,13 +780,17 @@ func buildPaper(exe, root, name string, note func(string, int)) (BuildResult, er
 	if info, err := os.Stat(pdf); err == nil && info.ModTime().After(before) {
 		res.OK, res.PDF, res.Mod = true, relOf(root, pdf), info.ModTime().UnixMilli()
 	}
-	resolve := projectFileIn(root, dir)
+	resolve := projectFileIn(root, append([]string{dir}, search...)...)
 	probs := append(biberProblems(out, findBiber()), stderrProblems(out, resolve)...)
 	logText, _ := os.ReadFile(filepath.Join(dir, "build", stem+".log"))
 	blgPath := filepath.Join(dir, "build", stem+".blg")
 	probs = append(probs, dropBiberRerun(logProblems(string(logText), resolve), wrotePDF(blgPath, before))...)
 	blg, _ := os.ReadFile(blgPath)
 	probs = append(probs, blgProblems(string(blg), resolve)...)
+	if strings.Contains(out, "PostScript images are not supported") {
+		// Tectonic's PDF stage may stop at an EPS figure, and then there's no PDF at all.
+		probs = append(probs, epsProblems(root, main, !wrotePDF(pdf, before))...)
+	}
 	res.Problems = tidyProblems(probs)
 	if !res.OK && code != 0 && !hasLevel(res.Problems, "error") {
 		res.Problems = append([]TexProblem{{Level: "error", Message: "The build stopped: " + lastLines(out, 3)}}, res.Problems...)
@@ -719,8 +831,11 @@ func hasLevel(ps []TexProblem, level string) bool {
 // runTectonic runs one build in dir and returns its messages without the noise. Builds go to
 // build/ in dir, with SyncTeX data. Logs and intermediates are kept: the log holds the
 // warnings, and .aux the labels and citations.
-func runTectonic(ctx context.Context, exe, dir, name string, cached bool, note func(string, int)) (string, int, error) {
+func runTectonic(ctx context.Context, exe, dir, name string, search []string, cached bool, note func(string, int)) (string, int, error) {
 	args := []string{"--synctex", "--keep-logs", "--keep-intermediates", "--outdir", "build", "-Z", "continue-on-errors"}
+	for _, p := range search {
+		args = append(args, "-Z", "search-path="+p)
+	}
 	if cached {
 		args = append(args, "--only-cached")
 	}
@@ -780,24 +895,31 @@ func lastLines(s string, n int) string {
 }
 
 // projectFileIn turns a name TeX used ("part", "./sections/intro.tex") into a project path,
-// if the file is in the paper folder. Otherwise "".
-func projectFileIn(root, dir string) func(string) string {
+// if the file is in the project. A relative name is looked for in dirs in turn, as TeX did:
+// the main file's folder, then the search path. Otherwise "".
+func projectFileIn(root string, dirs ...string) func(string) string {
 	return func(name string) string {
 		name = strings.TrimSpace(strings.Trim(name, `"`))
 		if name == "" {
 			return ""
 		}
-		p := name
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(dir, filepath.FromSlash(p))
+		var ps []string
+		if filepath.IsAbs(name) {
+			ps = []string{name}
+		} else {
+			for _, d := range dirs {
+				ps = append(ps, filepath.Join(d, filepath.FromSlash(name)))
+			}
 		}
-		for _, c := range []string{p, p + ".tex"} {
-			if info, err := os.Stat(c); err == nil && !info.IsDir() {
-				r, err := filepath.Rel(filepath.Clean(root), c)
-				if err != nil || strings.HasPrefix(r, "..") {
-					return ""
+		for _, p := range ps {
+			for _, c := range []string{p, p + ".tex"} {
+				if info, err := os.Stat(c); err == nil && !info.IsDir() {
+					r, err := filepath.Rel(filepath.Clean(root), c)
+					if err != nil || strings.HasPrefix(r, "..") {
+						return ""
+					}
+					return filepath.ToSlash(r)
 				}
-				return filepath.ToSlash(r)
 			}
 		}
 		return ""
@@ -973,7 +1095,11 @@ func blgProblems(blg string, resolve func(string) string) []TexProblem {
 			if msg == "" && i > 0 {
 				msg = strings.TrimSpace(lines[i-1])
 			}
-			ps = append(ps, TexProblem{Level: "error", File: resolve(m[2]), Line: n, Message: "BibTeX: " + msg})
+			lvl := "error"
+			if w, ok := strings.CutPrefix(msg, "Warning--"); ok {
+				lvl, msg = "warning", w
+			}
+			ps = append(ps, TexProblem{Level: lvl, File: resolve(m[2]), Line: n, Message: "BibTeX: " + msg})
 		}
 	}
 	return ps
@@ -1006,17 +1132,25 @@ func tidyProblems(ps []TexProblem) []TexProblem {
 	return out
 }
 
-// paperFile is the file behind /paper-files/<path>: a PDF in paper/build/ of the project the
-// Paper view shows.
+// paperFile is the file behind /paper-files/<path>: a PDF in a build/ folder in paper/ of the
+// project the Paper view shows. The path is relative to paper/.
 func (a *App) paperFile(rel string) (string, bool) {
 	paperRoot.Lock()
 	root := paperRoot.root
 	paperRoot.Unlock()
+	return a.paperFileAt(root, rel)
+}
+
+func (a *App) paperFileAt(root, rel string) (string, bool) {
 	if root == "" || !strings.EqualFold(path.Ext(rel), ".pdf") {
 		return "", false
 	}
-	full, err := within(filepath.Join(root, "paper", "build"), rel)
-	if err != nil {
+	// paper/build/x.pdf, or a template's paper/<folder>/build/x.pdf.
+	full, err := within(filepath.Join(root, "paper"), rel)
+	if err != nil || filepath.Base(filepath.Dir(full)) != "build" {
+		return "", false
+	}
+	if d := filepath.Dir(filepath.Dir(full)); d != filepath.Join(root, "paper") && filepath.Dir(d) != filepath.Join(root, "paper") {
 		return "", false
 	}
 	if info, err := os.Stat(full); err != nil || info.IsDir() {

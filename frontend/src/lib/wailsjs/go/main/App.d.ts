@@ -34,6 +34,8 @@ export function CloseProject():Promise<void>;
 
 export function CommitProject(arg1:string,arg2:string):Promise<main.GitInfo>;
 
+export function ConvertEPS(arg1:string,arg2:string):Promise<main.EPSResult>;
+
 export function CopyLockData(arg1:string,arg2:string):Promise<main.PlanState>;
 
 export function CreateProject(arg1:string,arg2:string):Promise<main.Project>;
@@ -58,7 +60,7 @@ export function GetSettings():Promise<main.Settings>;
 
 export function GitTokenHost(arg1:string):Promise<main.TokenInfo>;
 
-export function ImportPaperTemplate(arg1:string,arg2:string):Promise<main.PaperImport>;
+export function ImportPaperTemplate(arg1:string,arg2:string,arg3:string):Promise<main.PaperImport>;
 
 export function InstallUpdate():Promise<void>;
 
@@ -98,7 +100,7 @@ export function NewFile(arg1:string,arg2:string):Promise<main.FileEntry>;
 
 export function NewFolder(arg1:string,arg2:string):Promise<main.FileEntry>;
 
-export function NewPaper(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.PaperState>;
+export function NewPaper(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<main.PaperState>;
 
 export function OSFTokenSaved():Promise<boolean>;
 
@@ -187,6 +189,8 @@ export function SetUpBiber():Promise<main.BiberStatus>;
 export function SetUpTectonic():Promise<main.TectonicStatus>;
 
 export function SettingsPath():Promise<string>;
+
+export function ShareBody(arg1:string,arg2:string):Promise<main.ShareResult>;
 
 export function SidecarHealth():Promise<string>;
 

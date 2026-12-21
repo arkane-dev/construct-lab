@@ -62,6 +62,10 @@ export function CommitProject(arg1, arg2) {
   return window['go']['main']['App']['CommitProject'](arg1, arg2);
 }
 
+export function ConvertEPS(arg1, arg2) {
+  return window['go']['main']['App']['ConvertEPS'](arg1, arg2);
+}
+
 export function CopyLockData(arg1, arg2) {
   return window['go']['main']['App']['CopyLockData'](arg1, arg2);
 }
@@ -110,8 +114,8 @@ export function GitTokenHost(arg1) {
   return window['go']['main']['App']['GitTokenHost'](arg1);
 }
 
-export function ImportPaperTemplate(arg1, arg2) {
-  return window['go']['main']['App']['ImportPaperTemplate'](arg1, arg2);
+export function ImportPaperTemplate(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ImportPaperTemplate'](arg1, arg2, arg3);
 }
 
 export function InstallUpdate() {
@@ -190,8 +194,8 @@ export function NewFolder(arg1, arg2) {
   return window['go']['main']['App']['NewFolder'](arg1, arg2);
 }
 
-export function NewPaper(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['NewPaper'](arg1, arg2, arg3, arg4);
+export function NewPaper(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['NewPaper'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function OSFTokenSaved() {
@@ -368,6 +372,10 @@ export function SetUpTectonic() {
 
 export function SettingsPath() {
   return window['go']['main']['App']['SettingsPath']();
+}
+
+export function ShareBody(arg1, arg2) {
+  return window['go']['main']['App']['ShareBody'](arg1, arg2);
 }
 
 export function SidecarHealth() {

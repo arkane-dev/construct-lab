@@ -162,7 +162,7 @@ func TestReport(t *testing.T) {
 	}
 	if exe := testTectonic(t); exe != "" {
 		os.WriteFile(filepath.Join(root, "paper", "main.tex"), []byte("\\documentclass{article}\n\\begin{document}\n\\input{results}\n\\end{document}\n"), 0o644)
-		res, err := buildPaper(exe, root, "main.tex", func(string, int) {})
+		res, err := buildPaper(exe, root, "paper/main.tex", func(string, int) {})
 		if err != nil || !res.OK || hasLevel(res.Problems, "error") {
 			t.Errorf("the LaTeX draft doesn't build: %v %+v\n%s", err, res.Problems, res.Output)
 		}
