@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { SectionHeader, Button, Input, Select, Tag, Dialog } from '@cyberpunk-apps/neondeck';
 	import { Editor, languageFor } from '@cyberpunk-apps/editor';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import FileTree from '#lib/FileTree.svelte';
 	import TerminalView from '#lib/TerminalView.svelte';
@@ -256,6 +256,13 @@
 	const lines = $derived(active ? active.text.split('\n').length : 0);
 	// A quick count: parsing a big notebook on every keystroke would slow typing.
 	const cellCount = $derived(notebook && active ? (active.text.match(/"cell_type":/g) ?? []).length : 0);
+
+	// The tabs wrap and scroll down past three rows: keep the active one in sight.
+	$effect(() => {
+		void code.active;
+		void code.files.length;
+		tick().then(() => document.querySelector('ul.tabs[aria-label="Open files"] .tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+	});
 </script>
 
 <svelte:window onkeydown={keys} />
@@ -432,13 +439,14 @@
 	.tools { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); padding: var(--nd-space-3); border-bottom: 1px solid var(--nd-line); }
 	.scroll { overflow: auto; flex: 1; padding: var(--nd-space-2) 0; }
 	.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-	.tabs { display: flex; overflow-x: auto; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--nd-line); }
-	.tab { display: flex; align-items: center; border-right: 1px solid var(--nd-line); border-top: 2px solid transparent; }
+	/* Open files wrap onto more rows: a sideways scrollbar covered the tabs. Past three rows they scroll down. */
+	.tabs { display: flex; flex-wrap: wrap; max-height: 5.5rem; overflow-y: auto; scrollbar-gutter: stable; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--nd-line); flex: none; }
+	.tab { display: flex; align-items: center; min-width: 0; max-width: 100%; border-right: 1px solid var(--nd-line); border-top: 2px solid transparent; border-bottom: 1px solid var(--nd-line); margin-bottom: -1px; }
 	.tab.on { border-top-color: var(--nd-accent); }
-	.tab button { background: none; border: 0; color: var(--nd-text-dim); cursor: pointer; font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); min-height: 28px; padding: 0 var(--nd-space-3); white-space: nowrap; }
+	.tab button { background: none; border: 0; color: var(--nd-text-dim); cursor: pointer; font-family: var(--nd-font-mono); font-size: var(--nd-text-sm); min-height: 28px; padding: 0 var(--nd-space-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 	.tab.on button { color: var(--nd-text); }
 	.tab button:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: -2px; }
-	.tab .x { padding: 0 var(--nd-space-2); min-width: 24px; }
+	.tab .x { padding: 0 var(--nd-space-2); min-width: 24px; flex: none; }
 	.dot { color: var(--nd-warning, #f6bd6a); margin-left: 0.4rem; }
 	.editor { flex: 1; min-height: 0; }
 	.note { padding: var(--nd-space-5); border: 1px solid var(--nd-line); }
