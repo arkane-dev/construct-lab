@@ -324,6 +324,8 @@ export const backend = {
 	listDir: (root: string, dir: string): Promise<FileEntry[]> => (inWails ? Go.ListDir(root, dir).then((x) => x ?? []) : filesStub.list(dir)),
 	readText: (root: string, path: string): Promise<FileText> => (inWails ? Go.ReadText(root, path) : filesStub.read(path)),
 	/** expectMod is the file's mod time when it was read. If it changed since, the save is refused. 0 overwrites. */
+	/** Rewrite a Windows-1252 file (FileText.encoding) as UTF-8. */
+	convertToUTF8: (root: string, path: string, expectMod: number): Promise<FileText> => (inWails ? Go.ConvertToUTF8(root, path, expectMod) : needsApp()),
 	writeText: (root: string, path: string, text: string, expectMod: number): Promise<FileText> =>
 		inWails ? Go.WriteText(root, path, text, expectMod) : filesStub.write(path, text, expectMod),
 	newFile: (root: string, path: string): Promise<FileEntry> => (inWails ? Go.NewFile(root, path) : filesStub.newFile(path)),

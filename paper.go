@@ -532,8 +532,9 @@ func (a *App) NewPaper(root, template, title, author, folder string) (PaperState
 
 // PaperImport says what an imported template added.
 type PaperImport struct {
-	Files []string   `json:"files"`
-	State PaperState `json:"state"`
+	Files     []string   `json:"files"`
+	Converted []string   `json:"converted"` // .tex and .bib files turned from Windows-1252 into UTF-8
+	State     PaperState `json:"state"`
 }
 
 type importItem struct {
@@ -641,6 +642,7 @@ func (a *App) ImportPaperTemplate(root, src, folder string) (PaperImport, error)
 		it   importItem
 		full string
 		data []byte
+		conv bool
 	}
 	var todo []plan
 	var clash []string
@@ -661,13 +663,14 @@ func (a *App) ImportPaperTemplate(root, src, folder string) (PaperImport, error)
 		if err != nil {
 			return PaperImport{}, err
 		}
+		data, conv := importText(it.rel, data)
 		if old, err := os.ReadFile(full); err == nil {
 			if !bytes.Equal(old, data) {
 				clash = append(clash, pre+it.rel)
 			}
 			continue
 		}
-		todo = append(todo, plan{it, full, data})
+		todo = append(todo, plan{it, full, data, conv})
 	}
 	if len(clash) > 0 {
 		sort.Strings(clash)
@@ -676,7 +679,7 @@ func (a *App) ImportPaperTemplate(root, src, folder string) (PaperImport, error)
 		}
 		return PaperImport{}, fmt.Errorf("these files are already in %s with other content: %s. Import into another folder, or move or delete them first, so nothing is overwritten", pre, strings.Join(clash, ", "))
 	}
-	var files []string
+	files, converted := []string{}, []string{}
 	for _, p := range todo {
 		if err := os.MkdirAll(filepath.Dir(p.full), 0o755); err != nil {
 			return PaperImport{}, err
@@ -685,10 +688,14 @@ func (a *App) ImportPaperTemplate(root, src, folder string) (PaperImport, error)
 			return PaperImport{}, err
 		}
 		files = append(files, pre+p.it.rel)
+		if p.conv {
+			converted = append(converted, pre+p.it.rel)
+		}
 	}
 	sort.Strings(files)
+	sort.Strings(converted)
 	st, err := a.PaperState(root)
-	return PaperImport{Files: files, State: st}, err
+	return PaperImport{Files: files, Converted: converted, State: st}, err
 }
 
 // --- Building ---

@@ -84,7 +84,8 @@
 			} else if (!fresh) {
 				result = { ok: false, text: `Imported ${imp.files.length} ${imp.files.length === 1 ? 'file' : 'files'} into ${where}, but none of them starts a document (a .tex file with \\documentclass at the top of the folder). Open them to see how the template is meant to start.`, files: imp.files };
 			} else {
-				result = { ok: true, text: `Imported ${imp.files.length} ${imp.files.length === 1 ? 'file' : 'files'} into ${where}. Its main file is ${label(fresh)}. It's selected and building now.`, files: imp.files };
+				const conv = imp.converted.length ? ` ${imp.converted.map((f) => f.replace(/^paper\//, '')).join(', ')} ${imp.converted.length === 1 ? 'was' : 'were'} in an older encoding (Windows-1252) and ${imp.converted.length === 1 ? 'is' : 'are'} now UTF-8.` : '';
+				result = { ok: true, text: `Imported ${imp.files.length} ${imp.files.length === 1 ? 'file' : 'files'} into ${where}. Its main file is ${label(fresh)}. It's selected and building now.${conv}`, files: imp.files };
 				onadded(fresh.path);
 			}
 		} catch (e) {

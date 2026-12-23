@@ -17,7 +17,7 @@
 	import type { PaperState, TexProblem, SetupProgress, SyncBox, CiteUse, SourceStatus } from '#lib/backend.js';
 	import { library } from '#lib/library.js';
 	import { citeCompletion } from '#lib/cite-complete.js';
-	import { code, open, save, reload, close, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
+	import { code, open, save, reload, close, find, isDirty, useProject, checkDisk, toUTF8 } from '#lib/code.svelte.js';
 	import { paper, usePaperProject, isPaperFile, buildOnSave } from '#lib/paper.svelte.js';
 
 	const project = $derived(workspace.project);
@@ -305,6 +305,10 @@
 	const pdfUrl = $derived(mainInfo?.pdf ? backend.paperPdfUrl(mainInfo.pdf, mainInfo.mod) : '');
 	const problems = $derived(paper.build?.main === paper.main ? paper.build.problems : []);
 	const errors = $derived(problems.filter((p) => p.level === 'error'));
+	// EPS figures get a notice of their own above the editor: a button in the problems list was missed.
+	const eps = $derived(problems.filter((p) => p.message.startsWith("Tectonic can't read EPS")));
+	const epsNames = $derived([...new Set(eps.map((p) => /: (.+?\.eps) /.exec(p.message)?.[1]).filter(Boolean))] as string[]);
+	const canConvert = $derived(eps.some((p) => p.fix === 'eps'));
 	const others = $derived(problems.filter((p) => p.level !== 'error'));
 	const unknown = $derived(paper.build?.main === paper.main ? (paper.build.cites?.unknown ?? []) : []);
 	const counts = $derived({
@@ -635,6 +639,18 @@
 				<span class="nd-meta note" role="status" aria-live="polite">{paper.building ? paper.note : ''}</span>
 			</div>
 
+			{#if eps.length}
+				<div class={['epsnote', paper.build?.ok ? 'warn' : 'bad']} role="alert">
+					<p>
+						<strong>{paper.build?.ok ? 'Figures missing from the PDF.' : 'No PDF: an EPS figure stopped the build.'}</strong>
+						{epsNames.length ? epsNames.join(', ') : 'An EPS figure'} {epsNames.length > 1 ? 'are' : 'is'} EPS, which Tectonic can't read.
+						{canConvert ? (epsNames.length > 1 ? 'Convert writes a PDF beside each one and changes the \\includegraphics to use it. The EPS files stay.' : 'Convert writes a PDF beside it and changes the \\includegraphics to use it. The EPS file stays.') : 'Install Ghostscript and the app can convert it, or save it as PDF yourself and include the .pdf.'}
+					</p>
+					{#if canConvert}
+						<Button onclick={convertEPS} disabled={converting || paper.building || !inWails}>{converting ? 'Converting…' : `Convert ${epsNames.length > 1 ? `${epsNames.length} figures` : 'the figure'} to PDF`}</Button>
+					{/if}
+				</div>
+			{/if}
 			<div class="layout">
 				<nav class="tree" aria-label="Paper files">
 					<div class="scroll">
@@ -668,7 +684,12 @@
 							</div>
 						{/if}
 						<div class="editor" onkeydowncapture={editorKeys}>
-							{#if active.binary}
+							{#if active.binary && active.encoding}
+								<div class="pad legacy">
+									<p>{active.path} is in an older encoding, Windows-1252, not UTF-8. The editor and LaTeX need UTF-8. Converting keeps the text and changes only how characters such as curly quotes are stored.</p>
+									<Button onclick={() => toUTF8(active.path).then(() => (status = `Converted ${active.path} to UTF-8.`)).catch((e) => (error = msg(e)))} disabled={!inWails}>Convert to UTF-8</Button>
+								</div>
+							{:else if active.binary}
 								<p class="nd-meta pad">{active.path} isn't text ({active.size.toLocaleString()} bytes).</p>
 							{:else if active.tooBig}
 								<p class="nd-meta pad">{active.path} is too big to edit here.</p>
@@ -767,7 +788,7 @@
 					{#if pdfUrl}
 						<PdfView url={pdfUrl} label={`${name(paper.main)} as a PDF. Double-click a place to open its line.`} {marks} onpick={fromPdf} />
 					{:else}
-						<p class="nd-meta pad empty">{st.tectonic.ready ? 'Build to see the PDF.' : 'Set up LaTeX to build the PDF.'}</p>
+						<p class="nd-meta pad empty">{!st.tectonic.ready ? 'Set up LaTeX to build the PDF.' : eps.length && !paper.build?.ok ? 'No PDF yet: convert the EPS figures above, then it builds.' : 'Build to see the PDF.'}</p>
 					{/if}
 				</section>
 			</div>
@@ -808,6 +829,12 @@
 	.tab button:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: -2px; }
 	.tab .x { padding: 0 var(--nd-space-2); min-width: 24px; flex: none; }
 	.dot { color: var(--nd-warning, #f6bd6a); margin-left: 0.4rem; }
+	.legacy { display: grid; gap: var(--nd-space-3); justify-items: start; }
+	.legacy p { margin: 0; }
+	.epsnote { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3) var(--nd-space-4); border: 1px solid var(--nd-line); border-left-width: 4px; }
+	.epsnote.bad { border-left-color: var(--nd-danger); }
+	.epsnote.warn { border-left-color: var(--nd-warning, #f6bd6a); }
+	.epsnote p { margin: 0; flex: 1; min-width: 20rem; }
 	.banner { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3); border: 1px solid var(--nd-danger); margin: var(--nd-space-2) 0; }
 	.filebar { display: flex; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-2) 0; }
 	.airow { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); align-items: center; padding-bottom: var(--nd-space-2); }

@@ -15,10 +15,10 @@
 	import { lsp, problems, pythonSupport } from '#lib/lsp.svelte.js';
 	import { openLintPanel } from '@codemirror/lint';
 	import { useRoot as useKernelRoot, run as runCode, runsFor, busy, cellAt } from '#lib/kernels.svelte.js';
-	import { backend, workspace, prefs, type FileEntry, type TermKinds, type Resources } from '#lib';
+	import { backend, workspace, prefs, inWails, type FileEntry, type TermKinds, type Resources } from '#lib';
 	import { terms, start as startTerm, close as closeTerm, useRoot } from '#lib/terminals.svelte.js';
 	import { splitArgs, FOCUS_LAUNCH } from '#lib/runs.js';
-	import { code, open, save, reload, close, renamed, find, isDirty, useProject, checkDisk } from '#lib/code.svelte.js';
+	import { code, open, save, reload, close, renamed, find, isDirty, useProject, checkDisk, toUTF8 } from '#lib/code.svelte.js';
 
 	const project = $derived(workspace.project);
 	$effect(() => { if (project) { useProject(project.path); useRoot(project.path); useKernelRoot(project.path); } });
@@ -313,7 +313,12 @@
 						</div>
 					{/if}
 					<div class="editor" onkeydowncapture={editorKeys}>
-						{#if active.binary}
+						{#if active.binary && active.encoding}
+							<div class="note legacy">
+								<p>{active.path} is in an older encoding, Windows-1252, not UTF-8. The editor needs UTF-8. Converting keeps the text and changes only how characters such as curly quotes are stored.</p>
+								<Button onclick={() => toUTF8(active.path).then(() => (status = `Converted ${active.path} to UTF-8.`)).catch((e) => (error = String((e as Error)?.message ?? e)))} disabled={!inWails}>Convert to UTF-8</Button>
+							</div>
+						{:else if active.binary}
 							<p class="nd-meta note">{active.path} isn't text ({active.size.toLocaleString()} bytes). Open it with another program.</p>
 						{:else if active.tooBig}
 							<p class="nd-meta note">{active.path} is {(active.size / 1048576).toFixed(1)} MB, too big to edit here.</p>
@@ -450,6 +455,8 @@
 	.dot { color: var(--nd-warning, #f6bd6a); margin-left: 0.4rem; }
 	.editor { flex: 1; min-height: 0; }
 	.note { padding: var(--nd-space-5); border: 1px solid var(--nd-line); }
+	.legacy { display: grid; gap: var(--nd-space-3); justify-items: start; }
+	.legacy p { margin: 0; }
 	.banner { display: flex; flex-wrap: wrap; gap: var(--nd-space-3); align-items: center; padding: var(--nd-space-3); border: 1px solid var(--nd-danger); margin: var(--nd-space-2) 0; }
 	.termbar { display: flex; flex-wrap: wrap; gap: var(--nd-space-2); align-items: center; border-top: 1px solid var(--nd-line); padding-top: var(--nd-space-2); }
 	.termtabs { border-bottom: 0; }

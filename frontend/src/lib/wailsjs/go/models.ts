@@ -1015,6 +1015,7 @@ export namespace main {
 	    size: number;
 	    binary: boolean;
 	    tooBig: boolean;
+	    encoding?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new FileText(source);
@@ -1028,6 +1029,7 @@ export namespace main {
 	        this.size = source["size"];
 	        this.binary = source["binary"];
 	        this.tooBig = source["tooBig"];
+	        this.encoding = source["encoding"];
 	    }
 	}
 	export class GitInfo {
@@ -1495,6 +1497,7 @@ export namespace main {
 	}
 	export class PaperImport {
 	    files: string[];
+	    converted: string[];
 	    state: PaperState;
 	
 	    static createFrom(source: any = {}) {
@@ -1504,6 +1507,7 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.files = source["files"];
+	        this.converted = source["converted"];
 	        this.state = this.convertValues(source["state"], PaperState);
 	    }
 	

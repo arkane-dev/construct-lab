@@ -8,6 +8,7 @@ export interface OpenFile {
 	saved: string; // what is on disk, as of the last read or save
 	mod: number; // the file's mod time on disk, for the changed-on-disk check
 	binary: boolean;
+	encoding: string; // "windows-1252": not UTF-8, but text that can be converted
 	tooBig: boolean;
 	size: number;
 	error: string;
@@ -20,7 +21,7 @@ export const isDirty = (f: OpenFile) => f.text !== f.saved;
 export const anyDirty = () => code.files.some(isDirty);
 
 function fromDisk(t: FileText): OpenFile {
-	return { path: t.path, text: t.text, saved: t.text, mod: t.mod, binary: t.binary, tooBig: t.tooBig, size: t.size, error: '', conflict: false };
+	return { path: t.path, text: t.text, saved: t.text, mod: t.mod, binary: t.binary, encoding: t.encoding ?? '', tooBig: t.tooBig, size: t.size, error: '', conflict: false };
 }
 
 /** Switch to a project. Open files belong to one project, so they close. */
@@ -73,6 +74,15 @@ export async function save(path: string, force = false): Promise<boolean> {
 		f.error = f.conflict ? 'This file changed on disk since you opened it.' : msg;
 		return false;
 	}
+}
+
+/** Rewrite a file in an older encoding as UTF-8, then show it. */
+export async function toUTF8(path: string) {
+	const f = find(path);
+	if (!f) return;
+	await backend.convertToUTF8(code.root, path, f.mod);
+	const r = await backend.readText(code.root, path);
+	Object.assign(f, fromDisk(r));
 }
 
 /** Drop the editor's copy and read the file again. */

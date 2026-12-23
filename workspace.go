@@ -40,6 +40,8 @@ type FileText struct {
 	Size   int64  `json:"size"`
 	Binary bool   `json:"binary"` // not shown: it isn't UTF-8 text
 	TooBig bool   `json:"tooBig"` // not shown: larger than MaxTextFile
+	// "windows-1252": not shown, but text in that older encoding, which ConvertToUTF8 fixes.
+	Encoding string `json:"encoding,omitempty"`
 }
 
 // ErrChanged: the file changed on disk since it was opened. Saving would lose that change.
@@ -123,6 +125,9 @@ func (a *App) ReadText(root, rel string) (FileText, error) {
 	}
 	if bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b) {
 		out.Binary = true
+		if _, ok := legacyText(b); ok {
+			out.Encoding = legacyEncoding
+		}
 		return out, nil
 	}
 	out.Text = string(b)

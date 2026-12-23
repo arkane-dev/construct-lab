@@ -66,6 +66,10 @@ export function ConvertEPS(arg1, arg2) {
   return window['go']['main']['App']['ConvertEPS'](arg1, arg2);
 }
 
+export function ConvertToUTF8(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ConvertToUTF8'](arg1, arg2, arg3);
+}
+
 export function CopyLockData(arg1, arg2) {
   return window['go']['main']['App']['CopyLockData'](arg1, arg2);
 }

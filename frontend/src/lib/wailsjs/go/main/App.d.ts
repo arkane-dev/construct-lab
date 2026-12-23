@@ -36,6 +36,8 @@ export function CommitProject(arg1:string,arg2:string):Promise<main.GitInfo>;
 
 export function ConvertEPS(arg1:string,arg2:string):Promise<main.EPSResult>;
 
+export function ConvertToUTF8(arg1:string,arg2:string,arg3:number):Promise<main.FileText>;
+
 export function CopyLockData(arg1:string,arg2:string):Promise<main.PlanState>;
 
 export function CreateProject(arg1:string,arg2:string):Promise<main.Project>;
